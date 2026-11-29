@@ -6,7 +6,6 @@ import {
   useMemo,
   type MouseEvent as ReactMouseEvent,
 } from 'react';
-import { Link } from 'react-router-dom';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { cn } from '@/lib/utils';
@@ -82,12 +81,10 @@ import {
   Pencil,
   Save,
   Power,
-  ShieldCheck,
   X,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import {
-  api,
   agentDebugApi,
   cognitionApi,
   getAuthToken,
@@ -105,7 +102,6 @@ import {
   type MemoryThread,
   type MemoryThreadDetail as ThreadDetail,
   type MemoryConfig,
-  type MemoryMigrationReport as MigrationV21Report,
   type MemoryHierGraphStatus as HierGraphStatus,
   type MemoryPreference as Preference,
   type MemoryEntityDetail as EntityDetailData,
@@ -144,6 +140,14 @@ function formatScopeType(scopeKey: string): { type: string; id: string } {
   return { type: 'unknown', id: scopeKey };
 }
 
+const SCOPE_TYPE_LABEL_KEYS: Record<string, string> = {
+  group: 'aiMemory.scopeTypeGroup',
+  user_global: 'aiMemory.scopeTypeUserGlobal',
+  user_in_group: 'aiMemory.scopeTypeUserInGroup',
+  self: 'aiMemory.scopeTypeSelf',
+  unknown: 'aiMemory.scopeTypeUnknown',
+};
+
 function resolveMemoryAssetUrl(rawUrl: string): string {
   const raw = rawUrl.trim();
   if (!raw) return '';
@@ -159,15 +163,20 @@ function isValidScopeAvatarUrl(rawUrl: string | undefined): rawUrl is string {
   return /^https?:\/\//i.test(raw) || raw.startsWith('/api/') || raw.startsWith('data:image/');
 }
 
+function scopeFallbackAvatarUrl(type: string, id: string): string {
+  if (!/^\d{5,12}$/.test(id)) return '';
+  if (type === 'group') return `https://p.qlogo.cn/gh/${id}/${id}/100`;
+  if (type === 'user_global' || type === 'user_in_group') {
+    return `https://q1.qlogo.cn/g?b=qq&nk=${id}&s=100`;
+  }
+  return '';
+}
+
 function scopeAvatarUrl(scope: MemoryScope, type: string, id: string): string {
   const direct = (scope.avatar_url || '').trim();
   if (isValidScopeAvatarUrl(direct)) return resolveMemoryAssetUrl(direct);
-  if (/^\d{5,12}$/.test(id)) {
-    if (type === 'group') return `https://p.qlogo.cn/gh/${id}/${id}/100`;
-    if (type === 'user_global' || type === 'user_in_group') {
-      return `https://q1.qlogo.cn/g?b=qq&nk=${id}&s=100`;
-    }
-  }
+  const fallback = scopeFallbackAvatarUrl(type, id);
+  if (fallback) return fallback;
   const speaker = (scope.speaker_previews ?? []).find((item) =>
     isValidScopeAvatarUrl(item.avatar_url),
   );
@@ -1141,14 +1150,7 @@ function ScopeCard({
 }) {
   const { t } = useLanguage();
   const { type, id } = formatScopeType(scope.scope_key);
-  const typeLabelKeys: Record<string, string> = {
-    group: 'aiMemory.scopeTypeGroup',
-    user_global: 'aiMemory.scopeTypeUserGlobal',
-    user_in_group: 'aiMemory.scopeTypeUserInGroup',
-    self: 'aiMemory.scopeTypeSelf',
-    unknown: 'aiMemory.scopeTypeUnknown',
-  };
-  const typeLabel = typeLabelKeys[type] ? t(typeLabelKeys[type]) : type;
+  const typeLabel = SCOPE_TYPE_LABEL_KEYS[type] ? t(SCOPE_TYPE_LABEL_KEYS[type]) : type;
   const displayName = (scope.display_name || '').trim() || id;
   const scopeIdLabel = scope.scope_id || id;
   const metricButtonClass =
@@ -1185,6 +1187,18 @@ function ScopeCard({
             </div>
           </div>
           <div className="flex shrink-0 items-center gap-1">
+            <Button
+              variant="ghost"
+              size="sm"
+              className="h-7 px-2 text-xs text-destructive hover:text-destructive"
+              onClick={(e) => {
+                e.stopPropagation();
+                onDelete();
+              }}
+            >
+              <Trash2 className="w-3.5 h-3.5 mr-1" />
+              {t('common.delete')}
+            </Button>
             <Badge variant="outline" className="shrink-0">
               {typeLabel}
             </Badge>
@@ -1234,20 +1248,6 @@ function ScopeCard({
             </p>
             <p className="font-semibold tabular-nums">{scope.thread_count ?? 0}</p>
           </button>
-        </div>
-        <div className="flex justify-end mt-3">
-          <Button
-            variant="ghost"
-            size="sm"
-            className="text-destructive hover:text-destructive"
-            onClick={(e) => {
-              e.stopPropagation();
-              onDelete();
-            }}
-          >
-            <Trash2 className="w-4 h-4 mr-1" />
-            {t('common.delete')}
-          </Button>
         </div>
       </CardContent>
     </Card>
@@ -1373,12 +1373,16 @@ function EdgeItem({
   onClick,
   sourceName,
   targetName,
+  sourceAvatarUrl,
+  targetAvatarUrl,
 }: {
   edge: Edge;
   isGlass: boolean;
   onClick: () => void;
   sourceName?: string;
   targetName?: string;
+  sourceAvatarUrl?: string;
+  targetAvatarUrl?: string;
 }) {
   const { t } = useLanguage();
   return (
@@ -1392,10 +1396,18 @@ function EdgeItem({
     >
       <CardContent className="p-4">
         <div className="flex items-center gap-2 text-sm min-w-0">
+          <ParticipantAvatar
+            name={sourceName || edge.source_entity_id}
+            avatarUrl={sourceAvatarUrl}
+          />
           <span className="font-medium truncate max-w-[120px] min-w-0">
             {sourceName || edge.source_entity_id}
           </span>
           <ChevronRight className="w-4 h-4 shrink-0 text-primary/50" />
+          <ParticipantAvatar
+            name={targetName || edge.target_entity_id}
+            avatarUrl={targetAvatarUrl}
+          />
           <span className="font-medium truncate max-w-[120px] min-w-0">
             {targetName || edge.target_entity_id}
           </span>
@@ -1433,19 +1445,37 @@ function EdgeItem({
   );
 }
 
-function ParticipantAvatar({ name, avatarUrl }: { name: string; avatarUrl?: string }) {
+function ParticipantAvatar({
+  name,
+  avatarUrl,
+  className,
+  fallbackIcon: FallbackIcon,
+}: {
+  name: string;
+  avatarUrl?: string;
+  className?: string;
+  fallbackIcon?: React.ElementType;
+}) {
   const [failed, setFailed] = useState(false);
-  const valid = Boolean(avatarUrl && /^https?:\/\//i.test(avatarUrl) && !failed);
+  const valid = Boolean(avatarUrl && isValidScopeAvatarUrl(avatarUrl) && !failed);
+  const resolvedUrl = valid && avatarUrl ? resolveMemoryAssetUrl(avatarUrl) : '';
   return (
-    <span className="w-5 h-5 rounded-full overflow-hidden bg-primary/15 text-primary flex items-center justify-center text-[10px] font-semibold shrink-0">
+    <span
+      className={cn(
+        'w-5 h-5 rounded-full overflow-hidden bg-primary/15 text-primary flex items-center justify-center text-[10px] font-semibold shrink-0',
+        className,
+      )}
+    >
       {valid ? (
         <img
-          src={avatarUrl}
+          src={resolvedUrl}
           alt={name}
           referrerPolicy="no-referrer"
           className="w-full h-full object-cover"
           onError={() => setFailed(true)}
         />
+      ) : FallbackIcon ? (
+        <FallbackIcon className="w-3 h-3" />
       ) : (
         (name || '?').slice(0, 1).toUpperCase()
       )}
@@ -1626,8 +1656,6 @@ export default function AIMemoryPage() {
   const [selectedParticipantUid, setSelectedParticipantUid] = useState('');
   const [selectedParticipantName, setSelectedParticipantName] = useState('');
   const [isLoadingThreads, setIsLoadingThreads] = useState(false);
-  const [migrationReport, setMigrationReport] = useState<MigrationV21Report | null>(null);
-  const [migrationDialogOpen, setMigrationDialogOpen] = useState(false);
   const [isLoadingDebug, setIsLoadingDebug] = useState(false);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [pendingInvalidateEdge, setPendingInvalidateEdge] = useState<Pick<
@@ -1708,11 +1736,9 @@ export default function AIMemoryPage() {
         void Promise.all([
           memoryApi.getHierGraphStatus({}).catch(() => null),
           memoryApi.getConfig().catch(() => null),
-          memoryApi.getMigrationReport().catch(() => null),
-        ]).then(([hierData, configData, migData]) => {
+        ]).then(([hierData, configData]) => {
           if (hierData) setHierGraphStatus(hierData);
           if (configData) setConfig(configData);
-          if (migData) setMigrationReport(migData);
         });
       } catch (err) {
         setError(err instanceof Error ? err.message : t('aiMemory.loadFailed'));
@@ -2554,24 +2580,6 @@ export default function AIMemoryPage() {
             </Button>
             <Button
               variant="outline"
-              className={cn(tabToolbarControlClass, 'w-full sm:w-auto sm:shrink-0')}
-              onClick={() => setMigrationDialogOpen(true)}
-            >
-              <ShieldCheck className="w-4 h-4 text-emerald-500" />
-              {t('aiMemory.migrationReport')}
-            </Button>
-            <Button
-              variant="outline"
-              className={cn(tabToolbarControlClass, 'w-full sm:w-auto sm:shrink-0')}
-              asChild
-            >
-              <Link to="/ai-debug?tab=cognition">
-                <Globe className="w-4 h-4" />
-                {t('aiMemory.cognitionIndexLink')}
-              </Link>
-            </Button>
-            <Button
-              variant="outline"
               className={cn(
                 tabToolbarControlClass,
                 'w-full sm:w-auto sm:shrink-0',
@@ -3031,6 +3039,17 @@ export default function AIMemoryPage() {
                 const polarity = draft?.polarity ?? pref.polarity;
                 const _ctx = draft?.target_context ?? pref.target_context;
                 const _active = draft?.is_active ?? pref.is_active;
+                const { type: scopeType, id: scopeId } = formatScopeType(pref.scope_key);
+                const scopeTypeLabel = SCOPE_TYPE_LABEL_KEYS[scopeType]
+                  ? t(SCOPE_TYPE_LABEL_KEYS[scopeType])
+                  : scopeType;
+                const userName = pref.user_name || pref.user_id;
+                const userAvatarUrl =
+                  pref.user_avatar_url || scopeFallbackAvatarUrl('user_global', pref.user_id);
+                const scopeAvatarUrl =
+                  pref.scope_avatar_url || scopeFallbackAvatarUrl(scopeType, scopeId);
+                const isDuplicateUserScope =
+                  scopeType === 'user_global' && scopeId === pref.user_id;
                 return (
                   <Card
                     key={pref.id}
@@ -3201,13 +3220,32 @@ export default function AIMemoryPage() {
                       )}
 
                       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
-                        <span className="flex items-center gap-1">
-                          <Users className="w-3 h-3" />
-                          {pref.user_id}
+                        <span
+                          title={`${userName} (${pref.user_id})`}
+                          className="inline-flex items-center gap-1.5 rounded-full border border-border/50 bg-muted/30 pl-0.5 pr-2 py-0.5 text-xs text-muted-foreground"
+                        >
+                          <ParticipantAvatar name={userName} avatarUrl={userAvatarUrl} />
+                          <span className="max-w-[96px] truncate">{userName}</span>
                         </span>
-                        <span className="flex items-center gap-1">
-                          <Layers className="w-3 h-3" />
-                          {pref.scope_key}
+                        <span
+                          title={pref.scope_key}
+                          className="inline-flex items-center gap-1.5 rounded-full border border-border/50 bg-muted/30 pl-0.5 pr-2 py-0.5 text-xs text-muted-foreground"
+                        >
+                          {isDuplicateUserScope ? (
+                            <span className="text-muted-foreground">{scopeTypeLabel}</span>
+                          ) : (
+                            <>
+                              <ParticipantAvatar
+                                name={pref.scope_display_name || scopeId}
+                                avatarUrl={scopeAvatarUrl}
+                                fallbackIcon={scopeType === 'group' ? Users : undefined}
+                              />
+                              <span className="text-muted-foreground/80">{scopeTypeLabel}</span>
+                              <span className="max-w-[96px] truncate">
+                                {pref.scope_display_name || scopeId}
+                              </span>
+                            </>
+                          )}
                         </span>
                         <span className="flex items-center gap-1">
                           <Zap className="w-3 h-3" />
@@ -3361,11 +3399,34 @@ export default function AIMemoryPage() {
                     <div className="flex items-start justify-between gap-3 md:gap-4">
                       <div className="flex-1 min-w-0">
                         <p className="text-sm line-clamp-3">{truncateText(episode.content, 200)}</p>
-                        <div className="flex items-center gap-3 md:gap-4 mt-2 text-xs text-muted-foreground">
-                          <span className="flex items-center gap-1">
-                            <Users className="w-3 h-3" />
-                            {episode.speaker_ids.length} {t('aiMemory.speakers')}
-                          </span>
+                        <div className="flex flex-wrap items-center gap-2 mt-2 text-xs text-muted-foreground">
+                          {episode.speakers?.length ? (
+                            <>
+                              {episode.speakers.slice(0, 5).map((speaker) => (
+                                <span
+                                  key={speaker.user_id}
+                                  title={`${speaker.name} (${speaker.user_id})`}
+                                  className="inline-flex items-center gap-1.5 rounded-full border border-border/50 bg-muted/30 pl-0.5 pr-2 py-0.5 text-xs text-muted-foreground"
+                                >
+                                  <ParticipantAvatar
+                                    name={speaker.name || speaker.user_id}
+                                    avatarUrl={speaker.avatar_url}
+                                  />
+                                  <span className="max-w-[96px] truncate">{speaker.name}</span>
+                                </span>
+                              ))}
+                              {episode.speakers.length > 5 && (
+                                <span className="text-xs text-muted-foreground">
+                                  +{episode.speakers.length - 5}
+                                </span>
+                              )}
+                            </>
+                          ) : (
+                            <span className="flex items-center gap-1">
+                              <Users className="w-3 h-3" />
+                              {episode.speaker_ids.length} {t('aiMemory.speakers')}
+                            </span>
+                          )}
                           <span className="flex items-center gap-1">
                             <Clock className="w-3 h-3" />
                             {formatDate(episode.valid_at)}
@@ -3607,8 +3668,22 @@ export default function AIMemoryPage() {
                     edge={edge}
                     isGlass={isGlass}
                     onClick={() => openDetailDialog('edge', edge.id)}
-                    sourceName={entities.find((e) => e.id === edge.source_entity_id)?.name}
-                    targetName={entities.find((e) => e.id === edge.target_entity_id)?.name}
+                    sourceName={
+                      edge.source_entity_name ||
+                      entities.find((e) => e.id === edge.source_entity_id)?.name
+                    }
+                    targetName={
+                      edge.target_entity_name ||
+                      entities.find((e) => e.id === edge.target_entity_id)?.name
+                    }
+                    sourceAvatarUrl={
+                      edge.source_avatar_url ||
+                      entities.find((e) => e.id === edge.source_entity_id)?.avatar_url
+                    }
+                    targetAvatarUrl={
+                      edge.target_avatar_url ||
+                      entities.find((e) => e.id === edge.target_entity_id)?.avatar_url
+                    }
                   />
                   <Button
                     variant="ghost"
@@ -4527,107 +4602,6 @@ export default function AIMemoryPage() {
                   </div>
                 )}
               </div>
-            )}
-          </div>
-        </DialogContent>
-      </Dialog>
-
-      {/* Migration v2.1 Audit Report Dialog */}
-      <Dialog open={migrationDialogOpen} onOpenChange={setMigrationDialogOpen}>
-        <DialogContent className="max-w-xl max-h-[85vh] flex flex-col p-6">
-          <DialogHeader className="shrink-0 pb-1">
-            <DialogTitle className="flex items-center gap-2">
-              <ShieldCheck className="w-5 h-5 text-emerald-500" />
-              {t('aiMemory.migrationReport')}
-            </DialogTitle>
-            <DialogDescription className="sr-only">
-              {t('aiMemory.migrationReport')}
-            </DialogDescription>
-          </DialogHeader>
-          <div className="flex-1 min-h-0 overflow-y-auto pr-1 py-1 space-y-3 text-sm">
-            {!migrationReport ? (
-              <p className="py-6 text-center text-muted-foreground">
-                {t('aiMemory.migrationReportEmpty')}
-              </p>
-            ) : (
-              <>
-                <div className="flex flex-wrap items-center gap-2">
-                  <Badge variant="default">{migrationReport.version}</Badge>
-                  <Badge variant="secondary">{migrationReport.status}</Badge>
-                  <Badge variant="outline">{migrationReport.duration_ms} ms</Badge>
-                  <span className="text-xs text-muted-foreground">
-                    {formatDate(migrationReport.migrated_at)}
-                  </span>
-                </div>
-                <div className="grid grid-cols-2 gap-2.5">
-                  <div className="rounded-md border border-border/50 p-2.5">
-                    <p className="text-xs text-muted-foreground">
-                      {t('aiMemory.migrationStatSpeakers')}
-                    </p>
-                    <p className="font-semibold font-mono">
-                      +{migrationReport.missing_speakers_created} /{' '}
-                      {migrationReport.speaker_avatars_backfilled}
-                    </p>
-                  </div>
-                  <div className="rounded-md border border-border/50 p-2.5">
-                    <p className="text-xs text-muted-foreground">
-                      {t('aiMemory.migrationStatTags')}
-                    </p>
-                    <p className="font-semibold font-mono">
-                      {migrationReport.non_human_speakers_demoted} /{' '}
-                      {migrationReport.speaker_tags_cleaned}
-                    </p>
-                  </div>
-                  <div className="rounded-md border border-border/50 p-2.5">
-                    <p className="text-xs text-muted-foreground">
-                      {t('aiMemory.migrationStatThreads')}
-                    </p>
-                    <p className="font-semibold font-mono">
-                      {migrationReport.threads_active} / {migrationReport.threads_dormant} /{' '}
-                      {migrationReport.threads_archived}
-                    </p>
-                  </div>
-                  <div className="rounded-md border border-border/50 p-2.5">
-                    <p className="text-xs text-muted-foreground">
-                      {t('aiMemory.migrationStatScopeVector')}
-                    </p>
-                    <p className="font-semibold font-mono">
-                      {migrationReport.malformed_self_scopes_fixed} /{' '}
-                      {migrationReport.vector_backfill_done}/{migrationReport.vector_backfill_total}
-                    </p>
-                  </div>
-                  <div className="rounded-md border border-border/50 p-2.5 col-span-2">
-                    <p className="text-xs text-muted-foreground">
-                      {t('aiMemory.migrationStatDangling')}
-                    </p>
-                    <p className="font-semibold font-mono">
-                      {migrationReport.dangling_cog_episodes_cleaned} /{' '}
-                      {migrationReport.dangling_cog_env_cleaned} /{' '}
-                      {migrationReport.dangling_cog_edges_cleaned}
-                    </p>
-                  </div>
-                </div>
-                {migrationReport.backup_path && (
-                  <div>
-                    <Label className="text-xs text-muted-foreground">
-                      {t('aiMemory.migrationBackupPath')}
-                    </Label>
-                    <p className="font-mono text-xs break-all bg-muted/40 rounded p-2 mt-1">
-                      {migrationReport.backup_path}
-                    </p>
-                  </div>
-                )}
-                {migrationReport.audit_log_path && (
-                  <div>
-                    <Label className="text-xs text-muted-foreground">
-                      {t('aiMemory.migrationAuditLog')}
-                    </Label>
-                    <p className="font-mono text-xs break-all bg-muted/40 rounded p-2 mt-1">
-                      {migrationReport.audit_log_path}
-                    </p>
-                  </div>
-                )}
-              </>
             )}
           </div>
         </DialogContent>

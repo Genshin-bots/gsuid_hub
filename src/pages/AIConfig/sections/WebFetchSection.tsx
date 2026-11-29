@@ -64,9 +64,9 @@ function getFetchProviderIcon(provider: string) {
 }
 
 const STRATEGY_ICONS: Record<string, ReactNode> = {
-  none: <Ban className="w-3.5 h-3.5" />,
-  error_switch: <GitBranch className="w-3.5 h-3.5" />,
-  auto_balance: <Shuffle className="w-3.5 h-3.5" />,
+  none: <Ban className="w-4 h-4" />,
+  error_switch: <GitBranch className="w-4 h-4" />,
+  auto_balance: <Shuffle className="w-4 h-4" />,
 };
 
 /**
@@ -206,15 +206,16 @@ export function WebFetchSection({
             label={t('aiConfig.webFetch.lbStrategy')}
             description={t('aiConfig.webFetch.lbStrategyDesc')}
           >
-            <TabButtonGroup
-              size="sm"
-              value={webfetchLbStrategy || 'error_switch'}
-              onValueChange={(v) => onChangeLbStrategy(v || 'error_switch')}
+            <ChipGroup
               options={webfetchLbStrategyOptions.map((s) => ({
                 value: s,
                 label: strategyLabels[s] || s,
-                icon: STRATEGY_ICONS[s] ?? <GitBranch className="w-3.5 h-3.5" />,
+                icon: STRATEGY_ICONS[s] ?? <GitBranch className="w-4 h-4" />,
               }))}
+              value={[webfetchLbStrategy || 'error_switch']}
+              onValueChange={(v) => onChangeLbStrategy(v[0] || 'error_switch')}
+              selectMode="single"
+              showRadioIndicator
             />
           </ConfigGroup>
 

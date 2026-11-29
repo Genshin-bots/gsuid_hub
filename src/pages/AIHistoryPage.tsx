@@ -782,10 +782,25 @@ export default function AIHistoryPage() {
                     <SelectValue placeholder={t('aiHistory.filterPersona')} />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value={DEFAULT_SELECT_VALUE}>{t('aiHistory.filterAll')}</SelectItem>
+                    <SelectItem value={DEFAULT_SELECT_VALUE}>
+                      <span className="inline-flex min-w-0 items-center gap-1.5">
+                        <Layers className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                        <span className="truncate">{t('aiHistory.filterAll')}</span>
+                      </span>
+                    </SelectItem>
                     {personaOptions.map((opt) => (
                       <SelectItem key={opt.name} value={opt.name}>
-                        {opt.count !== undefined ? `${opt.name} (${opt.count})` : opt.name}
+                        <span className="inline-flex min-w-0 items-center gap-1.5">
+                          <Avatar className="h-4 w-4 rounded-full shrink-0">
+                            <AvatarImage src={personaApi.getAvatarUrl(opt.name)} alt="" />
+                            <AvatarFallback className="rounded-full bg-muted text-[9px] text-muted-foreground">
+                              {opt.name.slice(0, 1)}
+                            </AvatarFallback>
+                          </Avatar>
+                          <span className="truncate">
+                            {opt.count !== undefined ? `${opt.name} (${opt.count})` : opt.name}
+                          </span>
+                        </span>
                       </SelectItem>
                     ))}
                   </SelectContent>

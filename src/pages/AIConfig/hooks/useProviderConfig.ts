@@ -87,7 +87,6 @@ export interface UseProviderConfigReturn {
   isCreateDialogOpen: boolean;
   isEditDialogOpen: boolean;
   isDeleteDialogOpen: boolean;
-  isManageConfigDialogOpen: boolean;
 
   // --- Setters（用于 CreateConfigDialog / EditConfigDialog 的受控表单） ---
   setNewConfigProvider: (v: string) => void;
@@ -114,7 +113,6 @@ export interface UseProviderConfigReturn {
   setIsCreateDialogOpen: (open: boolean) => void;
   setIsEditDialogOpen: (open: boolean) => void;
   setIsDeleteDialogOpen: (open: boolean) => void;
-  setIsManageConfigDialogOpen: (open: boolean) => void;
   clearOpenaiConfigData: () => void;
 
   /**
@@ -220,7 +218,6 @@ export function useProviderConfig(options?: UseProviderConfigOptions): UseProvid
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
-  const [isManageConfigDialogOpen, setIsManageConfigDialogOpen] = useState(false);
 
   // ============================================================================
   // utils
@@ -799,7 +796,6 @@ export function useProviderConfig(options?: UseProviderConfigOptions): UseProvid
     isCreateDialogOpen,
     isEditDialogOpen,
     isDeleteDialogOpen,
-    isManageConfigDialogOpen,
 
     // setters
     setNewConfigProvider,
@@ -826,7 +822,6 @@ export function useProviderConfig(options?: UseProviderConfigOptions): UseProvid
     setIsCreateDialogOpen,
     setIsEditDialogOpen,
     setIsDeleteDialogOpen,
-    setIsManageConfigDialogOpen,
     clearOpenaiConfigData,
     setOpenaiConfigDataField,
 

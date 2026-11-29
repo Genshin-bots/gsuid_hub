@@ -40,6 +40,8 @@ import {
   generateMemoryStats,
   generateMemoryEntities,
   generateMemoryEdges,
+  generateMemoryEpisodes,
+  generateMemoryPreferences,
   generateMemoryCategories,
   generateMemeList,
   generateMemePersonas,
@@ -127,6 +129,7 @@ import {
   generateCoreFrameworkConfigDetail,
   applyCoreFrameworkConfigSave,
 } from './demoMock';
+import type { StoreMemePack } from '@/lib/api';
 import {
   deletePersonaMockBackup,
   generatePersonaResetPreview,
@@ -170,6 +173,44 @@ const mockMemePacks = [
     is_repo_pack: false,
   },
 ];
+
+// 表情包市场演示数据：48 个包，足够任意列数下翻两页验证整行分页
+const mockMemeStorePacks: StoreMemePack[] = Array.from({ length: 48 }, (_, i) => {
+  const seriesNames = ['测试系列', '另一系列', ''];
+  const series = seriesNames[i % 3];
+  const installed = i % 5 === 0 || i % 7 === 0;
+  const longName = i % 4 === 0;
+  return {
+    id: `store-pack-${i}`,
+    name: longName ? `系列很长的测试表情包名字${i}` : `测试表情包${i}`,
+    series,
+    tags: ['演示'],
+    alias: ['别名A', '别名B', '别名C'],
+    count: 12 + i,
+    size_kb: 512 + i * 7,
+    repo: 'Genshin-bots/demo-meme-store',
+    branch: 'main',
+    commit: `demo${String(i).padStart(4, '0')}`,
+    has_tags: true,
+    cover_url: `/api/meme-store/asset/cover/store-pack-${i}`,
+    sheet_url: '',
+    installed,
+    local_pack_id: installed ? `local-pack-${i}` : null,
+    local_pack_name: installed ? `测试表情包${i}` : null,
+    bound_personas: installed && i % 2 === 0 ? ['人格甲', '人格乙'] : [],
+    hasUpdate: installed && i % 10 === 0,
+    status: installed ? 'installed' : 'not_installed',
+  };
+});
+
+const escapeXmlText = (value: string) =>
+  value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+const demoMemeCoverSvg = (seed: string, label: string) => {
+  const hue = [...seed].reduce((acc, ch) => acc + ch.charCodeAt(0), 0) % 360;
+  const text = escapeXmlText(Array.from(label).slice(0, 2).join('') || '表情');
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160"><rect width="160" height="160" rx="28" fill="hsl(${hue} 72% 88%)"/><circle cx="118" cy="42" r="34" fill="hsl(${hue} 82% 76%)" opacity="0.55"/><circle cx="38" cy="122" r="42" fill="hsl(${hue} 82% 76%)" opacity="0.35"/><text x="80" y="84" text-anchor="middle" dominant-baseline="middle" font-family="sans-serif" font-size="46" font-weight="700" fill="hsl(${hue} 45% 32%)">${text}</text></svg>`;
+};
 
 let mockPluginPrefs: { recent_plugins: string[]; last_edited_plugin: string } = {
   recent_plugins: ['GenshinUID', 'ZZZeroUID', 'StarRailUID', 'SayuStock'],
@@ -1181,16 +1222,85 @@ const routes: Route[] = [
   {
     m: 'GET',
     re: /^\/api\/ai\/memory\/episodes$/,
-    h: () => ({ items: [], total: 0, page: 1, page_size: 20 }),
+    h: ({ url }) => generateMemoryEpisodes(num(url, 'page', 1), num(url, 'page_size', 20)),
   },
   {
     m: 'GET',
     re: /^\/api\/ai\/memory\/preferences$/,
-    h: () => ({ items: [], total: 0, page: 1, page_size: 20 }),
+    h: ({ url }) => generateMemoryPreferences(num(url, 'page', 1), num(url, 'page_size', 20)),
   },
 
   // ── Tier 1 · 智能表情包 ──
   { m: 'GET', re: /^\/api\/meme\/list$/, h: ({ url }) => generateMemeList(url.searchParams) },
+  {
+    m: 'GET',
+    re: /^\/api\/meme-store\/asset\/cover\/([^/]+)$/,
+    h: ({ url }) => {
+      const storeId = pathSeg(url, 5);
+      const pack = mockMemeStorePacks.find((item) => item.id === storeId);
+      if (!pack) return new Response('not found', { status: 404 });
+      return new Response(demoMemeCoverSvg(storeId, pack.name), {
+        headers: { 'Content-Type': 'image/svg+xml' },
+      });
+    },
+  },
+  {
+    m: 'GET',
+    re: /^\/api\/meme-store\/list$/,
+    h: ({ url }) => {
+      const tab = url.searchParams.get('tab') ?? 'all';
+      const series = url.searchParams.get('series');
+      const search = (url.searchParams.get('search') ?? '').trim().toLowerCase();
+      const limit = Math.max(1, Number(url.searchParams.get('limit') ?? 24) || 24);
+      const offset = Math.max(0, Number(url.searchParams.get('offset') ?? 0) || 0);
+      let filtered = mockMemeStorePacks;
+      if (tab === 'installed') filtered = filtered.filter((pack) => pack.installed);
+      if (tab === 'updates') filtered = filtered.filter((pack) => pack.hasUpdate);
+      if (series) filtered = filtered.filter((pack) => pack.series === series);
+      if (search) {
+        filtered = filtered.filter(
+          (pack) =>
+            pack.name.toLowerCase().includes(search) ||
+            pack.alias.some((a) => a.toLowerCase().includes(search)),
+        );
+      }
+      const seriesCount = new Map<string, number>();
+      const seriesRepresentative = new Map<string, (typeof mockMemeStorePacks)[number]>();
+      for (const pack of mockMemeStorePacks) {
+        if (!pack.series) continue;
+        seriesCount.set(pack.series, (seriesCount.get(pack.series) ?? 0) + 1);
+        if (!seriesRepresentative.has(pack.series)) seriesRepresentative.set(pack.series, pack);
+      }
+      return {
+        packs: filtered.slice(offset, offset + limit),
+        series_list: [...seriesCount.entries()]
+          .sort(([leftName, leftCount], [rightName, rightCount]) => {
+            if (leftCount !== rightCount) return rightCount - leftCount;
+            return leftName.localeCompare(rightName);
+          })
+          .map(([name, count]) => {
+            const cover = seriesRepresentative.get(name);
+            return {
+              name,
+              count,
+              cover_store_id: cover?.id,
+              cover_commit: cover?.commit,
+            };
+          }),
+        count: filtered.length,
+        total_count: mockMemeStorePacks.length,
+        counts: {
+          all: mockMemeStorePacks.length,
+          installed: mockMemeStorePacks.filter((pack) => pack.installed).length,
+          updates: mockMemeStorePacks.filter((pack) => pack.hasUpdate).length,
+        },
+        limit,
+        offset,
+        has_more: offset + limit < filtered.length,
+        repo: 'Genshin-bots/demo-meme-store',
+      };
+    },
+  },
   { m: 'GET', re: /^\/api\/meme\/personas$/, h: () => generateMemePersonas() },
   { m: 'GET', re: /^\/api\/meme\/stats$/, h: () => generateMemeStats() },
   {
@@ -1217,6 +1327,30 @@ const routes: Route[] = [
       };
       mockMemePacks.push(created);
       return { pack_id: created.pack_id, name: created.name };
+    },
+  },
+  {
+    m: 'PATCH',
+    re: /^\/api\/meme\/packs\/([^/]+)$/,
+    h: ({ url, body }) => {
+      const packId = pathSeg(url, 4);
+      const businessError = (msg: string) =>
+        new Response(JSON.stringify({ status: 1, msg, data: null }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      const pack = mockMemePacks.find((p) => p.pack_id === packId);
+      if (!pack) return businessError('表情包不存在');
+      if (pack.is_repo_pack) return businessError('该表情包由仓库管理，不能改名');
+      const name = String((body as { name?: string } | null)?.name ?? '').trim();
+      if (!name || name.length > 64 || /[\\/:*?"<>|]/.test(name)) {
+        return businessError('包名无效或已被占用');
+      }
+      if (mockMemePacks.some((p) => p.pack_id !== packId && p.name === name)) {
+        return businessError('包名无效或已被占用');
+      }
+      pack.name = name;
+      return { pack_id: pack.pack_id, name: pack.name };
     },
   },
   {

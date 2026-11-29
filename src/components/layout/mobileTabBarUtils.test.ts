@@ -8,6 +8,7 @@ import {
   getNavItems,
   isNavGroupActive,
   isNavItemActive,
+  resolveSidebarNavMode,
   type NavItem,
 } from './navItems';
 
@@ -151,5 +152,40 @@ describe('getNavItems menu hierarchy and locale parity', () => {
     const mobileMenuUser = filterNavItemsByExcludeIds(userItems, mobileExclude);
     const userSingleCount = mobileMenuUser.filter((item) => !item.children?.length).length;
     expect(userSingleCount % 2).toBe(0);
+  });
+});
+
+describe('resolveSidebarNavMode', () => {
+  it('resolves all AI routes (including activePaths) to ai regardless of async AI load state', () => {
+    expect(resolveSidebarNavMode('/ai-config')).toBe('ai');
+    expect(resolveSidebarNavMode('/ai-history')).toBe('ai');
+    expect(resolveSidebarNavMode('/persona-config')).toBe('ai');
+    expect(resolveSidebarNavMode('/persona-store')).toBe('ai');
+    expect(resolveSidebarNavMode('/meme-store')).toBe('ai');
+    expect(resolveSidebarNavMode('/ai-memory')).toBe('ai');
+    expect(resolveSidebarNavMode('/ai-tools')).toBe('ai');
+    expect(resolveSidebarNavMode('/ai-debug')).toBe('ai');
+    expect(resolveSidebarNavMode('/ai-ops')).toBe('ai');
+    expect(resolveSidebarNavMode('/group-profile')).toBe('ai');
+    expect(resolveSidebarNavMode('/ai-runtime')).toBe('ai');
+  });
+
+  it('resolves top-level and grouped normal routes to normal', () => {
+    expect(resolveSidebarNavMode('/home')).toBe('normal');
+    expect(resolveSidebarNavMode('/dashboard')).toBe('normal');
+    expect(resolveSidebarNavMode('/logs')).toBe('normal');
+    expect(resolveSidebarNavMode('/traces')).toBe('normal');
+    expect(resolveSidebarNavMode('/http-traces')).toBe('normal');
+    expect(resolveSidebarNavMode('/framework-config')).toBe('normal');
+    expect(resolveSidebarNavMode('/backup')).toBe('normal');
+    expect(resolveSidebarNavMode('/scheduler')).toBe('normal');
+    expect(resolveSidebarNavMode('/themes')).toBe('normal');
+    expect(resolveSidebarNavMode('/settings')).toBe('normal');
+  });
+
+  it('returns null for unregistered routes so the current sidebar side is preserved', () => {
+    expect(resolveSidebarNavMode('/')).toBeNull();
+    expect(resolveSidebarNavMode('/plugin-view/genshin/overview')).toBeNull();
+    expect(resolveSidebarNavMode('/not-found')).toBeNull();
   });
 });

@@ -3,6 +3,7 @@ import {
   ChevronRight,
   Home,
   LayoutDashboard,
+  Loader2,
   LogOut,
   type LucideIcon,
   Menu,
@@ -86,7 +87,7 @@ export function MobileTabBar() {
   const isAdmin = user?.role === 'admin';
   const { mode } = useTheme();
   const { t, language, setLanguage, availableLanguages } = useLanguage();
-  const { isAIEnabled, refresh: refreshAIStatus } = useAIStatus();
+  const { isAIEnabled, isLoaded: isAIStatusLoaded, refresh: refreshAIStatus } = useAIStatus();
   const { title: brandTitle, iconUrl: brandIconUrl } = useBrand();
 
   const [menuOpen, setMenuOpen] = useState(false);
@@ -381,6 +382,15 @@ export function MobileTabBar() {
                                 </button>
                               );
                             })}
+                            {groupItem.id === 'aiConfig' && !isAIEnabled && !isAIStatusLoaded && (
+                              <div
+                                className="col-span-2 flex h-8 items-center justify-center gap-1.5 text-xs text-muted-foreground"
+                                aria-busy="true"
+                              >
+                                <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" />
+                                <span className="min-w-0 truncate">{t('common.loading')}</span>
+                              </div>
+                            )}
                           </div>
                         </div>
                       </div>

@@ -419,10 +419,18 @@ export const generatePluginDetail = (name: string) => {
         max_value: 32,
       }),
       cache_ttl: cfg(3600, 1800, 'int', '缓存有效期（秒）', '查询结果缓存时长'),
+      _api_divider: cfg(
+        '行情API（数据源优先级）',
+        '行情API（数据源优先级）',
+        'GsDivider',
+        '行情API（数据源优先级）',
+        '行情数据源优先级：列表顺序即优先级，前面的源失败或缺少该接口时自动顺延到下一个源；列表外的源自动排到链尾兜底。',
+      ),
       api_token: cfg('', '', 'str', 'API Token', '第三方数据源访问令牌', { secret: true }),
       render_mode: cfg('html', 'html', 'str', '渲染模式', '面板图片的渲染方式', {
         options: ['html', 'pil', 'simple'],
       }),
+      _push_divider: cfg('推送与展示设置', '推送与展示设置', 'GsDivider', '推送与展示设置', ''),
       theme: cfg('default', 'default', 'str', '面板主题', '内置面板配色', {
         options: ['default', 'dark', 'genshin', 'starrail'],
       }),
@@ -724,6 +732,7 @@ function buildMemoryGraph() {
     tag: [pick(rng, ENTITY_TAGS)],
     is_speaker: i < 3,
     user_id: i < 3 ? `${100000 + i}` : null,
+    avatar_url: i < 3 ? demoPlaceholderImage(`memory-user-${100000 + i}`, name.slice(0, 1)) : '',
     created_at: new Date(baseTime + i * 3600_000).toISOString(),
     updated_at: new Date(baseTime + i * 7200_000).toISOString(),
   }));
@@ -773,6 +782,15 @@ function buildMemoryGraph() {
       decay_score: Number(rng().toFixed(3)),
       last_accessed: new Date(baseTime + k * 6000_000).toISOString(),
     });
+  }
+
+  for (const edge of edges) {
+    const source = entities.find((entity) => entity.id === edge.source_entity_id);
+    const target = entities.find((entity) => entity.id === edge.target_entity_id);
+    edge.source_entity_name = source?.name ?? '';
+    edge.source_avatar_url = source?.avatar_url ?? '';
+    edge.target_entity_name = target?.name ?? '';
+    edge.target_avatar_url = target?.avatar_url ?? '';
   }
 
   const categories = ['角色', '世界观', '游戏玩法', '玩家偏好'].map((name, i) => ({
@@ -864,6 +882,103 @@ export const generateMemoryEntities = (page = 1, pageSize = 100) =>
   paginate(buildMemoryGraph().entities, page, pageSize);
 export const generateMemoryEdges = (page = 1, pageSize = 100) =>
   paginate(buildMemoryGraph().edges, page, pageSize);
+export const generateMemoryEpisodes = (page = 1, pageSize = 20) => {
+  const g = buildMemoryGraph();
+  const speakers = g.entities.filter((entity) => entity.is_speaker && entity.user_id);
+  const baseTime = Date.parse('2026-06-02T08:00:00Z');
+  const items = Array.from({ length: 12 }, (_, i) => {
+    const primary = speakers[i % speakers.length];
+    const secondary = speakers[(i + 1) % speakers.length];
+    const episodeSpeakers = i % 3 === 0 ? [primary, secondary] : [primary];
+    const at = new Date(baseTime + i * 7200_000).toISOString();
+    return {
+      id: `episode-${i}`,
+      scope_key: MEMORY_SCOPE_KEY,
+      content: `${primary.name}分享了深渊配队经验，${secondary.name}补充了圣遗物选择。`,
+      speaker_ids: episodeSpeakers.map((speaker) => String(speaker.user_id)),
+      speakers: episodeSpeakers.map((speaker) => ({
+        user_id: String(speaker.user_id),
+        name: speaker.name,
+        avatar_url: speaker.avatar_url || '',
+      })),
+      valid_at: at,
+      created_at: at,
+      qdrant_id: `episode-vec-${i}`,
+    };
+  });
+  return paginate(items, page, pageSize);
+};
+export const generateMemoryPreferences = (page = 1, pageSize = 20) => {
+  const g = buildMemoryGraph();
+  const speakers = g.entities.filter((entity) => entity.is_speaker && entity.user_id);
+  const scopes = generateMemoryScopes();
+  const groupScope = scopes[0];
+  const userScope = scopes[1];
+  const groupUser = speakers[0];
+  const secondUser = speakers[1];
+  const baseTime = Date.parse('2026-06-03T08:00:00Z');
+  const items = [
+    {
+      id: 'pref-group-1',
+      scope_key: groupScope.scope_key,
+      user_id: String(groupUser.user_id),
+      user_name: groupUser.name,
+      user_avatar_url: groupUser.avatar_url || '',
+      scope_display_name: groupScope.display_name,
+      scope_avatar_url: groupScope.avatar_url,
+      target_context: 'generate_image',
+      preference_rule: '生成图片时优先使用竖版构图。',
+      polarity: 'do',
+      is_correction: true,
+      is_active: true,
+      mention_count: 4,
+      source_episode_id: 'episode-0',
+      created_at: new Date(baseTime).toISOString(),
+      updated_at: new Date(baseTime + 7200_000).toISOString(),
+      last_applied_at: new Date(baseTime + 10_800_000).toISOString(),
+    },
+    {
+      id: 'pref-group-2',
+      scope_key: groupScope.scope_key,
+      user_id: String(secondUser.user_id),
+      user_name: secondUser.name,
+      user_avatar_url: secondUser.avatar_url || '',
+      scope_display_name: groupScope.display_name,
+      scope_avatar_url: groupScope.avatar_url,
+      target_context: 'general',
+      preference_rule: '总结时先给结论，再列关键原因。',
+      polarity: 'do',
+      is_correction: false,
+      is_active: true,
+      mention_count: 2,
+      source_episode_id: 'episode-1',
+      created_at: new Date(baseTime + 3600_000).toISOString(),
+      updated_at: new Date(baseTime + 9600_000).toISOString(),
+      last_applied_at: null,
+    },
+    {
+      id: 'pref-user-global-1',
+      scope_key: userScope.scope_key,
+      user_id: userScope.scope_id,
+      user_name: userScope.display_name,
+      user_avatar_url: userScope.avatar_url,
+      scope_display_name: userScope.display_name,
+      scope_avatar_url: userScope.avatar_url,
+      target_context: 'schedule',
+      preference_rule: '创建提醒时默认使用北京时间。',
+      polarity: 'do',
+      is_correction: true,
+      is_active: true,
+      mention_count: 3,
+      source_episode_id: null,
+      created_at: new Date(baseTime + 5400_000).toISOString(),
+      updated_at: new Date(baseTime + 12_000_000).toISOString(),
+      last_applied_at: new Date(baseTime + 14_400_000).toISOString(),
+    },
+  ];
+  return paginate(items, page, pageSize);
+};
+
 export const generateMemoryCategories = (page = 1, pageSize = 100) =>
   paginate(buildMemoryGraph().categories, page, pageSize);
 
@@ -3585,8 +3700,11 @@ export const generateBatchPushTargets = (params?: URLSearchParams) => {
   const limit = Math.max(1, Math.min(1000, parseInt(params?.get('limit') || '50', 10)));
   const offset = Math.max(0, parseInt(params?.get('offset') || '0', 10));
 
-  const matchesQ = (label: string, value: string) =>
-    !q || label.toLowerCase().includes(q) || value.toLowerCase().includes(q);
+  const matchesQ = (label: string, value: string, name?: string) =>
+    !q ||
+    label.toLowerCase().includes(q) ||
+    value.toLowerCase().includes(q) ||
+    (name || '').toLowerCase().includes(q);
 
   const allGroupLabel = '全部群 (ALLGROUP)';
   const allUserLabel = '全部用户 (ALLUSER)';
@@ -3630,9 +3748,11 @@ export const generateBatchPushTargets = (params?: URLSearchParams) => {
           bot_self_id: '',
           label,
           value,
+          name: `演示群 ${g.group_id}`,
+          avatar_url: demoPlaceholderImage(`push-group-${g.group_id}`, '群'),
         };
       })
-      .filter((it) => matchesQ(it.label, it.value))
+      .filter((it) => matchesQ(it.label, it.value, it.name))
       .sort((a, b) =>
         a.bot_id === b.bot_id ? a.value.localeCompare(b.value) : a.bot_id.localeCompare(b.bot_id),
       );
@@ -3648,9 +3768,11 @@ export const generateBatchPushTargets = (params?: URLSearchParams) => {
           bot_self_id: '',
           label,
           value,
+          name: `演示用户 ${u.user_id}`,
+          avatar_url: demoPlaceholderImage(`push-user-${u.user_id}`),
         };
       })
-      .filter((it) => matchesQ(it.label, it.value))
+      .filter((it) => matchesQ(it.label, it.value, it.name))
       .sort((a, b) =>
         a.bot_id === b.bot_id ? a.value.localeCompare(b.value) : a.bot_id.localeCompare(b.bot_id),
       );

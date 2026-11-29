@@ -184,6 +184,16 @@
   "batchExportSuccess": "导出成功",
   "batchExportFailed": "导出失败",
   "batchExportNoSelection": "请先选择要导出的表情包",
+  "importExport": "导入导出",
+  "renamePack": {
+    "action": "重命名",
+    "title": "重命名表情包",
+    "placeholder": "输入新的表情包名称",
+    "invalid": "名称需为 1–64 个字符",
+    "success": "已重命名为「{name}」",
+    "failed": "重命名失败",
+    "repoLocked": "由人格市场仓库管理，随仓库同步，不能改名"
+  },
   "exportDotMeme": "导出 .meme",
   "exportDotMemeTitle": "导出 .meme",
   "exportDotMemeDesc": "可以选择一个表情包，也可以导出全部。选中某个包时，压缩包里只有这个包的图。",

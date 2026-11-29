@@ -30,6 +30,7 @@ export interface TaskFilterOption {
   isParent?: boolean;
   isChild?: boolean;
   parentValue?: string;
+  iconPlugin?: string;
   keywords: string[];
 }
 
@@ -62,6 +63,13 @@ export function extractCapabilityNodeId(sessionId: string): string {
   if (!sessionId.startsWith('capagent_')) return sessionId;
   const rest = sessionId.slice('capagent_'.length);
   return rest.replace(CAPAGENT_SUFFIX_RE, '') || sessionId;
+}
+
+/** 解析能力代理子项的 ICON 插件名：插件节点用插件名，内置/核心节点回退 core_command 项目图标。 */
+export function resolveKindIconPlugin(kind: AITaskKindInfo): string | undefined {
+  if (kind.node_source === 'plugin' && kind.plugin && kind.plugin !== 'core') return kind.plugin;
+  if (kind.node_source === 'builtin' || kind.plugin === 'core') return 'core_command';
+  return undefined;
 }
 
 /** 统一解析单条会话日志的 task_kind（优先后端字段，旧后端仅对 capagent_ 做前缀回退）。 */
@@ -227,6 +235,7 @@ export function buildTaskFilterModel(
             count: tkCounts[child.id]?.count ?? 0,
             isChild: true,
             parentValue: `task:${kind.id}`,
+            iconPlugin: resolveKindIconPlugin(child),
             keywords: [
               child.id,
               code,

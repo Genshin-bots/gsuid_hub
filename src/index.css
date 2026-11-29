@@ -3357,11 +3357,34 @@ button.bg-primary.toolbar-control:not(.tab-segment-row *):not(.select-tile):hove
     0 0 20px -2px hsl(var(--primary) / calc(0.45 * var(--shadow-strength, 1))) !important;
 }
 
+/* 2.1b 拆分按钮外壳（ui/split-button.tsx 的 .split-button）：整体吃主色按钮阴影，
+   内层主区 / ▾ 由 2.2 的 :not(.split-button *) 排除，不再各自叠阴影 */
+:is(.page-pinned-toolbar, .page-pinned-header, .header-action-row) .split-button,
+.split-button.toolbar-control {
+  box-shadow:
+    var(--tw-ring-offset-shadow, 0 0 #0000),
+    var(--tw-ring-shadow, 0 0 #0000),
+    0 2px 6px hsl(0 0% 0% / calc(0.06 * var(--shadow-strength, 1))),
+    0 8px 20px -3px hsl(var(--primary) / calc(0.35 * var(--shadow-strength, 1))) !important;
+}
+
+.dark :is(.page-pinned-toolbar, .page-pinned-header, .header-action-row) .split-button,
+.dark .split-button.toolbar-control {
+  box-shadow:
+    var(--tw-ring-offset-shadow, 0 0 #0000),
+    var(--tw-ring-shadow, 0 0 #0000),
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.65),
+    0 2px 8px hsl(0 0% 0% / calc(0.2 * var(--shadow-strength, 1))),
+    0 10px 28px -4px hsl(0 0% 0% / calc(0.38 * var(--shadow-strength, 1))),
+    0 0 16px -2px hsl(var(--primary) / calc(0.35 * var(--shadow-strength, 1))) !important;
+}
+
 /* 2.2 描边按钮、次要按钮、图标按钮与下拉输入控件 */
 :is(.page-pinned-toolbar, .page-pinned-header, .header-action-row)
 :is(button:not(.bg-primary), a:not(.bg-primary), [role="combobox"]):not(.tab-segment-row *):not(
-  .select-tile
-):not([data-sidebar="menu-button"]):not([data-radix-collection-item]),
+  .split-button *,
+  .page-title-action
+):not(.select-tile):not([data-sidebar="menu-button"]):not([data-radix-collection-item]),
 :is(button:not(.bg-primary), a:not(.bg-primary), [role="combobox"]).toolbar-control:not(
   .tab-segment-row *
 ):not(.select-tile):not([data-sidebar="menu-button"]):not([data-radix-collection-item]) {
@@ -3375,8 +3398,9 @@ button.bg-primary.toolbar-control:not(.tab-segment-row *):not(.select-tile):hove
 .dark
   :is(.page-pinned-toolbar, .page-pinned-header, .header-action-row)
   :is(button:not(.bg-primary), a:not(.bg-primary), [role="combobox"]):not(.tab-segment-row *):not(
-    .select-tile
-  ):not([data-sidebar="menu-button"]):not([data-radix-collection-item]),
+    .split-button *,
+    .page-title-action
+  ):not(.select-tile):not([data-sidebar="menu-button"]):not([data-radix-collection-item]),
 .dark
   :is(button:not(.bg-primary), a:not(.bg-primary), [role="combobox"]).toolbar-control:not(
     .tab-segment-row *
@@ -3390,8 +3414,9 @@ button.bg-primary.toolbar-control:not(.tab-segment-row *):not(.select-tile):hove
 
 :is(.page-pinned-toolbar, .page-pinned-header, .header-action-row)
   :is(button:not(.bg-primary), a:not(.bg-primary), [role="combobox"]):not(.tab-segment-row *):not(
-    .select-tile
-  ):not([data-sidebar="menu-button"]):not([data-radix-collection-item]):hover,
+    .split-button *,
+    .page-title-action
+  ):not(.select-tile):not([data-sidebar="menu-button"]):not([data-radix-collection-item]):hover,
 :is(button:not(.bg-primary), a:not(.bg-primary), [role="combobox"]).toolbar-control:not(
   .tab-segment-row *
 ):not(.select-tile):not([data-sidebar="menu-button"]):not([data-radix-collection-item]):hover {

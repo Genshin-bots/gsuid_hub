@@ -134,7 +134,7 @@ export function StarHubCard({
               }
             }}
             className={cn(
-              'glass-card rounded-2xl p-3 transition-all duration-200 cursor-pointer border touch-none',
+              'glass-card rounded-2xl p-[12px] transition-all duration-200 cursor-pointer border touch-none',
               isPlaceholder
                 ? 'border-dashed border-primary/60 bg-primary/5 hover:bg-primary/10'
                 : isMissingPrimary
@@ -148,21 +148,21 @@ export function StarHubCard({
             )}
           >
             {isPlaceholder ? (
-              <div className="flex items-center gap-3 min-w-0">
-                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-dashed border-primary/50 bg-primary/10 text-primary">
-                  <Plus className="h-6 w-6 shrink-0" />
+              <div className="flex items-center gap-[12px] min-w-0">
+                <div className="flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-xl border border-dashed border-primary/50 bg-primary/10 text-primary">
+                  <Plus className="h-[24px] w-[24px] shrink-0" />
                 </div>
                 <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-1.5 min-w-0">
+                  <div className="flex items-center gap-[6px] min-w-0">
                     <span
-                      className="text-xs font-semibold text-foreground truncate"
+                      className="text-[12px] leading-[16px] font-semibold text-foreground truncate"
                       title={rolePlaceholderTitle}
                     >
                       {rolePlaceholderTitle}
                     </span>
                   </div>
                   <p
-                    className="mt-0.5 text-[11px] text-primary/90 truncate"
+                    className="mt-[2px] text-[11px] text-primary/90 truncate"
                     title={t('aiConfig.starGraph.clickToConfigure')}
                   >
                     {t('aiConfig.starGraph.clickToConfigure')} ·{' '}
@@ -171,9 +171,9 @@ export function StarHubCard({
                 </div>
               </div>
             ) : (
-              <div className="space-y-1.5 min-w-0">
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-muted/50 border border-border/50">
+              <div className="space-y-[6px] min-w-0">
+                <div className="flex items-center gap-[10px] min-w-0">
+                  <div className="flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-xl bg-muted/50 border border-border/50">
                     <ModelBrandIcon
                       modelName={primaryItem?.model_name}
                       provider={primaryItem?.provider}
@@ -181,9 +181,9 @@ export function StarHubCard({
                     />
                   </div>
                   <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-1.5 min-w-0">
+                    <div className="flex items-center gap-[6px] min-w-0">
                       <span
-                        className="text-sm font-semibold truncate text-foreground"
+                        className="text-[14px] leading-[20px] font-semibold truncate text-foreground"
                         title={primaryItem?.config_name ?? node.primary}
                       >
                         {primaryItem?.config_name ?? node.primary}
@@ -191,7 +191,7 @@ export function StarHubCard({
                       {isHighDefault && (
                         <Badge
                           variant="outline"
-                          className="h-4 px-1 text-[10px] font-normal shrink-0"
+                          className="h-[16px] px-[4px] py-0 text-[10px] font-normal shrink-0"
                         >
                           {t('aiConfig.starGraph.roleHighBadge')}
                         </Badge>
@@ -199,13 +199,13 @@ export function StarHubCard({
                       {isLowDefault && (
                         <Badge
                           variant="outline"
-                          className="h-4 px-1 text-[10px] font-normal shrink-0"
+                          className="h-[16px] px-[4px] py-0 text-[10px] font-normal shrink-0"
                         >
                           {t('aiConfig.starGraph.roleLowBadge')}
                         </Badge>
                       )}
                     </div>
-                    <div className="mt-0.5 flex items-center gap-1.5 min-w-0 text-[11px] text-muted-foreground">
+                    <div className="mt-[2px] flex items-center gap-[6px] min-w-0 text-[11px] text-muted-foreground">
                       {primaryItem ? (
                         <>
                           <ProviderBrandIcon
@@ -218,8 +218,8 @@ export function StarHubCard({
                           </span>
                         </>
                       ) : isMissingPrimary ? (
-                        <span className="inline-flex items-center gap-1 text-destructive truncate">
-                          <AlertTriangle className="h-3 w-3 shrink-0" />
+                        <span className="inline-flex items-center gap-[4px] text-destructive truncate">
+                          <AlertTriangle className="h-[12px] w-[12px] shrink-0" />
                           {t('aiConfig.starGraph.configMissing')}
                         </span>
                       ) : (
@@ -231,8 +231,8 @@ export function StarHubCard({
                   </div>
                 </div>
 
-                <div className="space-y-1.5 border-t border-border/40 pt-1.5">
-                  <div className="flex items-center justify-between gap-1.5 text-[10px] text-muted-foreground">
+                <div className="space-y-[6px] border-t border-border/40 pt-[6px]">
+                  <div className="flex items-center justify-between gap-[6px] text-[10px] text-muted-foreground">
                     <span className="truncate shrink-0">
                       {t('aiConfig.starGraph.connectedCount', { count: connectedTaskCount })} ·{' '}
                       {usageSummaryText}
@@ -240,7 +240,7 @@ export function StarHubCard({
                     {node.secondary && (
                       <span
                         className={cn(
-                          'inline-flex min-w-0 items-center gap-1 rounded px-1.5 py-0.5 text-[10px]',
+                          'inline-flex min-w-0 items-center gap-[4px] rounded px-[6px] py-[2px] text-[10px]',
                           isMissingSecondary
                             ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
                             : 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
@@ -254,9 +254,9 @@ export function StarHubCard({
                         }
                       >
                         {isMissingSecondary ? (
-                          <AlertTriangle className="h-3 w-3 shrink-0" />
+                          <AlertTriangle className="h-[12px] w-[12px] shrink-0" />
                         ) : (
-                          <ShieldCheck className="h-3 w-3 shrink-0" />
+                          <ShieldCheck className="h-[12px] w-[12px] shrink-0" />
                         )}
                         <span className="truncate">
                           {secondaryItem?.config_name ?? node.secondary}
@@ -267,12 +267,12 @@ export function StarHubCard({
 
                   {hasAnyGraphUsage && (
                     <div
-                      className="flex items-center gap-2"
+                      className="flex items-center gap-[8px]"
                       title={t('aiConfig.starGraph.usageShareOfTotal', {
                         share: formatUsageShare(usageShare),
                       })}
                     >
-                      <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-foreground/10">
+                      <div className="h-[6px] flex-1 overflow-hidden rounded-full bg-foreground/10">
                         {usageShare > 0 && (
                           <div
                             className="h-full rounded-full bg-primary transition-[width] duration-300 ease-out"

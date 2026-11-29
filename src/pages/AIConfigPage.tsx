@@ -31,21 +31,13 @@ import {
   MemoryStick,
   Save,
   Search,
-  Settings,
   SlidersHorizontal,
-  Smile,
-  Sparkles,
   HelpCircle,
   Globe,
   Server,
   Terminal,
 } from 'lucide-react';
-import {
-  headerActionRowClass,
-  pageGapClass,
-  pageStackClass,
-  PinnedPage,
-} from '@/components/layout/PinnedPage';
+import { pageGapClass, pageStackClass, PinnedPage } from '@/components/layout/PinnedPage';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 import {
@@ -53,6 +45,7 @@ import {
   frameworkConfigApi,
   getApiErrorMessage,
   mcpConfigApi,
+  type AllConfigItem,
   type PluginConfigItem,
 } from '@/lib/api';
 import { coerceConfigValueForSave, embeddingConfigPayload } from '@/lib/configSaveValue';
@@ -67,11 +60,10 @@ import {
   VoiceRecognitionSection,
   DocumentExtractSection,
   MemorySettingsSection,
-  MemeSettingsSection,
   AdvancedSettingsSection,
   GsCoreAiMcpServerSection,
   CommandExecutorSection,
-  ManageConfigDialog,
+  CopyConfigDialog,
   CreateConfigDialog,
   EditConfigDialog,
   DeleteConfigDialog,
@@ -90,7 +82,8 @@ import {
   useTaskGraphConfig,
 } from './AIConfig/hooks';
 
-// 任务路由图谱相关字段由 /api/ai_task_models/graph 原子落库，排除在框架配置整包回写之外，避免旧值覆盖新值。
+// 已由其他入口即时保存的字段（任务路由图谱走 /api/ai_task_models/graph 原子落库），
+// 排除在框架配置整包回写之外，避免旧值覆盖新值。
 const IMMEDIATE_TASK_CONFIG_KEYS: readonly string[] = [
   'high_level_provider_config_name',
   'low_level_provider_config_name',
@@ -124,6 +117,8 @@ export default function AIConfigPage() {
   const provider = useProviderConfig({
     onConfigDeleted: () => syncGraphAfterDeleteRef.current?.(),
   });
+
+  const [copySource, setCopySource] = useState<AllConfigItem | null>(null);
 
   // ====================== 星型节点模型路由图谱 ======================
   const hasLoadedProviderConfigs = provider.allConfigs !== null;
@@ -292,9 +287,13 @@ export default function AIConfigPage() {
 
   // ====================== AI Status (global context for sidebar) ======================
   const { setAIEnabled: setGlobalAIEnabled } = useAIStatus();
+  const hasAiConfig = Boolean(aiConfig);
   useEffect(() => {
-    setGlobalAIEnabled(isAIEnabled);
-  }, [isAIEnabled, setGlobalAIEnabled]);
+    // 仅在 aiConfig 真正加载完成后再同步，避免刚进入页面时用 undefined -> false 冲掉全局状态
+    if (hasAiConfig) {
+      setGlobalAIEnabled(isAIEnabled);
+    }
+  }, [hasAiConfig, isAIEnabled, setGlobalAIEnabled]);
 
   // ====================== AI Wizard ======================
   const wizard = useAIWizard();
@@ -731,12 +730,12 @@ export default function AIConfigPage() {
       id: 'taskConfig',
       title: t('aiConfig.taskConfig.title'),
       icon: <ListChecks className="w-5 h-5" />,
-      alert: provider.taskModelLacksImage && !imageUnderstandProvider,
     },
     {
       id: 'vectorDb',
       title: t('aiConfig.vectorDb.title'),
       icon: <Database className="w-5 h-5" />,
+      alert: provider.taskModelLacksImage && !imageUnderstandProvider,
     },
     {
       id: 'webSearch',
@@ -753,15 +752,6 @@ export default function AIConfigPage() {
       title: t('aiConfig.memorySettings.title'),
       icon: <MemoryStick className="w-5 h-5" />,
     },
-    ...(memeConfig
-      ? [
-          {
-            id: 'memeSettings',
-            title: t('aiConfig.memeSettings.title'),
-            icon: <Smile className="w-5 h-5" />,
-          },
-        ]
-      : []),
     {
       id: 'gsCoreAiMcpServer',
       title: t('gsCoreAiMcpServer.title'),
@@ -779,107 +769,99 @@ export default function AIConfigPage() {
     },
   ];
 
+  // 多模态服务三卡（图片理解 / 语音识别 / 文档提取），挂在「检索与多模态」页签尾部
+  const multimodalServiceCards = (
+    <div
+      className={cn(
+        'grid items-stretch lg:grid-cols-2 xl:grid-cols-3 glass-card-grid',
+        pageGapClass,
+      )}
+    >
+      <ImageUnderstandSection
+        t={t}
+        imageUnderstandProvider={imageUnderstandProvider}
+        imageUnderstandProviderOptions={imageUnderstandProviderOptions}
+        taskModelLacksImage={provider.taskModelLacksImage}
+        providerDesc={aiConfig?.config.image_understand_provider?.desc}
+        imageUnderstandMcpToolId={imageUnderstandMcpToolId}
+        imageUnderstandToolInfo={imageUnderstandToolInfo}
+        mcpDetails={mcp.mcpDetailsEditing['image_understand_mcp_tool_id'] || {}}
+        onChangeProvider={(v) => updateConfigValue(aiConfig.id, 'image_understand_provider', v)}
+        onOpenMcpToolDialog={() => mcp.openMcpToolDialog('image_understand')}
+        onClearMcpTool={() => mcp.handleClearMcpTool('image_understand')}
+        onDetailValueChange={(name, val) =>
+          mcp.updateMcpDetailValue('image_understand_mcp_tool_id', name, val)
+        }
+        onMcpParamNameChange={(oldN, newN) =>
+          mcp.renameMcpDetailKey('image_understand_mcp_tool_id', oldN, newN)
+        }
+        onAddMcpDetailRow={() => mcp.addMcpDetailRow('image_understand_mcp_tool_id')}
+        onRemoveMcpDetailRow={(name) =>
+          mcp.removeMcpDetailRow('image_understand_mcp_tool_id', name)
+        }
+      />
+      <VoiceRecognitionSection
+        t={t}
+        aiConfigId={aiConfig.id}
+        asrProvider={asrProvider}
+        asrProviderOptions={asrProviderOptions}
+        asrProviderDesc={aiConfig?.config.asr_provider?.desc}
+        asrMcpToolId={asrMcpToolId}
+        asrToolInfo={asrToolInfo}
+        mcpDetails={mcp.mcpDetailsEditing['asr_mcp_tool_id'] || {}}
+        onChangeProvider={(v) => updateConfigValue(aiConfig.id, 'asr_provider', v)}
+        onOpenMcpToolDialog={() => mcp.openMcpToolDialog('asr')}
+        onClearMcpTool={() => mcp.handleClearMcpTool('asr')}
+        onDetailValueChange={(name, val) => mcp.updateMcpDetailValue('asr_mcp_tool_id', name, val)}
+        onMcpParamNameChange={(oldN, newN) => mcp.renameMcpDetailKey('asr_mcp_tool_id', oldN, newN)}
+        onAddMcpDetailRow={() => mcp.addMcpDetailRow('asr_mcp_tool_id')}
+        onRemoveMcpDetailRow={(name) => mcp.removeMcpDetailRow('asr_mcp_tool_id', name)}
+      />
+      <DocumentExtractSection
+        t={t}
+        aiConfigId={aiConfig.id}
+        documentExtractProvider={documentExtractProvider}
+        documentExtractProviderOptions={documentExtractProviderOptions}
+        documentExtractProviderDesc={aiConfig?.config.document_extract_provider?.desc}
+        documentExtractMcpToolId={documentExtractMcpToolId}
+        documentExtractToolInfo={documentExtractToolInfo}
+        mcpDetails={mcp.mcpDetailsEditing['document_extract_mcp_tool_id'] || {}}
+        onChangeProvider={(v) => updateConfigValue(aiConfig.id, 'document_extract_provider', v)}
+        onOpenMcpToolDialog={() => mcp.openMcpToolDialog('document_extract')}
+        onClearMcpTool={() => mcp.handleClearMcpTool('document_extract')}
+        onDetailValueChange={(name, val) =>
+          mcp.updateMcpDetailValue('document_extract_mcp_tool_id', name, val)
+        }
+        onMcpParamNameChange={(oldN, newN) =>
+          mcp.renameMcpDetailKey('document_extract_mcp_tool_id', oldN, newN)
+        }
+        onAddMcpDetailRow={() => mcp.addMcpDetailRow('document_extract_mcp_tool_id')}
+        onRemoveMcpDetailRow={(name) =>
+          mcp.removeMcpDetailRow('document_extract_mcp_tool_id', name)
+        }
+      />
+    </div>
+  );
+
   const renderActiveSection = () => {
     switch (activeSection) {
       case 'taskConfig':
-      case 'multimodal':
-      case 'imageUnderstand':
-      case 'voiceRecognition':
-      case 'documentExtract':
         return (
-          <div className={pageStackClass}>
-            <TaskRoutingGraphSection
-              t={t}
-              graphCtrl={taskGraph}
-              allConfigsList={provider.allConfigsList}
-              hasLoadedConfigs={hasLoadedProviderConfigs}
-              focusHubRequest={focusHubRequest}
-              onOpenCreateConfig={() => {
-                provider.resetNewConfigForm();
-                provider.setIsCreateDialogOpen(true);
-                void provider.fetchProviderConfigOptions(provider.newConfigProvider);
-              }}
-              onOpenEditConfig={provider.openEditDialog}
-            />
-            <div
-              className={cn(
-                'grid items-stretch lg:grid-cols-2 xl:grid-cols-3 glass-card-grid',
-                pageGapClass,
-              )}
-            >
-              <ImageUnderstandSection
-                t={t}
-                imageUnderstandProvider={imageUnderstandProvider}
-                imageUnderstandProviderOptions={imageUnderstandProviderOptions}
-                taskModelLacksImage={provider.taskModelLacksImage}
-                providerDesc={aiConfig?.config.image_understand_provider?.desc}
-                imageUnderstandMcpToolId={imageUnderstandMcpToolId}
-                imageUnderstandToolInfo={imageUnderstandToolInfo}
-                mcpDetails={mcp.mcpDetailsEditing['image_understand_mcp_tool_id'] || {}}
-                onChangeProvider={(v) =>
-                  updateConfigValue(aiConfig.id, 'image_understand_provider', v)
-                }
-                onOpenMcpToolDialog={() => mcp.openMcpToolDialog('image_understand')}
-                onClearMcpTool={() => mcp.handleClearMcpTool('image_understand')}
-                onDetailValueChange={(name, val) =>
-                  mcp.updateMcpDetailValue('image_understand_mcp_tool_id', name, val)
-                }
-                onMcpParamNameChange={(oldN, newN) =>
-                  mcp.renameMcpDetailKey('image_understand_mcp_tool_id', oldN, newN)
-                }
-                onAddMcpDetailRow={() => mcp.addMcpDetailRow('image_understand_mcp_tool_id')}
-                onRemoveMcpDetailRow={(name) =>
-                  mcp.removeMcpDetailRow('image_understand_mcp_tool_id', name)
-                }
-              />
-              <VoiceRecognitionSection
-                t={t}
-                aiConfigId={aiConfig.id}
-                asrProvider={asrProvider}
-                asrProviderOptions={asrProviderOptions}
-                asrProviderDesc={aiConfig?.config.asr_provider?.desc}
-                asrMcpToolId={asrMcpToolId}
-                asrToolInfo={asrToolInfo}
-                mcpDetails={mcp.mcpDetailsEditing['asr_mcp_tool_id'] || {}}
-                onChangeProvider={(v) => updateConfigValue(aiConfig.id, 'asr_provider', v)}
-                onOpenMcpToolDialog={() => mcp.openMcpToolDialog('asr')}
-                onClearMcpTool={() => mcp.handleClearMcpTool('asr')}
-                onDetailValueChange={(name, val) =>
-                  mcp.updateMcpDetailValue('asr_mcp_tool_id', name, val)
-                }
-                onMcpParamNameChange={(oldN, newN) =>
-                  mcp.renameMcpDetailKey('asr_mcp_tool_id', oldN, newN)
-                }
-                onAddMcpDetailRow={() => mcp.addMcpDetailRow('asr_mcp_tool_id')}
-                onRemoveMcpDetailRow={(name) => mcp.removeMcpDetailRow('asr_mcp_tool_id', name)}
-              />
-              <DocumentExtractSection
-                t={t}
-                aiConfigId={aiConfig.id}
-                documentExtractProvider={documentExtractProvider}
-                documentExtractProviderOptions={documentExtractProviderOptions}
-                documentExtractProviderDesc={aiConfig?.config.document_extract_provider?.desc}
-                documentExtractMcpToolId={documentExtractMcpToolId}
-                documentExtractToolInfo={documentExtractToolInfo}
-                mcpDetails={mcp.mcpDetailsEditing['document_extract_mcp_tool_id'] || {}}
-                onChangeProvider={(v) =>
-                  updateConfigValue(aiConfig.id, 'document_extract_provider', v)
-                }
-                onOpenMcpToolDialog={() => mcp.openMcpToolDialog('document_extract')}
-                onClearMcpTool={() => mcp.handleClearMcpTool('document_extract')}
-                onDetailValueChange={(name, val) =>
-                  mcp.updateMcpDetailValue('document_extract_mcp_tool_id', name, val)
-                }
-                onMcpParamNameChange={(oldN, newN) =>
-                  mcp.renameMcpDetailKey('document_extract_mcp_tool_id', oldN, newN)
-                }
-                onAddMcpDetailRow={() => mcp.addMcpDetailRow('document_extract_mcp_tool_id')}
-                onRemoveMcpDetailRow={(name) =>
-                  mcp.removeMcpDetailRow('document_extract_mcp_tool_id', name)
-                }
-              />
-            </div>
-          </div>
+          <TaskRoutingGraphSection
+            t={t}
+            graphCtrl={taskGraph}
+            allConfigsList={provider.allConfigsList}
+            hasLoadedConfigs={hasLoadedProviderConfigs}
+            focusHubRequest={focusHubRequest}
+            onOpenCreateConfig={() => {
+              provider.resetNewConfigForm();
+              provider.setIsCreateDialogOpen(true);
+              void provider.fetchProviderConfigOptions(provider.newConfigProvider);
+            }}
+            onOpenEditConfig={provider.openEditDialog}
+            onOpenDeleteConfig={provider.openDeleteDialog}
+            onOpenCopyConfig={setCopySource}
+          />
         );
       case 'webSearch':
         return (
@@ -966,31 +948,38 @@ export default function AIConfigPage() {
         );
 
       case 'vectorDb':
+      case 'multimodal':
+      case 'imageUnderstand':
+      case 'voiceRecognition':
+      case 'documentExtract':
         return (
-          <VectorDbSection
-            t={t}
-            aiConfigId={aiConfig.id}
-            qdrantProvider={qdrantProvider}
-            qdrantProviderOptions={qdrantProviderOptions}
-            qdrantProviderDesc={aiConfig?.config.qdrant_provider?.desc}
-            qdrantConfig={qdrantConfig}
-            embeddingProvider={embeddingProvider}
-            embeddingProviderOptions={embeddingProviderOptions}
-            availableProviders={embedding.embeddingSummary?.available_providers}
-            extraProviders={embedding.embeddingSummary?.extra_providers}
-            isLoadingEmbeddingConfig={embedding.isLoadingEmbeddingConfig}
-            embeddingLocalConfig={embedding.embeddingLocalConfig}
-            embeddingOpenaiConfig={embedding.embeddingOpenaiConfig}
-            embeddingConfig={embeddingConfig}
-            isRerankEnabled={isRerankEnabled}
-            rerankProvider={rerankProvider}
-            rerankProviderOptions={rerankProviderOptions}
-            rerankConfig={rerankConfig}
-            onUpdateConfig={updateConfigValue}
-            onSwitchEmbeddingProvider={embedding.handleSwitchEmbeddingProvider}
-            onUpdateEmbeddingLocalField={embedding.updateEmbeddingLocalField}
-            onUpdateEmbeddingOpenaiField={embedding.updateEmbeddingOpenaiField}
-          />
+          <div className={pageStackClass}>
+            <VectorDbSection
+              t={t}
+              aiConfigId={aiConfig.id}
+              qdrantProvider={qdrantProvider}
+              qdrantProviderOptions={qdrantProviderOptions}
+              qdrantProviderDesc={aiConfig?.config.qdrant_provider?.desc}
+              qdrantConfig={qdrantConfig}
+              embeddingProvider={embeddingProvider}
+              embeddingProviderOptions={embeddingProviderOptions}
+              availableProviders={embedding.embeddingSummary?.available_providers}
+              extraProviders={embedding.embeddingSummary?.extra_providers}
+              isLoadingEmbeddingConfig={embedding.isLoadingEmbeddingConfig}
+              embeddingLocalConfig={embedding.embeddingLocalConfig}
+              embeddingOpenaiConfig={embedding.embeddingOpenaiConfig}
+              embeddingConfig={embeddingConfig}
+              isRerankEnabled={isRerankEnabled}
+              rerankProvider={rerankProvider}
+              rerankProviderOptions={rerankProviderOptions}
+              rerankConfig={rerankConfig}
+              onUpdateConfig={updateConfigValue}
+              onSwitchEmbeddingProvider={embedding.handleSwitchEmbeddingProvider}
+              onUpdateEmbeddingLocalField={embedding.updateEmbeddingLocalField}
+              onUpdateEmbeddingOpenaiField={embedding.updateEmbeddingOpenaiField}
+            />
+            {multimodalServiceCards}
+          </div>
         );
       case 'memorySettings':
         return (
@@ -1002,10 +991,6 @@ export default function AIConfigPage() {
             onUpdateConfig={updateConfigValue}
             onToggleMemory={(checked) => updateConfigValue(aiConfig.id, 'enable_memory', checked)}
           />
-        );
-      case 'memeSettings':
-        return (
-          <MemeSettingsSection t={t} memeConfig={memeConfig} onUpdateConfig={updateConfigValue} />
         );
       case 'gsCoreAiMcpServer':
         return <GsCoreAiMcpServerSection t={t} />;
@@ -1020,7 +1005,12 @@ export default function AIConfigPage() {
       case 'relationshipSettings':
       case 'advancedSettings':
         return (
-          <AdvancedSettingsSection t={t} aiConfig={aiConfig} onUpdateConfig={updateConfigValue} />
+          <AdvancedSettingsSection
+            t={t}
+            aiConfig={aiConfig}
+            memeConfig={memeConfig}
+            onUpdateConfig={updateConfigValue}
+          />
         );
       case 'aiHistory':
         // AI 历史调用页面（外部路由 /ai-history，此处返回 null 作为占位）
@@ -1049,43 +1039,54 @@ export default function AIConfigPage() {
     />
   );
 
-  const manageConfigButton = (
-    <Button
-      type="button"
-      variant="outline"
-      disabled={isSectionsLocked}
-      onClick={() => provider.setIsManageConfigDialogOpen(true)}
-      className={cn(
-        tabToolbarControlClass,
-        'shrink-0 gap-1.5 whitespace-nowrap px-3 text-xs sm:text-sm',
-      )}
-    >
-      <Settings className="h-4 w-4 shrink-0" />
-      {t('aiConfig.manageConfig')}
-    </Button>
-  );
-
   return (
     <>
       <PinnedPage
         header={
-          <div className="flex flex-col gap-3 md:gap-4 sm:flex-row sm:items-end sm:justify-between">
-            <div className="min-w-0 sm:overflow-x-auto">
-              <h1 className="flex items-center gap-3 whitespace-nowrap text-3xl font-bold">
-                <Bot className="h-8 w-8 shrink-0" />
-                {t('aiConfig.title')}
-              </h1>
-              <p className="mt-1 text-muted-foreground sm:whitespace-nowrap">
-                {t('aiConfig.description')}
-              </p>
+          <div className="min-w-0 sm:overflow-x-auto">
+            <h1 className="flex items-center gap-3 whitespace-nowrap text-3xl font-bold">
+              <Bot className="h-8 w-8 shrink-0" />
+              {t('aiConfig.title')}
+              {isAIEnabled && (
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <button
+                      type="button"
+                      onClick={aiSwitch.handleOpenHelp}
+                      aria-label={t('aiConfig.serviceSwitch.usageHelp')}
+                      className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                    >
+                      <HelpCircle className="h-5 w-5" />
+                    </button>
+                  </TooltipTrigger>
+                  <TooltipContent side="bottom">
+                    {t('aiConfig.serviceSwitch.usageHelp')}
+                  </TooltipContent>
+                </Tooltip>
+              )}
+            </h1>
+            <p className="mt-1 text-muted-foreground sm:whitespace-nowrap">
+              {t('aiConfig.description')}
+            </p>
+          </div>
+        }
+        toolbar={
+          <div className="flex min-w-0 flex-wrap items-center justify-between gap-2.5 md:flex-nowrap md:items-start">
+            <div className={cn(tabToolbarGroupWrapShrinkClass, 'flex-1 md:flex-1 max-w-full')}>
+              {isSectionsLocked ? (
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <span className="inline-flex w-full max-w-full md:w-auto">{sectionTabs}</span>
+                  </TooltipTrigger>
+                  <TooltipContent side="bottom">{sectionsLockedTooltip}</TooltipContent>
+                </Tooltip>
+              ) : (
+                sectionTabs
+              )}
             </div>
-            <div className={headerActionRowClass}>
+            <div className="ml-auto flex shrink-0 items-center gap-2">
               <Tooltip>
                 <TooltipTrigger asChild>
-                  {/* 不要用 header-action-fixed：那个类是给「纯图标按钮保持内容宽度」用的，
-                      这里带文案 + 开关，被排除后会以 max-content 宽度参与换行判定，
-                      恰好比半行多 1px，导致「启用AI服务」独占第一行、后面三个被挤成 2+1。
-                      窄屏用 px-3 收一收内边距，四颗按钮正好两行两列。 */}
                   <button
                     type="button"
                     aria-pressed={isAIEnabled}
@@ -1117,50 +1118,11 @@ export default function AIConfigPage() {
                     : t('aiConfig.serviceSwitch.disabledDesc')}
                 </TooltipContent>
               </Tooltip>
-              {isAIEnabled && (
-                <Button
-                  onClick={aiSwitch.handleOpenHelp}
-                  variant="outline"
-                  className="gap-2 whitespace-nowrap"
-                >
-                  <HelpCircle className="w-4 h-4" />
-                  {t('aiConfig.serviceSwitch.usageHelp')}
-                </Button>
-              )}
-              {(() => {
-                const checkConfigBtn = (
-                  <Button
-                    onClick={() => wizard.fetchWizardChecklist()}
-                    disabled={wizard.isWizardLoading || wizard.isPendingRestart}
-                    variant="outline"
-                    className="gap-2 whitespace-nowrap"
-                  >
-                    {wizard.isWizardLoading ? (
-                      <Loader2 className="w-4 h-4 animate-spin" />
-                    ) : (
-                      <Sparkles className="w-4 h-4" />
-                    )}
-                    {t('aiConfig.checkConfig')}
-                  </Button>
-                );
-                if (wizard.isPendingRestart) {
-                  return (
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        <span className="header-action-grow inline-flex">{checkConfigBtn}</span>
-                      </TooltipTrigger>
-                      <TooltipContent side="bottom">
-                        {t('aiConfig.serviceSwitch.checkConfigPendingRestart')}
-                      </TooltipContent>
-                    </Tooltip>
-                  );
-                }
-                return checkConfigBtn;
-              })()}
               <Button
                 onClick={handleSaveConfig}
                 disabled={!isConfigDirty || isSaving}
                 className={cn(
+                  tabToolbarControlClass,
                   'button-solid gap-2 whitespace-nowrap transition-all duration-300',
                   isConfigDirty && 'animate-in fade-in slide-in-from-bottom-2',
                 )}
@@ -1173,25 +1135,6 @@ export default function AIConfigPage() {
                 {t('aiConfig.saveButton')}
               </Button>
             </div>
-          </div>
-        }
-        toolbar={
-          <div className="flex min-w-0 flex-wrap items-center justify-between gap-2.5">
-            <div
-              className={cn(tabToolbarGroupWrapShrinkClass, 'flex-1 md:flex-initial max-w-full')}
-            >
-              {isSectionsLocked ? (
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <span className="inline-flex w-full max-w-full md:w-auto">{sectionTabs}</span>
-                  </TooltipTrigger>
-                  <TooltipContent side="bottom">{sectionsLockedTooltip}</TooltipContent>
-                </Tooltip>
-              ) : (
-                sectionTabs
-              )}
-            </div>
-            {manageConfigButton}
           </div>
         }
       >
@@ -1226,21 +1169,17 @@ export default function AIConfigPage() {
 
       {/* ====================== Dialogs ====================== */}
 
-      <ManageConfigDialog
-        open={provider.isManageConfigDialogOpen}
+      <CopyConfigDialog
+        key={copySource?.name ?? 'none'}
         t={t}
+        source={copySource}
         allConfigsList={provider.allConfigsList}
-        highLevelConfig={provider.highLevelConfig}
-        lowLevelConfig={provider.lowLevelConfig}
-        onOpenChange={provider.setIsManageConfigDialogOpen}
-        onOpenCreate={() => {
-          provider.resetNewConfigForm();
-          provider.setIsCreateDialogOpen(true);
-          provider.fetchProviderConfigOptions(provider.newConfigProvider);
+        onClose={() => setCopySource(null)}
+        onCopy={async (p, s, n) => {
+          const ok = await provider.handleCopyConfig(p, s, n);
+          if (ok) setCopySource(null);
+          return ok;
         }}
-        onOpenEdit={provider.openEditDialog}
-        onOpenDelete={provider.openDeleteDialog}
-        onCopy={provider.handleCopyConfig}
       />
 
       <CreateConfigDialog

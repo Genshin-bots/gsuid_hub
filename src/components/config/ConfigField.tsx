@@ -292,26 +292,25 @@ export function ConfigField({
       const dividerTitle = typeof value === 'string' && value ? value : displayLabel || null;
       const dividerSubtitle = resolveDividerSubtitle(descriptionText, dividerTitle, fieldKey);
 
-      const dividerHeading = (
+      const dividerHeading = dividerTitle ? (
         <h4
-          className="inline-block text-xl font-bold tracking-wide text-foreground"
+          className="inline-flex max-w-[calc(100%-0.25rem)] min-w-0 items-center rounded-sm bg-primary px-3 py-1 text-base font-bold leading-snug tracking-wide text-background"
           style={{
             transform: `skewX(${DIVIDER_TITLE_SKEW_DEG}deg)`,
             transformOrigin: 'bottom left',
           }}
+          title={dividerTitle}
         >
-          <span className="text-primary">[ </span>
-          {dividerTitle}
-          <span className="text-primary"> ]</span>
+          <span className="min-w-0 truncate">{dividerTitle}</span>
         </h4>
-      );
+      ) : null;
       if (dividerTitle && dividerSubtitle) {
         return (
           // 分节边界上方的留白必须明显大于普通字段行距（pt-8 + 外层行距），
           // 否则标题/分割线几乎顶到上一组控件，看不出「新一节」的断点。
-          <div data-config-divider="" className="w-full pt-8 pb-2">
+          <div data-config-divider="" className="flex w-full flex-col items-start pt-8 pb-2">
             {dividerHeading}
-            <Separator className="my-1.5" />
+            <Separator className="my-1.5 w-full" />
             <p className="text-xs text-muted-foreground">{dividerSubtitle}</p>
           </div>
         );

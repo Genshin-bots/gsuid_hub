@@ -210,13 +210,20 @@ describe('ai-history taskFilter', () => {
     const capParent = model.optionByValue.get('task:capability_agent');
     expect(capParent?.count).toBe(5);
     expect(model.optionByValue.get('task:capability_agent:render_agent')?.count).toBe(3);
+    expect(model.optionByValue.get('task:capability_agent:render_agent')?.iconPlugin).toBe(
+      'core_command',
+    );
     expect(model.optionByValue.get('task:capability_agent:demo_plugin_agent')?.badge).toBe(
       'plugin · DemoPlugin',
+    );
+    expect(model.optionByValue.get('task:capability_agent:demo_plugin_agent')?.iconPlugin).toBe(
+      'DemoPlugin',
     );
     const orphan = model.optionByValue.get('task:capability_agent:legacy_removed_node');
     expect(orphan?.count).toBe(2);
     expect(orphan?.isChild).toBe(true);
     expect(orphan?.badge).toBe('历史');
+    expect(orphan?.iconPlugin).toBeUndefined();
 
     const otherSec = model.sections.find((s) => s.id === 'other');
     expect(otherSec?.items.map((i) => i.value)).toEqual([

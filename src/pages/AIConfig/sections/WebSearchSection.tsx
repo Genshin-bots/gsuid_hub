@@ -137,9 +137,9 @@ export interface WebSearchSectionProps {
 }
 
 const STRATEGY_ICONS: Record<string, ReactNode> = {
-  none: <Ban className="w-3.5 h-3.5" />,
-  error_switch: <GitBranch className="w-3.5 h-3.5" />,
-  auto_balance: <Shuffle className="w-3.5 h-3.5" />,
+  none: <Ban className="w-4 h-4" />,
+  error_switch: <GitBranch className="w-4 h-4" />,
+  auto_balance: <Shuffle className="w-4 h-4" />,
 };
 
 /**
@@ -324,15 +324,16 @@ export function WebSearchSection({
             label={t('aiConfig.serviceProvider.lbStrategy')}
             description={t('aiConfig.serviceProvider.lbStrategyDesc')}
           >
-            <TabButtonGroup
-              size="sm"
-              value={websearchLbStrategy || 'error_switch'}
-              onValueChange={(v) => onChangeLbStrategy(v || 'error_switch')}
+            <ChipGroup
               options={websearchLbStrategyOptions.map((s) => ({
                 value: s,
                 label: strategyLabels[s] || s,
-                icon: STRATEGY_ICONS[s] ?? <GitBranch className="w-3.5 h-3.5" />,
+                icon: STRATEGY_ICONS[s] ?? <GitBranch className="w-4 h-4" />,
               }))}
+              value={[websearchLbStrategy || 'error_switch']}
+              onValueChange={(v) => onChangeLbStrategy(v[0] || 'error_switch')}
+              selectMode="single"
+              showRadioIndicator
             />
           </ConfigGroup>
 

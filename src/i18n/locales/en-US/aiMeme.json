@@ -184,6 +184,16 @@
   "batchExportSuccess": "Export successful",
   "batchExportFailed": "Export failed",
   "batchExportNoSelection": "Please select memes to export first",
+  "importExport": "Import / Export",
+  "renamePack": {
+    "action": "Rename",
+    "title": "Rename meme pack",
+    "placeholder": "Enter a new pack name",
+    "invalid": "Name must be 1–64 characters",
+    "success": "Renamed to \"{name}\"",
+    "failed": "Rename failed",
+    "repoLocked": "Managed by a persona market repo and synced with it; cannot be renamed"
+  },
   "exportDotMeme": "Export .meme",
   "exportDotMemeTitle": "Export .meme",
   "exportDotMemeDesc": "Choose one sticker pack, or export all. A chosen pack puts only its images in the archive.",

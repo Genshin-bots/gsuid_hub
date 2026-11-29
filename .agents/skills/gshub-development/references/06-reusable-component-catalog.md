@@ -581,3 +581,29 @@ import { PluginIcon } from '@/components/ui/plugin-icon';
 
 注意 `.layout-page-inner .overflow-x-auto` 全局规则会给滚动容器加负 margin 阴影出血，
 **卡片内的代码块 / 小区域不要加 `overflow-x-auto`**（改用 `whitespace-pre-wrap break-all`）。
+
+## 6.15 SplitButton —— 操作拆分按钮（主区直达 + ▾ 下拉）
+
+位置：`src/components/ui/split-button.tsx`。用于「一个主动作 + 若干次动作」的操作按钮
+（如 /ai-meme 的「导入素材」主区直达上传、▾ 展开 导入 .meme / 导出 .meme / 清空表情）。
+分段切换 + 二级筛选请用 `TabButtonGroup` 的 `dropdown`，不要用本组件。
+
+```ts
+interface SplitButtonProps {
+  onClick: () => void;        // 主区点击（直达默认动作）
+  children: ReactNode;        // 主区内容（图标 + 文案）
+  menuContent: ReactNode;     // DropdownMenuContent 的子项
+  menuLabel: string;          // ▾ 的 aria-label / title
+  align?: 'start' | 'center' | 'end';  // 默认 end
+  disabled?: boolean;
+  className?: string;
+}
+```
+
+- **只有右侧 ▾ 是 `DropdownMenuTrigger`**，点主区绝不展开菜单（同 TabButtonGroup.dropdown 铁律）；
+  ▾ 展开时 rotate-180，主区 / ▾ 的 hover 是 `bg-black/10 dark:bg-white/10` 覆盖。
+- 外壳 = `toolbar-control h-10` 主色填充壳（`rounded-md bg-primary`），阴影由 `index.css` 2.1b
+  的 `.split-button` 规则提供，与相邻主色按钮一致；内层两个 button 已被 2.2 的
+  `:not(.split-button *)` 排除，不会各自再叠操作区阴影。**改外壳类名时不要丢掉 `split-button`**。
+- 菜单宽度跟随整个拆分壳（非 ▾ 触发器宽度）：打开时量壳宽，`width`/`minWidth` 都用它。
+- 示例：`src/pages/AIMemePage.tsx` 头部的「导入素材」拆分按钮。

@@ -237,7 +237,7 @@ provider 的创建 / 编辑弹窗展示。
 ### UI 结构（两 section 同构）
 
 1. **主用源** `ChipGroup` 单选（`selectMode="single"` + 品牌图标 `@thesvg/react`）。
-2. **多源策略** `TabButtonGroup size="sm"` 分段控件：无 / 错误切换 / 自动分流（带策略图标）；
+2. **多源策略** `ChipGroup` 单选（`selectMode="single"` + `showRadioIndicator`），与主用源 / 备用源同一套 Chip 外观（高度、描边、左缘对齐一致）；无 / 错误切换 / 自动分流带策略图标；
    文案用 `LabelWithHelp` + **Markdown 多行 tooltip**。
 3. **备用顺序** 仅当策略为 `error_switch` | `auto_balance` 时显示（`none` 时整块隐藏）：
    - 多选 Chip，`allowEmpty` + **`showOrderIndex`**（选中 chip 显示 1-based 优先级）；

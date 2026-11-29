@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -62,9 +62,17 @@ import {
   type PersonaListItem,
   type StoreMemePack,
 } from '@/lib/api';
+import {
+  reanchorMemeStorePage,
+  resolveMemeStoreColumns,
+  resolveMemeStorePageSize,
+} from '@/lib/featureUtils';
 import { cn } from '@/lib/utils';
 
-const PACK_PAGE_SIZE = 24;
+// 网格间距复用全局 --page-row-gap，列数与分页大小必须按同一间距计算
+const PACK_CARD_MIN_PX = 136;
+const PACK_GRID_FALLBACK_GAP_PX = 12;
+const PACK_TARGET_PAGE_SIZE = 24;
 const ALL_SERIES_VALUE = '__all__';
 
 const ASSET_CACHE_LIMIT = 200;
@@ -119,6 +127,15 @@ function fetchAuthAsset(url: string): Promise<string | null> {
 function formatSizeKb(sizeKb: number): string {
   if (sizeKb < 1024) return `${sizeKb} KB`;
   return `${(sizeKb / 1024).toFixed(2)} MB`;
+}
+
+function getPackGridGapPx(host: HTMLDivElement): number {
+  const grid = host.querySelector('.grid');
+  if (grid) {
+    const rowGap = Number.parseFloat(getComputedStyle(grid).rowGap);
+    if (Number.isFinite(rowGap) && rowGap > 0) return rowGap;
+  }
+  return PACK_GRID_FALLBACK_GAP_PX;
 }
 
 function storeTabCount(text: string, alert = false) {
@@ -199,6 +216,53 @@ const LazyAuthImage = memo(function LazyAuthImage({
   );
 });
 
+const SeriesCoverIcon = memo(function SeriesCoverIcon({
+  storeId,
+  commit,
+}: {
+  storeId?: string;
+  commit?: string;
+}) {
+  const url = storeId ? memeStoreApi.getCoverUrl(storeId, commit) : '';
+  const [src, setSrc] = useState<string | null>(() =>
+    url ? (assetBlobCache.get(url) ?? null) : null,
+  );
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    const cached = url ? assetBlobCache.get(url) : undefined;
+    setSrc(cached ?? null);
+    setFailed(false);
+    if (!url || cached) return;
+    let cancelled = false;
+    void fetchAuthAsset(url).then((loaded) => {
+      if (cancelled) return;
+      if (loaded) setSrc(loaded);
+      else setFailed(true);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [url]);
+
+  if (!url || failed) {
+    return <Package className="h-4 w-4 shrink-0 text-muted-foreground/70" aria-hidden />;
+  }
+
+  return (
+    <span
+      className="inline-flex h-4 w-4 shrink-0 overflow-hidden rounded-sm bg-muted/60"
+      aria-hidden
+    >
+      {src ? (
+        <img src={src} alt="" className="h-full w-full object-cover" />
+      ) : (
+        <span className="h-full w-full animate-pulse bg-muted/80" />
+      )}
+    </span>
+  );
+});
+
 export default function MemeStorePage() {
   const { t } = useLanguage();
   const navigate = useNavigate();
@@ -241,6 +305,46 @@ export default function MemeStorePage() {
   const [urlLoading, setUrlLoading] = useState(false);
 
   const fetchSeqRef = useRef(0);
+  const gridHostRef = useRef<HTMLDivElement | null>(null);
+  const columnsRef = useRef<number | null>(null);
+  const [columns, setColumns] = useState<number | null>(null);
+
+  // 列数由 JS 单源测量决定（不用 CSS auto-fill），分页大小才能按完整行对齐
+  useLayoutEffect(() => {
+    const host = gridHostRef.current;
+    if (!host) return;
+    const measure = () => {
+      const small = window.matchMedia('(max-width: 639px)').matches;
+      const gridGap = getPackGridGapPx(host);
+      const next = resolveMemeStoreColumns({
+        width: host.clientWidth,
+        gap: gridGap,
+        minCardWidth: PACK_CARD_MIN_PX,
+        forceTwoColumns: small,
+      });
+      const prev = columnsRef.current;
+      if (prev === next) return;
+      columnsRef.current = next;
+      if (prev !== null) {
+        const oldSize = resolveMemeStorePageSize(prev, PACK_TARGET_PAGE_SIZE);
+        const newSize = resolveMemeStorePageSize(next, PACK_TARGET_PAGE_SIZE);
+        if (oldSize !== newSize) {
+          // 与 setColumns 同批提交，fetch 只触发一次；锚定当前首个可见包
+          setPage((p) => reanchorMemeStorePage(p, oldSize, newSize));
+        }
+      }
+      setColumns(next);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(host);
+    return () => observer.disconnect();
+  }, []);
+
+  const pageSize =
+    columns === null
+      ? PACK_TARGET_PAGE_SIZE
+      : resolveMemeStorePageSize(columns, PACK_TARGET_PAGE_SIZE);
   const fetchList = useCallback(
     async (opts?: { refresh?: boolean; checkUpdates?: boolean }) => {
       const seq = ++fetchSeqRef.current;
@@ -250,8 +354,8 @@ export default function MemeStorePage() {
           tab: activeTab,
           series: selectedSeries === ALL_SERIES_VALUE ? undefined : selectedSeries,
           search: appliedSearch || undefined,
-          limit: PACK_PAGE_SIZE,
-          offset: (page - 1) * PACK_PAGE_SIZE,
+          limit: pageSize,
+          offset: (page - 1) * pageSize,
           refresh: opts?.refresh,
           check_updates: opts?.checkUpdates,
         });
@@ -265,7 +369,7 @@ export default function MemeStorePage() {
         if (seq === fetchSeqRef.current) setIsLoading(false);
       }
     },
-    [activeTab, selectedSeries, appliedSearch, page, t],
+    [activeTab, selectedSeries, appliedSearch, page, pageSize, t],
   );
 
   useEffect(() => {
@@ -277,8 +381,9 @@ export default function MemeStorePage() {
   }, [searchQuery]);
 
   useEffect(() => {
+    if (columns === null) return;
     void fetchList();
-  }, [fetchList]);
+  }, [fetchList, columns]);
 
   const patchPack = useCallback((storeId: string, patch: Partial<StoreMemePack>) => {
     setStorePayload((prev) => {
@@ -495,7 +600,7 @@ export default function MemeStorePage() {
   );
   const totalPages = Math.max(
     1,
-    Math.ceil((storePayload?.count ?? visiblePacks.length) / PACK_PAGE_SIZE),
+    Math.ceil((storePayload?.count ?? visiblePacks.length) / pageSize),
   );
 
   const countText = (value: number) => (isLoading ? '—' : String(value));
@@ -567,14 +672,28 @@ export default function MemeStorePage() {
             <SelectTrigger
               className={cn(tabToolbarControlClass, 'w-full sm:w-44 shrink-0')}
               aria-label={t('memeStore.seriesFilter')}
+              title={
+                selectedSeries === ALL_SERIES_VALUE ? t('memeStore.allSeries') : selectedSeries
+              }
             >
               <SelectValue placeholder={t('memeStore.allSeries')} />
             </SelectTrigger>
-            <SelectContent className="max-h-72">
-              <SelectItem value={ALL_SERIES_VALUE}>{t('memeStore.allSeries')}</SelectItem>
+            <SelectContent className="max-h-72 w-64 min-w-[var(--radix-select-trigger-width)] sm:w-72">
+              <SelectItem value={ALL_SERIES_VALUE}>
+                <span className="flex min-w-0 items-center gap-2">
+                  <Grid3x3 className="h-4 w-4 shrink-0 text-muted-foreground" />
+                  <span className="truncate">{t('memeStore.allSeries')}</span>
+                </span>
+              </SelectItem>
               {seriesList.map((s) => (
-                <SelectItem key={s.name} value={s.name}>
-                  {s.name} ({s.count})
+                <SelectItem key={s.name} value={s.name} title={s.name}>
+                  <span className="flex min-w-0 items-center gap-2">
+                    <SeriesCoverIcon storeId={s.cover_store_id} commit={s.cover_commit} />
+                    <span className="min-w-0 flex-1 truncate">{s.name}</span>
+                    <span className="shrink-0 text-[11px] text-muted-foreground tabular-nums">
+                      ({s.count})
+                    </span>
+                  </span>
                 </SelectItem>
               ))}
             </SelectContent>
@@ -616,231 +735,249 @@ export default function MemeStorePage() {
         </div>
       }
     >
-      {isLoading ? (
-        <div className={cn('grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4', pageGapClass)}>
-          {[1, 2, 3, 4, 5, 6, 7, 8].map((i) => (
-            <Card key={i} className="glass-card">
-              <Skeleton className="aspect-square w-full rounded-none rounded-t-[inherit]" />
-              <CardHeader className="p-4 pb-2">
-                <Skeleton className="h-5 w-2/3" />
-                <Skeleton className="mt-1.5 h-4 w-1/2" />
-              </CardHeader>
-              <CardFooter className="p-4 pt-2">
-                <Skeleton className="h-9 w-full" />
-              </CardFooter>
-            </Card>
-          ))}
-        </div>
-      ) : visiblePacks.length === 0 ? (
-        <Card className="glass-card">
-          <CardContent className="!py-12 text-center text-muted-foreground">
-            <Package className="mx-auto mb-4 h-12 w-12 opacity-50" />
-            <p className="mb-2">
-              {searchQuery || selectedSeries !== ALL_SERIES_VALUE
-                ? t('memeStore.noMatchedPacks')
-                : activeTab === 'installed'
-                  ? t('memeStore.noInstalledPacks')
-                  : activeTab === 'updates'
-                    ? t('memeStore.allPacksUpdated')
-                    : t('memeStore.noPacks')}
-            </p>
-            {(searchQuery || selectedSeries !== ALL_SERIES_VALUE) && (
-              <p className="text-sm">{t('memeStore.adjustFilters')}</p>
-            )}
-          </CardContent>
-        </Card>
-      ) : (
-        <div className={cn('grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4', pageGapClass)}>
-          {visiblePacks.map((pack) => {
-            const busy = actionLoading === pack.id;
-            return (
-              <Card
-                key={pack.id}
-                className={cn(
-                  'glass-card flex flex-col cursor-pointer transition-all hover:ring-2 hover:ring-primary/50',
-                  pack.installed && 'ring-1 ring-green-500/30',
-                )}
-                onClick={() => void handleOpenPreview(pack)}
-              >
-                <div className="relative aspect-square w-full overflow-hidden rounded-t-[inherit] border-b border-border/40 bg-muted/20 p-2">
-                  <LazyAuthImage
-                    url={memeStoreApi.getCoverUrl(pack.id, pack.commit)}
-                    alt={pack.name}
-                    placeholderClassName="h-full w-full rounded-lg bg-transparent"
-                  />
-                  <div className="pointer-events-none absolute left-2.5 top-2.5 flex flex-wrap gap-1">
-                    {pack.series && (
-                      <Badge
-                        variant="secondary"
-                        className="bg-background/85 text-[11px] font-normal backdrop-blur-sm"
-                      >
-                        {pack.series}
-                      </Badge>
-                    )}
-                    {pack.installed && (
-                      <Badge
-                        variant="outline"
-                        className="bg-background/85 text-[11px] font-normal text-green-600 border-green-500/60 dark:text-green-400 backdrop-blur-sm"
-                      >
-                        {t('memeStore.installedBadge')}
-                      </Badge>
-                    )}
-                    {pack.hasUpdate && (
-                      <Badge
-                        variant="outline"
-                        className="bg-background/85 text-[11px] font-normal text-amber-600 border-amber-500/60 dark:text-amber-400 backdrop-blur-sm"
-                      >
-                        {t('memeStore.canUpdate')}
-                      </Badge>
-                    )}
-                  </div>
-                  <div className="pointer-events-none absolute bottom-2.5 right-2.5 rounded-md bg-background/85 px-2 py-0.5 text-[11px] text-muted-foreground backdrop-blur-sm tabular-nums">
-                    {pack.count} · {formatSizeKb(pack.size_kb)}
-                  </div>
-                </div>
-
-                <div className="flex flex-1 flex-col p-3.5 pb-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <h3 className="truncate text-base font-semibold" title={pack.name}>
-                      {pack.name}
-                    </h3>
-                    {pack.has_tags && (
-                      <span
-                        className="inline-flex shrink-0 items-center gap-0.5 text-[11px] text-primary"
-                        title={t('memeStore.previewPretagged')}
-                      >
-                        <Sparkles className="h-3 w-3" />
-                      </span>
-                    )}
-                  </div>
-
-                  {pack.installed ? (
-                    <div className="mt-1.5 flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
-                      <Users className="h-3.5 w-3.5 shrink-0" />
-                      {pack.bound_personas.length > 0 ? (
-                        <span className="truncate" title={pack.bound_personas.join(', ')}>
-                          {pack.bound_personas.slice(0, 3).join(', ')}
-                          {pack.bound_personas.length > 3
-                            ? ` +${pack.bound_personas.length - 3}`
-                            : ''}
-                        </span>
-                      ) : (
-                        <span>{t('memeStore.unmountedHint')}</span>
+      <div ref={gridHostRef}>
+        {isLoading ? (
+          <div
+            className={cn('glass-card-grid grid', pageGapClass)}
+            style={{ gridTemplateColumns: `repeat(${columns ?? 2}, minmax(0, 1fr))` }}
+          >
+            {Array.from({ length: pageSize }, (_, i) => i + 1).map((i) => (
+              <Card key={i} className="glass-card">
+                <Skeleton className="aspect-square w-full rounded-none rounded-t-[inherit]" />
+                <CardHeader className="p-2.5 pb-1.5">
+                  <Skeleton className="h-4 w-2/3" />
+                  <Skeleton className="mt-1.5 h-3 w-1/2" />
+                </CardHeader>
+                <CardFooter className="p-2.5 pt-1.5">
+                  <Skeleton className="h-7 w-full" />
+                </CardFooter>
+              </Card>
+            ))}
+          </div>
+        ) : visiblePacks.length === 0 ? (
+          <Card className="glass-card">
+            <CardContent className="!py-12 text-center text-muted-foreground">
+              <Package className="mx-auto mb-4 h-12 w-12 opacity-50" />
+              <p className="mb-2">
+                {searchQuery || selectedSeries !== ALL_SERIES_VALUE
+                  ? t('memeStore.noMatchedPacks')
+                  : activeTab === 'installed'
+                    ? t('memeStore.noInstalledPacks')
+                    : activeTab === 'updates'
+                      ? t('memeStore.allPacksUpdated')
+                      : t('memeStore.noPacks')}
+              </p>
+              {(searchQuery || selectedSeries !== ALL_SERIES_VALUE) && (
+                <p className="text-sm">{t('memeStore.adjustFilters')}</p>
+              )}
+            </CardContent>
+          </Card>
+        ) : (
+          <div
+            className={cn('glass-card-grid grid', pageGapClass)}
+            style={{ gridTemplateColumns: `repeat(${columns ?? 2}, minmax(0, 1fr))` }}
+          >
+            {visiblePacks.map((pack) => {
+              const busy = actionLoading === pack.id;
+              return (
+                <Card
+                  key={pack.id}
+                  className={cn(
+                    'glass-card flex flex-col cursor-pointer transition-all hover:ring-2 hover:ring-primary/50',
+                    pack.installed && 'ring-1 ring-green-500/30',
+                  )}
+                  onClick={() => void handleOpenPreview(pack)}
+                >
+                  <div className="relative aspect-square w-full overflow-hidden rounded-t-[inherit] border-b border-border/40 bg-muted/20 p-1.5">
+                    <LazyAuthImage
+                      url={memeStoreApi.getCoverUrl(pack.id, pack.commit)}
+                      alt={pack.name}
+                      placeholderClassName="h-full w-full rounded-lg bg-transparent"
+                    />
+                    <div className="pointer-events-none absolute left-2 top-2 flex flex-wrap gap-1">
+                      {pack.series && (
+                        <Badge
+                          variant="secondary"
+                          className="bg-background/85 px-1.5 py-0 text-[10px] font-normal backdrop-blur-sm"
+                        >
+                          {pack.series}
+                        </Badge>
+                      )}
+                      {pack.installed && (
+                        <Badge
+                          variant="outline"
+                          className="bg-background/85 px-1.5 py-0 text-[10px] font-normal text-green-600 border-green-500/60 dark:text-green-400 backdrop-blur-sm"
+                        >
+                          {t('memeStore.installedBadge')}
+                        </Badge>
+                      )}
+                      {pack.hasUpdate && (
+                        <Badge
+                          variant="outline"
+                          className="bg-background/85 px-1.5 py-0 text-[10px] font-normal text-amber-600 border-amber-500/60 dark:text-amber-400 backdrop-blur-sm"
+                        >
+                          {t('memeStore.canUpdate')}
+                        </Badge>
                       )}
                     </div>
-                  ) : (
-                    <div className="mt-1.5 flex flex-wrap gap-1">
-                      {pack.alias.slice(0, 3).map((al) => (
-                        <Badge
-                          key={al}
-                          variant="outline"
-                          className="theme-chip px-1.5 py-0 text-[11px] font-normal"
-                        >
-                          {al}
-                        </Badge>
-                      ))}
+                    <div className="pointer-events-none absolute bottom-2 right-2 rounded-md bg-background/85 px-1.5 py-0 text-[10px] text-muted-foreground backdrop-blur-sm tabular-nums">
+                      {pack.count} · {formatSizeKb(pack.size_kb)}
                     </div>
-                  )}
-                </div>
+                  </div>
 
-                <CardFooter className="mt-auto gap-1.5 p-3.5 pt-2 sm:p-3.5 sm:pt-2">
-                  {pack.installed && pack.local_pack_id ? (
-                    <>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        className="flex-1 gap-1 text-xs text-primary hover:text-primary [&_svg]:!text-current"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          if (!pack.local_pack_id) return;
-                          void openMountDialog(
-                            pack.id,
-                            pack.local_pack_id,
-                            pack.local_pack_name || pack.name,
-                            pack.bound_personas,
-                          );
-                        }}
-                        disabled={busy}
-                      >
-                        <Users className="h-3.5 w-3.5" />
-                        {t('memeStore.mountPersonas')}
-                      </Button>
-                      {pack.hasUpdate ? (
+                  <div className="flex flex-1 flex-col p-2.5 pb-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <h3 className="truncate text-sm font-semibold" title={pack.name}>
+                        {pack.name}
+                      </h3>
+                      {pack.has_tags && (
+                        <span
+                          className="inline-flex shrink-0 items-center gap-0.5 text-[11px] text-primary"
+                          title={t('memeStore.previewPretagged')}
+                        >
+                          <Sparkles className="h-3 w-3" />
+                        </span>
+                      )}
+                    </div>
+
+                    {pack.installed ? (
+                      <div className="mt-1.5 flex flex-wrap items-center gap-1 text-[11px] text-muted-foreground">
+                        <Users className="h-3.5 w-3.5 shrink-0" />
+                        {pack.bound_personas.length > 0 ? (
+                          <span className="truncate" title={pack.bound_personas.join(', ')}>
+                            {pack.bound_personas.slice(0, 2).join(', ')}
+                            {pack.bound_personas.length > 2
+                              ? ` +${pack.bound_personas.length - 2}`
+                              : ''}
+                          </span>
+                        ) : (
+                          <span>{t('memeStore.unmountedHint')}</span>
+                        )}
+                      </div>
+                    ) : (
+                      <div className="mt-1.5 flex flex-wrap gap-1">
+                        {pack.alias.slice(0, 2).map((al) => (
+                          <Badge
+                            key={al}
+                            variant="outline"
+                            className="theme-chip px-1.5 py-0 text-[10px] font-normal"
+                          >
+                            {al}
+                          </Badge>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  <CardFooter className="mt-auto gap-1 p-2.5 pt-1.5 sm:p-2.5 sm:pt-1.5">
+                    {pack.installed && pack.local_pack_id ? (
+                      <>
                         <Button
                           size="sm"
                           variant="outline"
-                          className="gap-1 px-2.5 text-xs text-amber-600 dark:text-amber-400"
+                          className={cn(
+                            'h-7 gap-1 text-xs text-primary hover:text-primary [&_svg]:!text-current',
+                            pack.hasUpdate ? 'w-7 shrink-0 px-0' : 'min-w-0 flex-1 px-2',
+                          )}
+                          aria-label={t('memeStore.mountPersonas')}
+                          title={t('memeStore.mountPersonas')}
                           onClick={(e) => {
                             e.stopPropagation();
-                            void handleUpdate(pack);
+                            if (!pack.local_pack_id) return;
+                            void openMountDialog(
+                              pack.id,
+                              pack.local_pack_id,
+                              pack.local_pack_name || pack.name,
+                              pack.bound_personas,
+                            );
                           }}
                           disabled={busy}
-                          title={t('memeStore.update')}
+                        >
+                          <Users className="h-3.5 w-3.5 shrink-0" />
+                          {!pack.hasUpdate && (
+                            <span className="min-w-0 truncate">{t('memeStore.mountPersonas')}</span>
+                          )}
+                        </Button>
+                        {pack.hasUpdate ? (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="h-7 gap-1 px-2 text-xs text-amber-600 dark:text-amber-400"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              void handleUpdate(pack);
+                            }}
+                            disabled={busy}
+                            title={t('memeStore.update')}
+                          >
+                            {busy ? (
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            ) : (
+                              <RefreshCw className="h-3.5 w-3.5" />
+                            )}
+                          </Button>
+                        ) : null}
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="h-7 gap-1 px-2 text-xs text-destructive hover:text-destructive [&_svg]:!text-current"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            void handleUninstall(pack);
+                          }}
+                          disabled={busy}
+                          title={t('memeStore.uninstall')}
                         >
                           {busy ? (
                             <Loader2 className="h-3.5 w-3.5 animate-spin" />
                           ) : (
-                            <RefreshCw className="h-3.5 w-3.5" />
+                            <Trash2 className="h-3.5 w-3.5" />
                           )}
                         </Button>
-                      ) : null}
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        className="gap-1 px-2.5 text-xs text-destructive hover:text-destructive [&_svg]:!text-current"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          void handleUninstall(pack);
-                        }}
-                        disabled={busy}
-                        title={t('memeStore.uninstall')}
-                      >
-                        {busy ? (
-                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                        ) : (
-                          <Trash2 className="h-3.5 w-3.5" />
-                        )}
-                      </Button>
-                    </>
-                  ) : (
-                    <>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        className="flex-1 gap-1 text-xs text-primary hover:text-primary [&_svg]:!text-current"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          void handleInstall(pack);
-                        }}
-                        disabled={busy}
-                      >
-                        {busy ? (
-                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                        ) : (
-                          <Download className="h-3.5 w-3.5" />
-                        )}
-                        {busy ? t('memeStore.installing') : t('memeStore.install')}
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        className="gap-1 px-2.5 text-xs"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          void handleOpenPreview(pack);
-                        }}
-                      >
-                        <Eye className="h-3.5 w-3.5" />
-                        {t('memeStore.preview')}
-                      </Button>
-                    </>
-                  )}
-                </CardFooter>
-              </Card>
-            );
-          })}
-        </div>
-      )}
+                      </>
+                    ) : (
+                      <>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="h-7 min-w-0 flex-1 gap-1 px-2 text-xs text-primary hover:text-primary [&_svg]:!text-current"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            void handleInstall(pack);
+                          }}
+                          disabled={busy}
+                        >
+                          {busy ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : (
+                            <Download className="h-3.5 w-3.5" />
+                          )}
+                          <span className="min-w-0 truncate">
+                            {busy ? t('memeStore.installing') : t('memeStore.install')}
+                          </span>
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          aria-label={t('memeStore.preview')}
+                          title={t('memeStore.preview')}
+                          className="h-7 gap-1 px-2 text-xs"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            void handleOpenPreview(pack);
+                          }}
+                        >
+                          <Eye className="h-3.5 w-3.5" />
+                        </Button>
+                      </>
+                    )}
+                  </CardFooter>
+                </Card>
+              );
+            })}
+          </div>
+        )}
+      </div>
 
       {totalPages > 1 && !isLoading && (
         <div className="flex flex-wrap items-center justify-center gap-2">

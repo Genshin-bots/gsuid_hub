@@ -2281,6 +2281,8 @@ export interface MemeStoreCounts {
 export interface MemeStoreSeriesCount {
   name: string;
   count: number;
+  cover_store_id?: string;
+  cover_commit?: string;
 }
 
 export interface MemeStoreListResponse {
@@ -6032,6 +6034,11 @@ export const memeApi = {
   createPack: (name: string) =>
     api.post<{ pack_id: string; name: string }>('/api/meme/packs', { name }),
 
+  renamePack: (packId: string, name: string) =>
+    api.patch<{ pack_id: string; name: string }>(`/api/meme/packs/${encodeURIComponent(packId)}`, {
+      name,
+    }),
+
   listPackMembers: (packId: string, params: MemeListParams = {}) => {
     const searchParams = new URLSearchParams();
     if (params.status) searchParams.set('status', params.status);
@@ -7153,6 +7160,10 @@ export interface BatchPushTargetItem {
   bot_self_id?: string;
   label: string;
   value: string;
+  /** 群名 / 用户昵称（旧后端可能缺省） */
+  name?: string;
+  /** 群头像 / 用户头像（旧后端可能缺省） */
+  avatar_url?: string;
 }
 
 /** active WS 连接（用于 push_bot） */
@@ -7293,6 +7304,7 @@ export interface MemoryEpisode {
   scope_key: string;
   content: string;
   speaker_ids: string[];
+  speakers?: MemoryThreadParticipant[];
   valid_at: string;
   created_at: string;
 }
@@ -7379,6 +7391,10 @@ export interface MemoryEdge {
   fact: string;
   source_entity_id: string;
   target_entity_id: string;
+  source_entity_name?: string;
+  source_avatar_url?: string;
+  target_entity_name?: string;
+  target_avatar_url?: string;
   valid_at: string;
   invalid_at: string | null;
   expired_at?: string | null;
@@ -7522,6 +7538,10 @@ export interface MemoryPreference {
   id: string;
   scope_key: string;
   user_id: string;
+  user_name?: string;
+  user_avatar_url?: string;
+  scope_display_name?: string;
+  scope_avatar_url?: string;
   target_context: string;
   preference_rule: string;
   polarity: 'do' | 'dont';

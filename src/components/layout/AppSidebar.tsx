@@ -3,6 +3,7 @@ import {
   ChevronDown,
   ChevronRight,
   LayoutGrid,
+  Loader2,
   LogOut,
   PanelLeftClose,
   Power,
@@ -47,12 +48,14 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/component
 import { useSystemControl } from '@/hooks/useSystemControl';
 import { SidebarHoverIcon, sidebarNavItemGroupClass } from '@/components/layout/SidebarHoverIcon';
 import {
+  AI_CONFIG_NAV_ID,
   filterNavItemsByExcludeIds,
   getAiNavItems,
   getNavItems,
   isNavGroupActive,
-  isNavItemActive,
+  resolveSidebarNavMode,
   type NavItem,
+  type SidebarNavMode,
 } from '@/components/layout/navItems';
 import { SystemControlDialogs } from '@/components/layout/SystemControlDialogs';
 import { TabButtonGroup } from '@/components/ui/TabButtonGroup';
@@ -236,9 +239,8 @@ const MemoizedNavItem = memo(function MemoizedNavItem({
   );
 });
 
-// AI 配置菜单的稳定 id（正常侧用它把整组 AI 条目剔出去）
-const AI_CONFIG_ID = 'aiConfig';
-const NORMAL_EXCLUDED_IDS = new Set([AI_CONFIG_ID]);
+// 正常侧用稳定 id 把整组 AI 条目剔出去
+const NORMAL_EXCLUDED_IDS = new Set([AI_CONFIG_NAV_ID]);
 
 // 主组件
 export function AppSidebar() {
@@ -248,13 +250,13 @@ export function AppSidebar() {
   const { state: sidebarState, toggleSidebar, isMobile } = useSidebar();
   const { style: themeStyle, iconColor, sidebarLayout } = useTheme();
   const { t, language, setLanguage, availableLanguages } = useLanguage();
-  const { isAIEnabled, refresh: refreshAIStatus } = useAIStatus();
+  const { isAIEnabled, isLoaded: isAIStatusLoaded, refresh: refreshAIStatus } = useAIStatus();
   const { title: brandTitle, subtitle: brandSubtitle, iconUrl: brandIconUrl } = useBrand();
 
   // 桌面侧边栏是「正常 / AI」双菜单：正常侧剔除 aiConfig 组，AI 侧直接平铺其子项
   const navItems = useMemo(
-    () => filterNavItemsByExcludeIds(getNavItems(t, isAIEnabled, isAdmin), NORMAL_EXCLUDED_IDS),
-    [t, isAIEnabled, isAdmin],
+    () => filterNavItemsByExcludeIds(getNavItems(t, false, isAdmin), NORMAL_EXCLUDED_IDS),
+    [t, isAdmin],
   );
   const aiItems = useMemo(() => getAiNavItems(t, isAIEnabled, isAdmin), [t, isAIEnabled, isAdmin]);
   // 移动端模式下侧边栏总是展开（抽屉打开后需要展示完整菜单，而不是仅 icon）
@@ -287,29 +289,32 @@ export function AppSidebar() {
   const [expandedItems, setExpandedItems] = useState<Record<string, boolean>>({});
   const location = useLocation();
 
-  // 菜单模式：跟随当前路由自动落到对应侧，也可手动切换浏览另一侧菜单
-  const [navMode, setNavMode] = useState<'normal' | 'ai'>(() =>
-    aiItems.some((item) => isNavItemActive(item, location.pathname)) ? 'ai' : 'normal',
+  // 菜单模式：初始化按当前路由归属侧决定；此后仅在路由真正变化时同步，
+  // 避免 isAIEnabled 异步加载完成、语言切换或权限刷新把用户手动切到的「AI 配置」弹回「常规」。
+  const [navMode, setNavMode] = useState<SidebarNavMode>(
+    () => resolveSidebarNavMode(location.pathname) ?? 'normal',
   );
+  const lastSyncedPathRef = useRef(location.pathname);
 
   useEffect(() => {
-    const path = location.pathname;
-    if (aiItems.some((item) => isNavItemActive(item, path))) {
-      setNavMode('ai');
-    } else if (
-      navItems.some((item) => isNavItemActive(item, path) || isNavGroupActive(item, path))
-    ) {
-      setNavMode('normal');
+    if (lastSyncedPathRef.current === location.pathname) {
+      return;
     }
-  }, [location.pathname, aiItems, navItems]);
+    lastSyncedPathRef.current = location.pathname;
+    const nextMode = resolveSidebarNavMode(location.pathname);
+    if (nextMode) {
+      setNavMode(nextMode);
+    }
+  }, [location.pathname]);
 
-  const switchNavMode = (mode: 'normal' | 'ai') => {
+  const switchNavMode = (mode: SidebarNavMode) => {
     setNavMode(mode);
     // 切到 AI 菜单时重新校验 AI 启用状态，保证子菜单完整（沿用原展开即校验的意图）
-    if (mode === 'ai') refreshAIStatus();
+    if (mode === 'ai') void refreshAIStatus();
   };
 
   const visibleItems = navMode === 'ai' ? aiItems : navItems;
+  const showAiLoadingHint = navMode === 'ai' && !isAIEnabled && !isAIStatusLoaded;
 
   // 路由进入 /ai-config 页面后，从后端同步最新 AI 启用状态
   useEffect(() => {
@@ -503,6 +508,22 @@ export function AppSidebar() {
                   iconClass={iconClass}
                 />
               ))}
+              {showAiLoadingHint && (
+                <SidebarMenuItem className={cn(isCollapsed ? 'w-auto' : 'w-full')} aria-busy="true">
+                  <div
+                    className={cn(
+                      'flex items-center text-xs text-muted-foreground',
+                      isCollapsed ? 'h-10 w-10 justify-center' : 'gap-3 px-3 py-2',
+                    )}
+                    title={t('common.loading')}
+                  >
+                    <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
+                    {!isCollapsed && (
+                      <span className="min-w-0 truncate">{t('common.loading')}</span>
+                    )}
+                  </div>
+                </SidebarMenuItem>
+              )}
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>

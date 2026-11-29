@@ -184,6 +184,16 @@
   "batchExportSuccess": "エクスポート成功",
   "batchExportFailed": "エクスポート失敗",
   "batchExportNoSelection": "先にエクスポートするミームを選択してください",
+  "importExport": "インポート / エクスポート",
+  "renamePack": {
+    "action": "名前を変更",
+    "title": "ミームパックの名前を変更",
+    "placeholder": "新しいパック名を入力",
+    "invalid": "名前は 1〜64 文字で入力してください",
+    "success": "「{name}」に名前を変更しました",
+    "failed": "名前の変更に失敗しました",
+    "repoLocked": "ペルソナマーケットのリポジトリで管理・同期されているため、名前を変更できません"
+  },
   "exportDotMeme": ".meme エクスポート",
   "exportDotMemeTitle": ".meme を書き出す",
   "exportDotMemeDesc": "スタンプ集を一つ選ぶか、全部を書き出す。集を選ぶと、その集の画像だけが入る。",

@@ -40,8 +40,6 @@ export { DocumentExtractSection } from './sections/DocumentExtractSection';
 export type { DocumentExtractSectionProps } from './sections/DocumentExtractSection';
 export { MemorySettingsSection } from './sections/MemorySettingsSection';
 export type { MemorySettingsSectionProps } from './sections/MemorySettingsSection';
-export { MemeSettingsSection } from './sections/MemeSettingsSection';
-export type { MemeSettingsSectionProps } from './sections/MemeSettingsSection';
 export { AdvancedSettingsSection } from './sections/AdvancedSettingsSection';
 export type { AdvancedSettingsSectionProps } from './sections/AdvancedSettingsSection';
 export { GsCoreAiMcpServerSection } from './sections/GsCoreAiMcpServerSection';
@@ -50,8 +48,8 @@ export { CommandExecutorSection } from './sections/CommandExecutorSection';
 export type { CommandExecutorSectionProps } from './sections/CommandExecutorSection';
 
 // dialogs
-export { ManageConfigDialog } from './dialogs/ManageConfigDialog';
-export type { ManageConfigDialogProps } from './dialogs/ManageConfigDialog';
+export { CopyConfigDialog } from './dialogs/CopyConfigDialog';
+export type { CopyConfigDialogProps } from './dialogs/CopyConfigDialog';
 export { CreateConfigDialog } from './dialogs/CreateConfigDialog';
 export type { CreateConfigDialogProps } from './dialogs/CreateConfigDialog';
 export { EditConfigDialog } from './dialogs/EditConfigDialog';

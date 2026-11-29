@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Compass,
+  Copy,
   Eraser,
   Expand,
   ListCollapse,
@@ -12,24 +13,15 @@ import {
   Minimize2,
   Plus,
   RefreshCw,
-  RotateCcw,
+  Settings,
   Sparkles,
   SquareDashedMousePointer,
+  Trash2,
   Undo2,
   X,
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -41,7 +33,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { GlassAlert } from '@/components/ui/glass-alert';
-import { ModelBrandIcon } from '@/components/ui/model-brand-icon';
+import { ModelBrandIcon, ProviderBrandIcon } from '@/components/ui/model-brand-icon';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import {
   Select,
@@ -54,6 +46,7 @@ import { TabButtonGroup } from '@/components/ui/TabButtonGroup';
 import { useThemeMisc } from '@/contexts/ThemeContext';
 import { resolveKindTitle } from '@/lib/aiTaskKinds';
 import type { AITaskGraphHubNode, AITaskGraphPos, AllConfigItem } from '@/lib/api';
+import { getProviderBadgeClass, getProviderLabel } from '@/lib/providerBrand';
 import { cn, formatTokens } from '@/lib/utils';
 import type { UseTaskGraphConfigReturn } from '../hooks/useTaskGraphConfig';
 import {
@@ -82,6 +75,8 @@ export interface TaskRoutingGraphSectionProps {
   focusHubRequest?: { hubId: string; seq: number } | null;
   onOpenCreateConfig: () => void;
   onOpenEditConfig: (configName: string, provider: string) => void;
+  onOpenDeleteConfig: (configName: string, provider: string) => void;
+  onOpenCopyConfig: (cfg: AllConfigItem) => void;
 }
 
 interface ActiveWireDrag {
@@ -199,6 +194,8 @@ export function TaskRoutingGraphSection({
   focusHubRequest,
   onOpenCreateConfig,
   onOpenEditConfig,
+  onOpenDeleteConfig,
+  onOpenCopyConfig,
 }: TaskRoutingGraphSectionProps) {
   const {
     draftGraph,
@@ -233,7 +230,6 @@ export function TaskRoutingGraphSection({
     moveTasksBatch,
     commitProjectedLayout,
     rearrangeLayout,
-    resetToDefaultTwoHubs,
     discardDraftChanges,
     markPendingBindHub,
   } = graphCtrl;
@@ -248,6 +244,8 @@ export function TaskRoutingGraphSection({
   const [camera, setCamera] = useState({ x: 490, y: 240, zoom: 1 });
   const cameraInitializedRef = useRef(false);
   const pendingFitAfterResizeRef = useRef(false);
+  const cameraTouchedRef = useRef(false);
+  const prevViewportSizeRef = useRef<{ width: number; height: number } | null>(null);
 
   const [isFullscreen, setIsFullscreen] = useState(false);
   const isFullscreenRef = useRef(isFullscreen);
@@ -261,14 +259,15 @@ export function TaskRoutingGraphSection({
   const [selectedTaskIds, setSelectedTaskIds] = useState<Set<string>>(() => new Set());
   const [marquee, setMarquee] = useState<ActiveMarquee | null>(null);
 
-  const { borderRadius } = useThemeMisc();
+  const { borderRadius, uiScale } = useThemeMisc();
+  const uiScaleFactor = uiScale / 100;
+  const isCompactToolbar = viewportSize.width < 960 * uiScaleFactor;
   const [addHubPopoverOpen, setAddHubPopoverOpen] = useState(false);
   const [openHubPopoverId, setOpenHubPopoverId] = useState<string | null>(null);
   const [openSatPopoverId, setOpenSatPopoverId] = useState<string | null>(null);
   const [hoveredHubId, setHoveredHubId] = useState<string | null>(null);
   const [stripHoveredSatId, setStripHoveredSatId] = useState<string | null>(null);
   const [canvasHoveredSatId, setCanvasHoveredSatId] = useState<string | null>(null);
-  const [confirmResetOpen, setConfirmResetOpen] = useState(false);
   const [removingHubState, setRemovingHubState] = useState<{
     node: AITaskGraphHubNode;
     connectedCount: number;
@@ -389,19 +388,22 @@ export function TaskRoutingGraphSection({
   const fitCameraToBounds = useCallback(() => {
     const { minX, maxX, minY, maxY } = layout.bounds;
     const pad = isNarrow ? 48 : 80;
+    const bottomInset = 44;
+    const availH = Math.max(160, viewportSize.height - bottomInset);
     const contentW = Math.max(280, maxX - minX + pad);
     const contentH = Math.max(260, maxY - minY + pad);
     const scaleX = viewportSize.width / contentW;
-    const scaleY = viewportSize.height / contentH;
-    const nextZoom = Math.min(1.15, Math.max(0.38, Math.min(scaleX, scaleY)));
+    const scaleY = availH / contentH;
+    const nextZoom = Math.min(1.15 * uiScaleFactor, Math.max(0.38, Math.min(scaleX, scaleY)));
     const centerX = (minX + maxX) / 2;
     const centerY = (minY + maxY) / 2;
+    cameraTouchedRef.current = false;
     setCamera({
       x: viewportSize.width / 2 - centerX * nextZoom,
-      y: viewportSize.height / 2 - centerY * nextZoom,
+      y: availH / 2 - centerY * nextZoom,
       zoom: Number(nextZoom.toFixed(3)),
     });
-  }, [isNarrow, layout.bounds, viewportSize.height, viewportSize.width]);
+  }, [isNarrow, layout.bounds, uiScaleFactor, viewportSize.height, viewportSize.width]);
 
   const fitCameraToBoundsRef = useRef(fitCameraToBounds);
   fitCameraToBoundsRef.current = fitCameraToBounds;
@@ -426,13 +428,26 @@ export function TaskRoutingGraphSection({
     fitCameraToBoundsRef.current();
   }, [fitRequestSeq, hasMeasuredViewport, layout.hubs.length]);
 
-  // 全屏切换引起画布尺寸变化后自动重新居中适配
+  // 视口尺寸变化：未手工移动镜头时宽度变化自动重适配；否则只平移镜头，让原视口中心的世界点保持居中
   useEffect(() => {
-    if (!pendingFitAfterResizeRef.current || !hasMeasuredViewport || layout.hubs.length === 0) {
+    if (!hasMeasuredViewport || layout.hubs.length === 0) return;
+    const prevSize = prevViewportSizeRef.current;
+    const dw = prevSize ? viewportSize.width - prevSize.width : 0;
+    const dh = prevSize ? viewportSize.height - prevSize.height : 0;
+    prevViewportSizeRef.current = { width: viewportSize.width, height: viewportSize.height };
+    if (!prevSize || !cameraInitializedRef.current) return;
+    if (pendingFitAfterResizeRef.current) {
+      pendingFitAfterResizeRef.current = false;
+      fitCameraToBoundsRef.current();
       return;
     }
-    pendingFitAfterResizeRef.current = false;
-    fitCameraToBoundsRef.current();
+    if (Math.abs(dw) >= 1 && !cameraTouchedRef.current) {
+      fitCameraToBoundsRef.current();
+      return;
+    }
+    if (Math.abs(dw) >= 0.5 || Math.abs(dh) >= 0.5) {
+      setCamera((prev) => ({ ...prev, x: prev.x + dw / 2, y: prev.y + dh / 2 }));
+    }
   }, [hasMeasuredViewport, layout.hubs.length, viewportSize.height, viewportSize.width]);
 
   // Escape 键退出全屏、框选、关闭弹窗并收回已展开的子节点；Ctrl+Z / Cmd+Z 撤回最近一步图谱操作（焦点在输入框时不劫持）
@@ -659,6 +674,7 @@ export function TaskRoutingGraphSection({
                 1.85,
                 Math.max(0.36, ps.startZoom * (dist / Math.max(ps.startDist, 1))),
               );
+              cameraTouchedRef.current = true;
               setCamera({
                 x: midX - ps.worldMidX * nextZoom,
                 y: midY - ps.worldMidY * nextZoom,
@@ -709,6 +725,7 @@ export function TaskRoutingGraphSection({
         const dy = e.clientY - panDragRef.current.startClientY;
         if (Math.hypot(dx, dy) >= 4) {
           panDragRef.current.moved = true;
+          cameraTouchedRef.current = true;
         }
         setCamera((prev) => ({
           ...prev,
@@ -976,6 +993,7 @@ export function TaskRoutingGraphSection({
       const rect = el.getBoundingClientRect();
       const cursorX = e.clientX - rect.left;
       const cursorY = e.clientY - rect.top;
+      cameraTouchedRef.current = true;
       setCamera((prev) => {
         const clampedDelta = Math.max(-120, Math.min(120, e.deltaY));
         const factor = Math.exp(-clampedDelta * 0.0014);
@@ -1215,6 +1233,7 @@ export function TaskRoutingGraphSection({
         sy < margin ||
         sy > viewportSize.height - margin
       ) {
+        cameraTouchedRef.current = true;
         setCamera((prev) => ({
           ...prev,
           x: viewportSize.width / 2 - sat.x * prev.zoom,
@@ -1239,6 +1258,7 @@ export function TaskRoutingGraphSection({
       if (!hub) return;
       setOpenSatPopoverId(null);
       if (!showAllChildren) collapseExpandedParents();
+      cameraTouchedRef.current = true;
       setCamera((prev) => {
         const targetZoom = Math.max(prev.zoom, 0.85);
         return {
@@ -1388,12 +1408,12 @@ export function TaskRoutingGraphSection({
                 </Button>
               </PopoverTrigger>
               <PopoverContent
-                className="w-72 p-2.5 space-y-2 glass-card"
+                className="w-[26rem] max-w-[calc(100vw-1.5rem)] p-2.5 space-y-2 glass-card"
                 align="start"
                 sideOffset={6}
                 onWheel={(e) => e.stopPropagation()}
               >
-                <div className="max-h-52 overflow-y-auto space-y-1">
+                <div className="max-h-[min(28rem,calc(var(--radix-popover-content-available-height)-4.5rem))] overflow-y-auto space-y-1">
                   {allConfigsList.length === 0 ? (
                     <p className="py-3 text-center text-xs text-muted-foreground">
                       {t('aiConfig.taskConfig.emptyHint')}
@@ -1402,39 +1422,101 @@ export function TaskRoutingGraphSection({
                     allConfigsList.map((cfg) => {
                       const inGraph = usedPrimarySet.has(cfg.name);
                       return (
-                        <button
+                        <div
                           key={cfg.name}
-                          type="button"
-                          disabled={inGraph}
-                          onClick={() => {
-                            addHubNode(cfg.name);
-                            setAddHubPopoverOpen(false);
-                            requestFitCamera();
-                          }}
-                          className={cn(
-                            'flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left transition-colors',
-                            inGraph
-                              ? 'cursor-not-allowed opacity-55'
-                              : 'hover:bg-muted/60 cursor-pointer',
-                          )}
+                          className="flex items-center gap-1 rounded-md pr-1 transition-colors hover:bg-muted/60"
                         >
-                          <ModelBrandIcon
-                            modelName={cfg.model_name}
-                            provider={cfg.provider}
-                            size={16}
-                          />
-                          <div className="min-w-0 flex-1">
-                            <p className="text-xs font-medium truncate">{cfg.config_name}</p>
-                            <p className="text-[10px] text-muted-foreground truncate">
-                              {cfg.model_name}
-                            </p>
+                          <button
+                            type="button"
+                            disabled={inGraph}
+                            onClick={() => {
+                              addHubNode(cfg.name);
+                              setAddHubPopoverOpen(false);
+                              requestFitCamera();
+                            }}
+                            className={cn(
+                              'flex min-w-0 flex-1 items-center gap-2 rounded-md px-2 py-1.5 text-left',
+                              inGraph ? 'cursor-not-allowed opacity-55' : 'cursor-pointer',
+                            )}
+                          >
+                            <ModelBrandIcon
+                              modelName={cfg.model_name}
+                              provider={cfg.provider}
+                              size={16}
+                            />
+                            <div className="min-w-0 flex-1">
+                              <p className="text-sm font-medium truncate">{cfg.config_name}</p>
+                              <div className="mt-0.5 flex min-w-0 items-center gap-1.5">
+                                <Badge
+                                  variant="outline"
+                                  className={cn(
+                                    'h-4 gap-1 px-1.5 text-[10px] shrink-0',
+                                    getProviderBadgeClass(cfg.provider),
+                                  )}
+                                >
+                                  <ProviderBrandIcon
+                                    provider={cfg.provider}
+                                    size={10}
+                                    className="shrink-0"
+                                  />
+                                  {getProviderLabel(cfg.provider)}
+                                </Badge>
+                                <span className="truncate text-[10px] text-muted-foreground">
+                                  {cfg.model_name}
+                                </span>
+                              </div>
+                            </div>
+                            {inGraph && (
+                              <Badge variant="outline" className="h-4 px-1 text-[10px] shrink-0">
+                                {t('aiConfig.starGraph.alreadyInGraph')}
+                              </Badge>
+                            )}
+                          </button>
+                          <div className="flex shrink-0 items-center gap-0.5">
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              className="h-7 w-7"
+                              title={t('aiConfig.copyConfig')}
+                              aria-label={t('aiConfig.copyConfig')}
+                              onClick={() => {
+                                setAddHubPopoverOpen(false);
+                                onOpenCopyConfig(cfg);
+                              }}
+                            >
+                              <Copy className="h-3.5 w-3.5" />
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              className="h-7 w-7"
+                              title={t('common.edit')}
+                              aria-label={t('common.edit')}
+                              onClick={() => {
+                                setAddHubPopoverOpen(false);
+                                onOpenEditConfig(cfg.config_name, cfg.provider);
+                              }}
+                            >
+                              <Settings className="h-3.5 w-3.5" />
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              className="h-7 w-7 text-destructive hover:text-destructive"
+                              title={t('common.delete')}
+                              aria-label={t('common.delete')}
+                              onClick={() => {
+                                setAddHubPopoverOpen(false);
+                                onOpenDeleteConfig(cfg.config_name, cfg.provider);
+                              }}
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </Button>
                           </div>
-                          {inGraph && (
-                            <Badge variant="outline" className="h-4 px-1 text-[10px] shrink-0">
-                              {t('aiConfig.starGraph.alreadyInGraph')}
-                            </Badge>
-                          )}
-                        </button>
+                        </div>
                       );
                     })
                   )}
@@ -1462,13 +1544,16 @@ export function TaskRoutingGraphSection({
             <Button
               type="button"
               variant={isSelectMode ? 'default' : 'outline'}
-              size="sm"
-              className="h-9 gap-1.5 text-xs"
+              size={isCompactToolbar ? 'icon' : 'sm'}
+              className={cn('h-9 text-xs', isCompactToolbar ? 'w-9 shrink-0' : 'gap-1.5')}
               title={t('aiConfig.starGraph.boxSelectHint')}
+              aria-label={t('aiConfig.starGraph.boxSelectBtn')}
               onClick={() => setIsSelectMode((v) => !v)}
             >
               <SquareDashedMousePointer className="h-3.5 w-3.5 shrink-0" />
-              <span className="truncate">{t('aiConfig.starGraph.boxSelectBtn')}</span>
+              {!isCompactToolbar && (
+                <span className="truncate">{t('aiConfig.starGraph.boxSelectBtn')}</span>
+              )}
             </Button>
           </div>
 
@@ -1487,36 +1572,28 @@ export function TaskRoutingGraphSection({
             <Button
               type="button"
               variant="outline"
-              size="sm"
+              size="icon"
               disabled={!canUndo}
               title={t('aiConfig.starGraph.undoShortcutHint')}
-              className="h-9 gap-1 text-xs"
+              aria-label={t('aiConfig.starGraph.undoShortcutHint')}
+              className="h-9 w-9 shrink-0"
               onClick={() => undo()}
             >
               <Undo2 className="h-3.5 w-3.5 shrink-0" />
-              <span className="truncate">{t('aiConfig.starGraph.undoStep')}</span>
-            </Button>
-
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={!isGraphDirty}
-              className="h-9 gap-1 text-xs"
-              title={t('aiConfig.starGraph.discardDraft')}
-              onClick={() => discardDraftChanges()}
-            >
-              <Eraser className="h-3.5 w-3.5 shrink-0" />
-              <span className="truncate">{t('aiConfig.starGraph.discardDraft')}</span>
             </Button>
 
             {hasExpandableParents && (
               <Button
                 type="button"
                 variant={showAllChildren ? 'default' : 'outline'}
-                size="sm"
-                className="h-9 gap-1.5 text-xs"
+                size={isCompactToolbar ? 'icon' : 'sm'}
+                className={cn('h-9 text-xs', isCompactToolbar ? 'w-9 shrink-0' : 'gap-1.5')}
                 title={
+                  showAllChildren
+                    ? t('aiConfig.starGraph.collapseLowFreq')
+                    : t('aiConfig.starGraph.expandAllTasks')
+                }
+                aria-label={
                   showAllChildren
                     ? t('aiConfig.starGraph.collapseLowFreq')
                     : t('aiConfig.starGraph.expandAllTasks')
@@ -1537,38 +1614,32 @@ export function TaskRoutingGraphSection({
                 ) : (
                   <ListTree className="h-3.5 w-3.5 shrink-0" />
                 )}
-                <span className="truncate">
-                  {showAllChildren
-                    ? t('aiConfig.starGraph.collapseLowFreq')
-                    : t('aiConfig.starGraph.expandAllTasks')}
-                </span>
+                {!isCompactToolbar && (
+                  <span className="truncate">
+                    {showAllChildren
+                      ? t('aiConfig.starGraph.collapseLowFreq')
+                      : t('aiConfig.starGraph.expandAllTasks')}
+                  </span>
+                )}
               </Button>
             )}
 
             <Button
               type="button"
               variant="outline"
-              size="sm"
-              className="h-9 gap-1.5 text-xs"
+              size={isCompactToolbar ? 'icon' : 'sm'}
+              className={cn('h-9 text-xs', isCompactToolbar ? 'w-9 shrink-0' : 'gap-1.5')}
               title={t('aiConfig.starGraph.autoLayout')}
+              aria-label={t('aiConfig.starGraph.rearrangeLayout')}
               onClick={() => {
                 rearrangeLayout(isNarrow);
                 requestFitCamera();
               }}
             >
               <Sparkles className="h-3.5 w-3.5 shrink-0" />
-              <span className="truncate">{t('aiConfig.starGraph.rearrangeLayout')}</span>
-            </Button>
-
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              className="h-9 w-9 shrink-0"
-              title={t('aiConfig.starGraph.resetDefaultTopology')}
-              onClick={() => setConfirmResetOpen(true)}
-            >
-              <RotateCcw className="h-4 w-4" />
+              {!isCompactToolbar && (
+                <span className="truncate">{t('aiConfig.starGraph.rearrangeLayout')}</span>
+              )}
             </Button>
 
             <Button
@@ -1692,20 +1763,46 @@ export function TaskRoutingGraphSection({
                   <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
                   <span className="truncate">{t('aiConfig.starGraph.unconfiguredHubBlocked')}</span>
                 </span>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="h-6 px-2 text-[11px] shrink-0"
+                    onClick={() => focusHubById(unconfiguredHubIds[0])}
+                  >
+                    {t('aiConfig.starGraph.locateHubBtn')}
+                  </Button>
+                  {isGraphDirty && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="h-6 px-2 text-[11px] shrink-0 gap-1"
+                      onClick={() => discardDraftChanges()}
+                    >
+                      <Eraser className="h-3 w-3 shrink-0" />
+                      {t('aiConfig.starGraph.discardDraft')}
+                    </Button>
+                  )}
+                </div>
+              </>
+            ) : (
+              <>
+                <span className="text-primary font-medium truncate">
+                  {t('aiConfig.starGraph.unsavedDraftHint')}
+                </span>
                 <Button
                   type="button"
                   variant="outline"
                   size="sm"
-                  className="h-6 px-2 text-[11px] shrink-0"
-                  onClick={() => focusHubById(unconfiguredHubIds[0])}
+                  className="h-6 px-2 text-[11px] shrink-0 gap-1"
+                  onClick={() => discardDraftChanges()}
                 >
-                  {t('aiConfig.starGraph.locateHubBtn')}
+                  <Eraser className="h-3 w-3 shrink-0" />
+                  {t('aiConfig.starGraph.discardDraft')}
                 </Button>
               </>
-            ) : (
-              <span className="text-primary font-medium truncate">
-                {t('aiConfig.starGraph.unsavedDraftHint')}
-              </span>
             )}
           </div>
         )}
@@ -2195,15 +2292,19 @@ export function TaskRoutingGraphSection({
               <Compass className="h-3 w-3 shrink-0" />
               <span className="truncate">{t('aiConfig.starGraph.legendAutonomy')}</span>
             </span>
-            <span className="hidden md:inline truncate opacity-80">
-              · {t('aiConfig.starGraph.legendSizeHint')}
-            </span>
-            <span className="hidden lg:inline truncate opacity-75">
-              ·{' '}
-              {isFullscreen
-                ? t('aiConfig.starGraph.legendWheelFullscreenHint')
-                : t('aiConfig.starGraph.legendWheelInlineHint')}
-            </span>
+            {viewportSize.width >= 760 * uiScaleFactor && (
+              <span className="truncate opacity-80">
+                · {t('aiConfig.starGraph.legendSizeHint')}
+              </span>
+            )}
+            {viewportSize.width >= 1040 * uiScaleFactor && (
+              <span className="truncate opacity-75">
+                ·{' '}
+                {isFullscreen
+                  ? t('aiConfig.starGraph.legendWheelFullscreenHint')
+                  : t('aiConfig.starGraph.legendWheelInlineHint')}
+              </span>
+            )}
           </div>
 
           {/* 右下角缩放胶囊 */}
@@ -2221,12 +2322,13 @@ export function TaskRoutingGraphSection({
               variant="ghost"
               size="icon"
               className="h-7 w-7"
-              onClick={() =>
+              onClick={() => {
+                cameraTouchedRef.current = true;
                 setCamera((c) => ({
                   ...c,
                   zoom: Math.max(0.36, Number((c.zoom - 0.12).toFixed(2))),
-                }))
-              }
+                }));
+              }}
             >
               <ZoomOut className="h-3.5 w-3.5" />
             </Button>
@@ -2242,12 +2344,13 @@ export function TaskRoutingGraphSection({
               variant="ghost"
               size="icon"
               className="h-7 w-7"
-              onClick={() =>
+              onClick={() => {
+                cameraTouchedRef.current = true;
                 setCamera((c) => ({
                   ...c,
                   zoom: Math.min(1.85, Number((c.zoom + 0.12).toFixed(2))),
-                }))
-              }
+                }));
+              }}
             >
               <ZoomIn className="h-3.5 w-3.5" />
             </Button>
@@ -2333,30 +2436,6 @@ export function TaskRoutingGraphSection({
           </DialogFooter>
         </DialogContent>
       </Dialog>
-
-      {/* 恢复默认双星核连线确认 */}
-      <AlertDialog open={confirmResetOpen} onOpenChange={setConfirmResetOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t('aiConfig.starGraph.resetDefaultTitle')}</AlertDialogTitle>
-            <AlertDialogDescription>
-              {t('aiConfig.starGraph.resetDefaultDesc')}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={() => {
-                setConfirmResetOpen(false);
-                resetToDefaultTwoHubs();
-                requestFitCamera();
-              }}
-            >
-              {t('aiConfig.starGraph.resetDefaultTopology')}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </>
   );
 }

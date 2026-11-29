@@ -3,6 +3,7 @@ import { Check, ChevronDown, Cpu, Layers, Search, Wrench, X, type LucideIcon } f
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
+import { PluginIcon } from '@/components/ui/plugin-icon';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Switch } from '@/components/ui/switch';
 import { TASK_GROUP_ICON } from '@/lib/aiTaskKinds';
@@ -120,7 +121,11 @@ export function TaskKindFilterMenu({
           )}
         >
           <span className="flex min-w-0 items-center gap-1.5">
-            <TriggerIcon className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+            {selectedOption.iconPlugin ? (
+              <PluginIcon pluginName={selectedOption.iconPlugin} className="h-3.5 w-3.5" />
+            ) : (
+              <TriggerIcon className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+            )}
             <span className="truncate">{triggerText}</span>
             {matchedOption && (
               <span className="shrink-0 text-[11px] text-muted-foreground tabular-nums">
@@ -221,7 +226,14 @@ export function TaskKindFilterMenu({
                       )}
                     >
                       {item.isChild ? (
-                        <span className="ml-1.5 h-3.5 w-2 shrink-0 border-l border-border/70" />
+                        <span className="ml-1.5 flex shrink-0 items-center gap-1">
+                          <span className="h-3.5 w-2 shrink-0 border-l border-border/70" />
+                          {item.iconPlugin ? (
+                            <PluginIcon pluginName={item.iconPlugin} className="h-3.5 w-3.5" />
+                          ) : (
+                            <Wrench className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                          )}
+                        </span>
                       ) : (
                         <ItemIcon className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
                       )}

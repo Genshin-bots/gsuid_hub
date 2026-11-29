@@ -260,8 +260,8 @@ export function StarSatelliteBubble({
             </svg>
 
             {isBatchSelected && (
-              <span className="absolute -left-1.5 -top-1.5 z-10 flex h-4 w-4 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-sm">
-                <Check className="h-2.5 w-2.5 shrink-0 stroke-[3]" />
+              <span className="absolute -left-[6px] -top-[6px] z-10 flex h-[16px] w-[16px] items-center justify-center rounded-full bg-primary text-primary-foreground shadow-sm">
+                <Check className="h-[10px] w-[10px] shrink-0 stroke-[3]" />
               </span>
             )}
             {kind.group === 'plugin' && kind.plugin ? (
@@ -278,10 +278,10 @@ export function StarSatelliteBubble({
 
             {kind.fast && (
               <span
-                className="absolute -right-1.5 -top-1.5 z-10 flex h-4 w-4 items-center justify-center rounded-full border border-border/60 bg-background text-amber-500 shadow-sm"
+                className="absolute -right-[6px] -top-[6px] z-10 flex h-[16px] w-[16px] items-center justify-center rounded-full border border-border/60 bg-background text-amber-500 shadow-sm"
                 title={t('aiConfig.taskModels.fastBadge')}
               >
-                <Zap className="h-2.5 w-2.5 shrink-0" />
+                <Zap className="h-[10px] w-[10px] shrink-0" />
               </span>
             )}
 
@@ -299,16 +299,16 @@ export function StarSatelliteBubble({
                     : t('aiConfig.starGraph.expandChildrenBtn', { count: childCount })
                 }
                 className={cn(
-                  'absolute -bottom-1.5 -right-2 z-10 inline-flex items-center gap-0.5 rounded-full border px-1.5 py-0.5 text-[10px] font-semibold leading-none shadow-sm transition-colors',
+                  'absolute -bottom-[6px] -right-[8px] z-10 inline-flex items-center gap-[2px] rounded-full border px-[6px] py-[2px] text-[10px] font-semibold leading-none shadow-sm transition-colors',
                   isExpandedParent
                     ? 'border-primary bg-primary text-primary-foreground'
                     : 'border-primary/45 bg-background text-primary hover:bg-primary/10',
                 )}
               >
                 {isExpandedParent ? (
-                  <ChevronDown className="h-2.5 w-2.5 shrink-0" />
+                  <ChevronDown className="h-[10px] w-[10px] shrink-0" />
                 ) : (
-                  <ChevronRight className="h-2.5 w-2.5 shrink-0" />
+                  <ChevronRight className="h-[10px] w-[10px] shrink-0" />
                 )}
                 <span>{childCount}</span>
               </button>
@@ -326,7 +326,7 @@ export function StarSatelliteBubble({
             transform: `translate(${handleOffsetX - 7}px, ${handleOffsetY - 7}px)`,
           }}
           className={cn(
-            'absolute left-0 top-0 z-20 flex h-3.5 w-3.5 items-center justify-center rounded-full border-2 border-background transition-transform cursor-crosshair touch-none',
+            'absolute left-0 top-0 z-20 flex h-[14px] w-[14px] items-center justify-center rounded-full border-2 border-background transition-transform cursor-crosshair touch-none',
             isMainChat
               ? 'bg-primary'
               : isAutonomy
@@ -342,12 +342,12 @@ export function StarSatelliteBubble({
           style={{ top: ringOuterRadius + 6 }}
           className={cn(
             'pointer-events-none absolute left-1/2 -translate-x-1/2 flex flex-col items-center',
-            isChild ? 'w-28' : 'w-32',
+            isChild ? 'w-[112px]' : 'w-[128px]',
           )}
         >
           <span
             className={cn(
-              'max-w-full truncate rounded-md px-1.5 py-0.5 leading-tight backdrop-blur-sm',
+              'max-w-full truncate rounded-md px-[6px] py-[2px] leading-tight backdrop-blur-sm',
               isChild ? 'text-[10px]' : 'text-[11px]',
               isMainChat
                 ? 'font-semibold text-primary bg-background/80'
@@ -363,7 +363,7 @@ export function StarSatelliteBubble({
           </span>
           <span
             className={cn(
-              'mt-0.5 max-w-full truncate text-[10px] tabular-nums',
+              'mt-[2px] max-w-full truncate text-[10px] tabular-nums',
               showShareOnLabel ? 'text-muted-foreground' : 'text-muted-foreground/70',
             )}
             title={showShareOnLabel ? `${metricShort} · ${shareText}` : metricShort}

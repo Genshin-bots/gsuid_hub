@@ -63,13 +63,12 @@ src/pages/AIConfig/
 │   ├── VoiceRecognitionSection.tsx
 │   ├── DocumentExtractSection.tsx
 │   ├── MemorySettingsSection.tsx
-│   ├── MemeSettingsSection.tsx
 │   ├── RelationshipSettingsSection.tsx
 │   ├── CommandExecutorSection.tsx
 │   ├── GsCoreAiMcpServerSection.tsx
 │   └── AdvancedSettingsSection.tsx
 └── dialogs/                     ← 8 个对话框
-    ├── ManageConfigDialog.tsx
+    ├── CopyConfigDialog.tsx
     ├── CreateConfigDialog.tsx
     ├── EditConfigDialog.tsx
     ├── DeleteConfigDialog.tsx
@@ -90,7 +89,7 @@ src/pages/AIConfig/
 | Hook | 状态量 | 关键 API | 说明 |
 | --- | --- | --- | --- |
 | [`useFrameworkConfig`](src/pages/AIConfig/hooks/useFrameworkConfig.ts) | `configList` / `configs` / `originalConfig` / `isLoading` / `isLoadingDetail` / `isSaving` / `hasInitialized` | `frameworkConfigApi.getFrameworkConfigList` / `getFrameworkConfig` | AI 基础配置的列表 + 详情，以及 `updateConfigValue` 字段更新。首次加载后自动初始化脏检查快照 |
-| [`useProviderConfig`](src/pages/AIConfig/hooks/useProviderConfig.ts) | `providers` / `allConfigs` / `highLevelConfig` / `lowLevelConfig` / `openaiConfigData` / 新建表单 / 4 个 Dialog open | `providerConfigApi.*` | Provider / OpenAI 配置全生命周期，包含新建/编辑/删除/管理 Dialog 的状态与提交逻辑 |
+| [`useProviderConfig`](src/pages/AIConfig/hooks/useProviderConfig.ts) | `providers` / `allConfigs` / `highLevelConfig` / `lowLevelConfig` / `openaiConfigData` / 新建表单 / 3 个 Dialog open | `providerConfigApi.*` | Provider / OpenAI 配置全生命周期，包含新建/编辑/删除 Dialog 的状态与提交逻辑 |
 | [`useEmbeddingConfig`](src/pages/AIConfig/hooks/useEmbeddingConfig.ts) | `embeddingSummary` / `embeddingLocalConfig` / `embeddingOpenaiConfig` + 3 个 original 快照 | `embeddingConfigApi.*` | 嵌入模型配置（provider 切换 / local / openai 字段编辑） |
 | [`useMcpToolsConfig`](src/pages/AIConfig/hooks/useMcpToolsConfig.ts) | `mcpConfigs` / `mcpToolsConfigs` / `mcpDetailsEditing` + original 快照 / dialog 状态 | `mcpConfigApi.*` | MCP 服务列表 + 工具映射 + 参数详情编辑。通过参数接收外部 `mcpToolsConfig`（来自 `useFrameworkConfig`）以同步 framework config 的 `*_mcp_tool_id` 字段 |
 | [`useAIWizard`](src/pages/AIConfig/hooks/useAIWizard.ts) | `wizardChecklist` / `wizardStatus` / `isBackendPendingRestart` / `isPendingRestart` | `aiWizardApi.*` + 启动时 `fetch('/api/ai/wizard/status')` | AI 配置体检状态 |
@@ -105,13 +104,14 @@ src/pages/AIConfig/
 - **派生**：`aiConfig` / `embeddingConfig` / `rerankConfig` / `tavilyConfig` / `exaConfig` / `miniMaxConfig` / `memoryConfig` / `memeConfig` / `mcpToolsConfig` / `qdrantConfig` / `isAIEnabled` / `websearchProvider` / `imageUnderstandProvider` / `embeddingProvider` / `asrProvider` / `documentExtractProvider` / `*ProviderOptions` / `isConfigDirty`
 - **保存流**：`executeSave` / `handleSaveConfig` / `handleConfirmEmbeddingSave` + `EmbeddingWarningDialog` 逻辑
 - **渲染**：Header + AI 总开关 + 页签栏 + 激活 Section + 8 个 Dialog
-- **页签**（`TabButtonGroup`，`collapseOnMobile`）：`taskConfig`（红点提示）/ `vectorDb` /
-  `webSearch` / `webFetch` / `memorySettings` / `memeSettings`（有 `memeConfig` 时）/
+- **页签**（`TabButtonGroup`，`collapseOnMobile`）：`taskConfig` / `vectorDb`（红点提示）/
+  `webSearch` / `webFetch` / `memorySettings` /
   `gsCoreAiMcpServer` / `commandExecutor` / `advancedSettings`。
-  `webSearch` 与 `webFetch` 是相邻的两个独立页签；多模态三张卡
-  （图片理解 / 语音识别 / 文档提取）并入 `taskConfig` 页签内，
+  `webSearch` 与 `webFetch` 是相邻的两个独立页签；`vectorDb` 页签（「检索与多模态」）
+  上半部分是 Qdrant / 嵌入 / 重排序，尾部挂多模态三张卡
+  （图片理解 / 语音识别 / 文档提取），
   旧 id `multimodal` / `imageUnderstand` / `voiceRecognition` / `documentExtract`
-  在 `renderActiveSection` 里回退到 `taskConfig`。
+  在 `renderActiveSection` 里回退到 `vectorDb`。
 - **布局**：section 根容器为 `pageStackClass` 卡片栈；卡片用 `ConfigCard`（`collapsible` 时
   整个标题行可点击折叠），子区块用 `ConfigGroup`（`layout="inline"` 时 sm+ 标签与单行控件同行；
   连续多个 inline 组放进 `ConfigGroupList` 让标签共享同一列宽；半宽卡片内一律 stacked）。
@@ -132,25 +132,26 @@ src/pages/AIConfig/
 | `WebSearchSection` | `websearchProvider` / `websearchLbStrategy` / `websearchFallbackOrder` / jina·tavily·exa / MCP | 网络搜索：默认 Jina；多源策略 + 主备配置分区（见 gshub §07.7） |
 | `WebFetchSection` | `webfetchProvider` / `webfetchLb*` / `jinaConfig` / `webFetchConfig` | 网页抓取：默认 Jina Reader + 备用 local |
 | `ImageUnderstandSection` | `imageUnderstandProvider` / MCP 工具 | 图片理解服务提供方 |
-| `VectorDbSection` | Qdrant / Embedding / Rerank 三大子段 | 向量数据库服务 |
+| `VectorDbSection` | Qdrant / Embedding / Rerank 三大子段 | 检索服务（「检索与多模态」页签上半） |
 | `VoiceRecognitionSection` | `asrProvider` / MCP 工具 | 语音识别 |
 | `DocumentExtractSection` | `documentExtractProvider` / MCP 工具 | 文档提取 |
 | `MemorySettingsSection` | `memoryConfig` | 记忆设置（模式 + System-2 + Eval-Mode） |
-| `MemeSettingsSection` | `memeConfig`（可能为 undefined） | 表情包设置 |
-| `AdvancedSettingsSection` | 排除 `EXCLUDED_KEYS` 后的 aiConfig 字段 | 兜底渲染所有其它字段 |
+| `AdvancedSettingsSection` | 排除 `EXCLUDED_KEYS` 后的 aiConfig 字段；另接收可选 `memeConfig`，渲染表情包检索相似度与 NSFW 阈值 | 兜底渲染所有其它字段 |
 
 ### dialogs
 
 | Dialog | 触发源 | 说明 |
 | --- | --- | --- |
-| `ManageConfigDialog` | 任务配置 → 「管理配置」 | 列表 + 跳转编辑/删除/新建 |
-| `CreateConfigDialog` | `ManageConfigDialog` → 新建 | 表单含 provider / config name / base url / api keys / model / 能力多选 |
-| `EditConfigDialog` | `ManageConfigDialog` → 编辑 | 字段同 Create 但 name 不可改 |
-| `DeleteConfigDialog` | `ManageConfigDialog` → 删除 | 二次确认 |
+| `CopyConfigDialog` | 任务配置图 →「添加配置节点」popover → 复制 | 输入新名称复制配置 |
+| `CreateConfigDialog` | 「添加配置节点」popover → 新建 | 表单含 provider / config name / base url / api keys / model / 能力多选 |
+| `EditConfigDialog` | 「添加配置节点」popover → 编辑 | 字段同 Create 但 name 不可改 |
+| `DeleteConfigDialog` | 「添加配置节点」popover → 删除 | 二次确认 |
 | `McpToolDialog` | 各 section 中 MCP 关联按钮 | 按 MCP 服务分组列出所有工具 |
 | `EmbeddingWarningDialog` | 保存前检测到 Embedding / Qdrant 变更 | 重构向量数据前确认 |
 | `AIServiceSwitchDialog` | AI 总开关切换 | 启用/禁用确认 + 使用帮助 |
 | `WizardDialog` | 顶部「检查配置」按钮 | AI Wizard 状态总览 |
+
+配置列表、编辑与删除入口也在「添加配置节点」popover 的每行操作按钮中。
 
 ### shared
 

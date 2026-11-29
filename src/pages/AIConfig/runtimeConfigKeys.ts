@@ -43,6 +43,12 @@ export const ADVANCED_PRIMARY_GROUPS: readonly AdvancedSettingGroup[] = [
   },
 ];
 
+export const MEME_ADVANCED_KEYS = [
+  'meme_auto_collect',
+  'meme_search_threshold',
+  'meme_nsfw_threshold',
+] as const;
+
 export const EXPERT_TUNING_GROUPS: readonly AdvancedSettingGroup[] = [
   {
     id: 'retrieval',

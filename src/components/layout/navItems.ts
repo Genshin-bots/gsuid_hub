@@ -260,3 +260,34 @@ export function getNavItems(
   ];
   return filterAdminNav(items, isAdmin);
 }
+
+export type SidebarNavMode = 'normal' | 'ai';
+
+// AI 配置菜单的稳定 id（桌面正常侧用它把整组 AI 条目剔出去）
+export const AI_CONFIG_NAV_ID = 'aiConfig';
+
+const IDENTITY_T = (key: string) => key;
+// 全量静态路由表（与语言、权限、AI 异步加载态解耦），仅用于按 pathname 判定页面归属侧
+const ALL_AI_NAV_ITEMS = getAiNavItems(IDENTITY_T, true, true);
+const ALL_NORMAL_NAV_ITEMS = filterNavItemsByExcludeIds(
+  getNavItems(IDENTITY_T, true, true),
+  new Set([AI_CONFIG_NAV_ID]),
+);
+
+/**
+ * 仅按 pathname 判定路由所属侧边栏模式（normal / ai），不依赖 isAIEnabled / t / isAdmin。
+ * 返回 null 表示未登记的独立路径，调用方应保持当前侧不变。
+ */
+export function resolveSidebarNavMode(pathname: string): SidebarNavMode | null {
+  if (ALL_AI_NAV_ITEMS.some((item) => isNavItemActive(item, pathname))) {
+    return 'ai';
+  }
+  if (
+    ALL_NORMAL_NAV_ITEMS.some(
+      (item) => isNavItemActive(item, pathname) || isNavGroupActive(item, pathname),
+    )
+  ) {
+    return 'normal';
+  }
+  return null;
+}

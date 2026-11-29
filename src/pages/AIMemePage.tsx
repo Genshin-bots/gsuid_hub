@@ -29,6 +29,8 @@ import {
   DialogFooter,
   DialogDescription,
 } from '@/components/ui/dialog';
+import { DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
+import { SplitButton } from '@/components/ui/split-button';
 import {
   Sheet,
   SheetContent,
@@ -93,6 +95,7 @@ import {
 import { headerActionRowClass, pageGapClass, PinnedPage } from '@/components/layout/PinnedPage';
 import { toast } from 'sonner';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import { MemePackFilterMenu } from '@/components/meme/MemePackFilterMenu';
 
 // ============================================================================
 // Types
@@ -1580,6 +1583,10 @@ export default function AIMemePage() {
   const [showPurgeAllDialog, setShowPurgeAllDialog] = useState(false);
   const [purgeScope, setPurgeScope] = useState<'filtered' | 'all'>('filtered');
   const [isPurgingAll, setIsPurgingAll] = useState(false);
+  // === 表情包重命名对话框状态 ===
+  const [renameTarget, setRenameTarget] = useState<MemePackSummary | null>(null);
+  const [renameValue, setRenameValue] = useState('');
+  const [isRenaming, setIsRenaming] = useState(false);
   // === .meme 导入对话框状态 ===
   const [showImportDotMemeDialog, setShowImportDotMemeDialog] = useState(false);
   const [showExportDialog, setShowExportDialog] = useState(false);
@@ -1713,6 +1720,30 @@ export default function AIMemePage() {
       if (searchTimerRef.current) clearTimeout(searchTimerRef.current);
     };
   }, []);
+
+  const openRenameDialog = (pack: MemePackSummary) => {
+    setRenameTarget(pack);
+    setRenameValue(pack.name);
+  };
+
+  const renameTrimmed = renameValue.trim();
+  const renameInvalid = renameTrimmed.length === 0 || renameTrimmed.length > 64;
+  const renameUnchanged = renameTarget !== null && renameTrimmed === renameTarget.name;
+
+  const handleRenameSubmit = async () => {
+    if (!renameTarget || renameInvalid || renameUnchanged || isRenaming) return;
+    setIsRenaming(true);
+    try {
+      await memeApi.renamePack(renameTarget.pack_id, renameTrimmed);
+      toast.success(t('aiMeme.renamePack.success', { name: renameTrimmed }));
+      setRenameTarget(null);
+      await fetchPersonas();
+    } catch (error) {
+      toast.error(getApiErrorMessage(error, t('aiMeme.renamePack.failed')));
+    } finally {
+      setIsRenaming(false);
+    }
+  };
 
   const openExportDialog = () => {
     setExportPackId(filterPersona);
@@ -2127,6 +2158,23 @@ export default function AIMemePage() {
             <h1 className="flex items-center gap-3 text-3xl font-bold sm:whitespace-nowrap">
               <ImageIcon className="h-8 w-8 shrink-0" />
               {t('aiMeme.title')}
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label={t('aiMeme.refresh')}
+                title={t('aiMeme.refresh')}
+                disabled={isLoading || isLoadingStats}
+                onClick={() => {
+                  fetchMemes();
+                  fetchStats();
+                  fetchPersonas();
+                }}
+                className="page-title-action h-8 w-8 shrink-0 text-muted-foreground hover:text-foreground"
+              >
+                <RefreshCw
+                  className={cn('h-4 w-4', (isLoading || isLoadingStats) && 'animate-spin')}
+                />
+              </Button>
             </h1>
             <p className="mt-1 text-muted-foreground sm:whitespace-nowrap">
               {t('aiMeme.description')}
@@ -2143,52 +2191,25 @@ export default function AIMemePage() {
                 {t('aiMeme.purgeRejected')}
               </Button>
             )}
-            <Button
-              variant="outline"
-              disabled={isRetaggingPending}
-              onClick={() => setShowRetagPendingDialog(true)}
-              className={cn(tabToolbarControlClass, 'gap-1.5 whitespace-nowrap')}
-            >
-              <RotateCw className={cn('w-4 h-4', isRetaggingPending && 'animate-spin')} />
-              <span>{t('aiMeme.batchRetagIncomplete')}</span>
-              {!activePackSummary && incompleteCount > 0 && (
-                <Badge
-                  variant="secondary"
-                  className="ml-0.5 h-5 px-1.5 text-[10px] font-semibold tabular-nums bg-amber-500/15 text-amber-600 dark:text-amber-400"
-                >
-                  {incompleteCount}
-                </Badge>
-              )}
-            </Button>
-            {(stats?.total ?? total) > 0 && (
+            {(isRetaggingPending || stats === null || incompleteCount > 0) && (
               <Button
                 variant="outline"
-                onClick={() => {
-                  setPurgeScope('filtered');
-                  setShowPurgeAllDialog(true);
-                }}
-                disabled={isPurgingAll}
-                className={cn(
-                  tabToolbarControlClass,
-                  'gap-1.5 whitespace-nowrap border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive',
-                )}
+                disabled={isRetaggingPending}
+                onClick={() => setShowRetagPendingDialog(true)}
+                className={cn(tabToolbarControlClass, 'gap-1.5 whitespace-nowrap')}
               >
-                <Trash2 className="w-4 h-4" />
-                {t('aiMeme.purgeAll')}
+                <RotateCw className={cn('w-4 h-4', isRetaggingPending && 'animate-spin')} />
+                <span>{t('aiMeme.batchRetagIncomplete')}</span>
+                {!activePackSummary && incompleteCount > 0 && (
+                  <Badge
+                    variant="secondary"
+                    className="ml-0.5 h-5 px-1.5 text-[10px] font-semibold tabular-nums bg-amber-500/15 text-amber-600 dark:text-amber-400"
+                  >
+                    {incompleteCount}
+                  </Badge>
+                )}
               </Button>
             )}
-            <Button
-              variant="outline"
-              onClick={() => {
-                fetchMemes();
-                fetchStats();
-                fetchPersonas();
-              }}
-              className={cn(tabToolbarControlClass, 'gap-1.5 whitespace-nowrap')}
-            >
-              <RefreshCw className="w-4 h-4" />
-              {t('aiMeme.refresh')}
-            </Button>
             <Button
               variant="outline"
               onClick={() => navigate('/meme-store')}
@@ -2197,31 +2218,37 @@ export default function AIMemePage() {
               <Store className="w-4 h-4" />
               <span>{t('aiMeme.memeStore')}</span>
             </Button>
-            <Button
+            <SplitButton
               onClick={() => setUploadOpen(true)}
-              className={cn(tabToolbarControlClass, 'gap-1.5 whitespace-nowrap')}
+              menuLabel={t('aiMeme.importExport')}
+              menuContent={
+                <>
+                  <DropdownMenuItem onClick={() => setShowImportDotMemeDialog(true)}>
+                    <FileDown className="h-4 w-4 mr-2" />
+                    {t('aiMeme.importDotMeme')}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={openExportDialog}>
+                    <FileUp className="h-4 w-4 mr-2" />
+                    {t('aiMeme.exportDotMeme')}
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem
+                    onClick={() => {
+                      setPurgeScope('filtered');
+                      setShowPurgeAllDialog(true);
+                    }}
+                    disabled={(stats?.total ?? total) <= 0 || isPurgingAll}
+                    className="text-destructive focus:bg-destructive/10 focus:text-destructive"
+                  >
+                    <Trash2 className="h-4 w-4 mr-2" />
+                    {t('aiMeme.purgeAll')}
+                  </DropdownMenuItem>
+                </>
+              }
             >
-              <Upload className="w-4 h-4" />
+              <Upload className="h-4 w-4" />
               {t('aiMeme.upload.title')}
-            </Button>
-            <Button
-              variant="outline"
-              onClick={() => setShowImportDotMemeDialog(true)}
-              className={cn(tabToolbarControlClass, 'gap-1.5 whitespace-nowrap')}
-              title={t('aiMeme.importDotMeme')}
-            >
-              <FileDown className="w-4 h-4" />
-              <span>{t('aiMeme.importDotMeme')}</span>
-            </Button>
-            <Button
-              variant="outline"
-              onClick={openExportDialog}
-              className={cn(tabToolbarControlClass, 'gap-1.5 whitespace-nowrap')}
-              title={t('aiMeme.exportDotMeme')}
-            >
-              <FileUp className="w-4 h-4" />
-              <span>{t('aiMeme.exportDotMeme')}</span>
-            </Button>
+            </SplitButton>
           </div>
         </div>
       }
@@ -2294,32 +2321,15 @@ export default function AIMemePage() {
             )}
           </div>
 
-          {/* Persona Filter - drop-down of all personas the library has ever seen,
-            ordered by count desc. Empty value = "all personas". */}
+          {/* Pack Filter - popover 单选菜单（行内带重命名按钮，不能用 Radix SelectItem） */}
           <div className="min-w-[10rem] flex-1 basis-44">
-            <Select value={filterPersona} onValueChange={(v) => setFilterPersona(v)}>
-              <SelectTrigger
-                className={cn(tabToolbarControlClass, 'w-full min-w-0 px-3 [&>span]:min-w-0')}
-              >
-                <div className="flex items-center gap-1.5 min-w-0">
-                  <Users className="w-3.5 h-3.5 text-muted-foreground flex-shrink-0" />
-                  <SelectValue placeholder={t('aiMeme.filter.persona')} />
-                </div>
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={PERSONA_ALL}>{t('aiMeme.filter.allPersonas')}</SelectItem>
-                {personas.map((p) => (
-                  <SelectItem key={p.persona_hint} value={p.persona_hint}>
-                    <span className="flex items-center gap-2">
-                      <span className="truncate max-w-[160px]">{p.folder}</span>
-                      <span className="text-[10px] text-muted-foreground tabular-nums">
-                        {p.count}
-                      </span>
-                    </span>
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <MemePackFilterMenu
+              packs={packs}
+              value={filterPersona}
+              allValue={PERSONA_ALL}
+              onValueChange={setFilterPersona}
+              onRename={openRenameDialog}
+            />
           </div>
 
           {/* Sort Select */}
@@ -2884,6 +2894,51 @@ export default function AIMemePage() {
             <Button onClick={handleImportDotMeme} disabled={importingDotMeme}>
               {importingDotMeme && <Loader2 className="w-4 h-4 animate-spin mr-1.5" />}
               {t('aiMeme.importDotMemeSubmit')}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* 表情包重命名对话框（仓库包不可改名，入口已在菜单里锁死） */}
+      <Dialog
+        open={renameTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) setRenameTarget(null);
+        }}
+      >
+        <DialogContent className="glass-card">
+          <DialogHeader>
+            <DialogTitle>{t('aiMeme.renamePack.title')}</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-2 py-2 min-w-0">
+            <Input
+              className="h-9"
+              autoFocus
+              value={renameValue}
+              placeholder={t('aiMeme.renamePack.placeholder') ?? ''}
+              onChange={(e) => setRenameValue(e.target.value)}
+              onFocus={(e) => e.target.select()}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  void handleRenameSubmit();
+                }
+              }}
+            />
+            {renameInvalid && (
+              <p className="text-xs text-destructive">{t('aiMeme.renamePack.invalid')}</p>
+            )}
+          </div>
+          <DialogFooter className="gap-2 sm:gap-0">
+            <Button variant="outline" onClick={() => setRenameTarget(null)}>
+              {t('common.cancel')}
+            </Button>
+            <Button
+              onClick={() => void handleRenameSubmit()}
+              disabled={isRenaming || renameInvalid || renameUnchanged}
+            >
+              {isRenaming && <Loader2 className="w-4 h-4 animate-spin mr-1.5" />}
+              {t('common.save')}
             </Button>
           </DialogFooter>
         </DialogContent>

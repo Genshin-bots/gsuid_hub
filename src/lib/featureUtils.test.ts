@@ -42,7 +42,10 @@ import {
   entityIndexPageRange,
   formatStarCount,
   parseGitHubRepo,
+  reanchorMemeStorePage,
   resolveEntityIndexEntries,
+  resolveMemeStoreColumns,
+  resolveMemeStorePageSize,
   resolvePluginStoreGroups,
   resolvePluginStoreView,
   resolveSchedulerJobsView,
@@ -1005,5 +1008,36 @@ describe('formatStarCount', () => {
     expect(formatStarCount(1200)).toBe('1.2k');
     expect(formatStarCount(1000)).toBe('1k');
     expect(formatStarCount(10400)).toBe('10k');
+  });
+});
+
+describe('meme store layout', () => {
+  it('fits six columns at the desktop width reported by the market page', () => {
+    expect(resolveMemeStoreColumns({ width: 915, gap: 11.64, minCardWidth: 136 })).toBe(6);
+    expect(resolveMemeStoreColumns({ width: 659, gap: 11.64, minCardWidth: 136 })).toBe(4);
+  });
+
+  it('keeps narrow screens at two columns', () => {
+    expect(
+      resolveMemeStoreColumns({
+        width: 915,
+        gap: 11.64,
+        minCardWidth: 136,
+        forceTwoColumns: true,
+      }),
+    ).toBe(2);
+  });
+
+  it('rounds the page size up to complete rows', () => {
+    expect(resolveMemeStorePageSize(6, 24)).toBe(24);
+    expect(resolveMemeStorePageSize(7, 24)).toBe(28);
+    expect(resolveMemeStorePageSize(10, 24)).toBe(30);
+    expect(resolveMemeStorePageSize(2, 24)).toBe(24);
+  });
+
+  it('keeps the first visible item anchored when the page size changes', () => {
+    expect(reanchorMemeStorePage(2, 24, 28)).toBe(1);
+    expect(reanchorMemeStorePage(3, 24, 28)).toBe(2);
+    expect(reanchorMemeStorePage(2, 28, 24)).toBe(2);
   });
 });
