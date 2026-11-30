@@ -23,6 +23,7 @@ describe('resolveProviderFrameworkConfig', () => {
     'GsCore AI Exa搜索配置': makeCfg('Exa搜索配置'),
     'GsCore AI AnySearch搜索配置': makeCfg('AnySearch搜索配置'),
     'GsCore AI Firecrawl搜索配置': makeCfg('Firecrawl搜索配置'),
+    'GsCore AI SpecStream搜索配置': makeCfg(' SpecStream搜索配置', 'GsCore AI SpecStream搜索配置'),
     'GsCore AI Keenable搜索抓取配置': makeCfg('Keenable搜索抓取配置'),
     'GsCore AI Jina搜索抓取配置': makeCfg('Jina搜索抓取配置'),
     'GsCore AI DeepSeek搜索抓取配置': makeCfg('DeepSeek搜索抓取配置'),
@@ -41,6 +42,9 @@ describe('resolveProviderFrameworkConfig', () => {
     );
     expect(resolveProviderFrameworkConfig(configs, 'Tavily', 'search')?.name).toBe(
       'Tavily搜索配置',
+    );
+    expect(resolveProviderFrameworkConfig(configs, 'SpecStream', 'search')?.full_name).toBe(
+      'GsCore AI SpecStream搜索配置',
     );
     expect(resolveProviderFrameworkConfig(configs, 'Jina', 'search')?.name).toBe(
       'Jina搜索抓取配置',
@@ -70,5 +74,6 @@ describe('resolveProviderFrameworkConfig', () => {
   it('returns excluded legacy keys only for exa', () => {
     expect(getExcludedKeysForProvider('Exa')).toEqual(['search_type']);
     expect(getExcludedKeysForProvider('Keenable')).toBeUndefined();
+    expect(getExcludedKeysForProvider('SpecStream')).toBeUndefined();
   });
 });

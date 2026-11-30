@@ -323,11 +323,14 @@ export default function AIConfigPage() {
   const websearchProviderOptions = (aiConfig?.config.websearch_provider?.options || [
     'AnySearch',
     'Firecrawl',
+    'DeepSeek',
     'Tavily',
     'Jina',
     'Exa',
-    'MiniMax',
     'MCP',
+    'Keenable',
+    'Parallel',
+    'SpecStream',
   ]) as string[];
   const websearchLbStrategyOptions = (aiConfig?.config.websearch_lb_strategy?.options || [
     'none',
