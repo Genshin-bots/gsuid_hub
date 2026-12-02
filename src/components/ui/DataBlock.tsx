@@ -56,7 +56,9 @@ export function DataBlock({
         <Icon className="w-5 h-5 shrink-0 text-muted-foreground" />
         {/* 标题必须 truncate：卡片压到 2~3 列宽时，「首字延迟 (TTFT)」加右侧读数
             放不下就换行，把整卡行高顶高一截，同排其他卡跟着错位。 */}
-        <CardTitle className="truncate text-sm font-semibold leading-tight">{title}</CardTitle>
+        <CardTitle className="truncate text-sm font-semibold leading-tight" title={title}>
+          {title}
+        </CardTitle>
         {extra || onClick ? (
           <div className="ml-auto flex shrink-0 items-center gap-1">
             {extra}

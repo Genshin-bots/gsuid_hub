@@ -3180,78 +3180,69 @@ export default function AIStatisticsPage() {
 
 
                   搬过去反而各得其所。这一行空出来的两列，四张图每张从 2/3 列涨到 3 列。 */}
-              <div className={cn('grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-12', pageGapClass)}>
-                <DataBlock
-                  title={t('aiStatistics.ttft')}
-                  icon={Clock}
-                  className="xl:col-span-3"
-                  onClick={() => setActiveDetail('ttft')}
-                  extra={
-                    <span className="text-xs tabular-nums text-muted-foreground">
-                      {perfTotals ? `${perfTotals.ttft.toFixed(1)} ms` : '—'}
-                    </span>
-                  }
-                >
-                  <div className="flex h-full items-center">
-                    {perfHourSeries.length > 0 ? (
-                      <EChartsWrapper option={perfTTFTOption} height={ROW_CHART_HEIGHT} />
-                    ) : (
-                      <EmptyChart label={t('common.noData')} />
-                    )}
-                  </div>
-                </DataBlock>
+              <div className={cn('grid grid-cols-1 xl:grid-cols-12', pageGapClass)}>
+                <div className={cn('grid grid-cols-1 md:grid-cols-3 xl:col-span-8', pageGapClass)}>
+                  <DataBlock
+                    title={t('aiStatistics.ttft')}
+                    icon={Clock}
+                    onClick={() => setActiveDetail('ttft')}
+                    extra={
+                      <span className="text-xs tabular-nums text-muted-foreground">
+                        {perfTotals ? `${perfTotals.ttft.toFixed(1)} ms` : '—'}
+                      </span>
+                    }
+                  >
+                    <div className="flex h-full items-center">
+                      {perfHourSeries.length > 0 ? (
+                        <EChartsWrapper option={perfTTFTOption} height={ROW_CHART_HEIGHT} />
+                      ) : (
+                        <EmptyChart label={t('common.noData')} />
+                      )}
+                    </div>
+                  </DataBlock>
 
-                <DataBlock
-                  title={t('aiStatistics.tps')}
-                  icon={Zap}
-                  className="xl:col-span-3"
-                  onClick={() => setActiveDetail('tps')}
-                  extra={
-                    <span className="text-xs tabular-nums text-muted-foreground">
-                      {perfTotals ? perfTotals.tps.toFixed(1) : '—'}
-                    </span>
-                  }
-                >
-                  <div className="flex h-full items-center">
-                    {perfHourSeries.length > 0 ? (
-                      <EChartsWrapper option={perfTPSOption} height={ROW_CHART_HEIGHT} />
-                    ) : (
-                      <EmptyChart label={t('common.noData')} />
-                    )}
-                  </div>
-                </DataBlock>
+                  <DataBlock
+                    title={t('aiStatistics.tps')}
+                    icon={Zap}
+                    onClick={() => setActiveDetail('tps')}
+                    extra={
+                      <span className="text-xs tabular-nums text-muted-foreground">
+                        {perfTotals ? perfTotals.tps.toFixed(1) : '—'}
+                      </span>
+                    }
+                  >
+                    <div className="flex h-full items-center">
+                      {perfHourSeries.length > 0 ? (
+                        <EChartsWrapper option={perfTPSOption} height={ROW_CHART_HEIGHT} />
+                      ) : (
+                        <EmptyChart label={t('common.noData')} />
+                      )}
+                    </div>
+                  </DataBlock>
 
-                <DataBlock
-                  title={t('aiStatistics.requestCount')}
-                  icon={Gauge}
-                  className="xl:col-span-3"
-                  onClick={() => setActiveDetail('requests')}
-                  extra={
-                    <span className="text-xs tabular-nums text-muted-foreground">
-                      {perfTotals ? perfTotals.requests.toLocaleString() : '—'}
-                    </span>
-                  }
-                >
-                  <div className="flex h-full items-center">
-                    {perfHourSeries.length > 0 ? (
-                      <EChartsWrapper option={perfRequestOption} height={ROW_CHART_HEIGHT} />
-                    ) : (
-                      <EmptyChart label={t('common.noData')} />
-                    )}
-                  </div>
-                </DataBlock>
+                  <DataBlock
+                    title={t('aiStatistics.requestCount')}
+                    icon={Gauge}
+                    onClick={() => setActiveDetail('requests')}
+                    extra={
+                      <span className="text-xs tabular-nums text-muted-foreground">
+                        {perfTotals ? perfTotals.requests.toLocaleString() : '—'}
+                      </span>
+                    }
+                  >
+                    <div className="flex h-full items-center">
+                      {perfHourSeries.length > 0 ? (
+                        <EChartsWrapper option={perfRequestOption} height={ROW_CHART_HEIGHT} />
+                      ) : (
+                        <EmptyChart label={t('common.noData')} />
+                      )}
+                    </div>
+                  </DataBlock>
+                </div>
 
-                {/* 效率趋势。数据源和错误/空态都跟每日走势共用 trendSource，
-
-
-
-                    早先整块挂在 `scope !== 'today'` 上，于是默认档位下这张图
-
-
-
-                    等于消失了 —— 页签撤掉之后就没有第二个入口能再找到它。 */}
+                {/* 效率趋势占 xl:col-span-4，与下方「各类型 Token 消耗」逐像素对齐 */}
                 {trendErrorNow && !trendLoadingNow ? (
-                  <Card className="glass-card border-destructive/50 xl:col-span-3">
+                  <Card className="glass-card border-destructive/50 xl:col-span-4">
                     <CardContent className="flex items-center gap-3 p-4 text-destructive">
                       <AlertTriangle className="w-5 h-5 shrink-0" />
                       <span className="min-w-0 flex-1 break-words text-sm">{trendErrorNow}</span>
@@ -3269,12 +3260,12 @@ export default function AIStatisticsPage() {
                     </CardContent>
                   </Card>
                 ) : trendLoadingNow ? (
-                  <Skeleton className="h-[220px] rounded-[inherit] xl:col-span-3" />
+                  <Skeleton className="h-[220px] rounded-[inherit] xl:col-span-4" />
                 ) : trendSource && !trendIsEmpty ? (
                   <DataBlock
                     title={t('aiStatistics.efficiencyTrend')}
                     icon={Target}
-                    className="xl:col-span-3"
+                    className="xl:col-span-4"
                     onClick={() => setActiveDetail('efficiency')}
                     extra={
                       <span className="text-xs tabular-nums text-muted-foreground">
@@ -3296,7 +3287,7 @@ export default function AIStatisticsPage() {
                   <DataBlock
                     title={t('aiStatistics.efficiencyTrend')}
                     icon={Target}
-                    className="xl:col-span-3"
+                    className="xl:col-span-4"
                     onClick={() => setActiveDetail('efficiency')}
                   >
                     <EmptyChart height={ROW_CHART_HEIGHT} label={t('aiStatistics.noDataInRange')} />
