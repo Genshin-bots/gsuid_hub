@@ -166,11 +166,148 @@ export interface PerfHourModel {
   request_count: number;
   ttft_avg_ms: number;
   tps_avg: number;
+  ttft_min_ms?: number;
+  ttft_max_ms?: number;
+  ttft_sample_count?: number;
+  tps_min?: number;
+  tps_max?: number;
+  tps_sample_count?: number;
+  input_tokens?: number;
+  output_tokens?: number;
+  cache_read_tokens?: number;
+  cache_write_tokens?: number;
+  tool_call_count?: number;
 }
 
 export interface PerfHourPoint {
   hour: number;
   models: PerfHourModel[];
+}
+
+export interface PerfModelSummary {
+  provider: string;
+  model: string;
+  requests: number;
+  ttftMin: number;
+  ttftAvg: number;
+  ttftMax: number;
+  ttftSamples: number;
+  tpsMin: number;
+  tpsAvg: number;
+  tpsMax: number;
+  tpsSamples: number;
+  inputTokens: number;
+  outputTokens: number;
+  cacheReadTokens: number;
+  cacheWriteTokens: number;
+  toolCalls: number;
+}
+
+export interface PerfDateModelPoint {
+  date: string;
+  models: PerfHourModel[];
+}
+
+interface PerfMetricAcc {
+  provider: string;
+  model: string;
+  requests: number;
+  ttftMin: number;
+  ttftMax: number;
+  ttftWeightedSum: number;
+  ttftWeight: number;
+  ttftSamples: number;
+  tpsMin: number;
+  tpsMax: number;
+  tpsWeightedSum: number;
+  tpsWeight: number;
+  tpsSamples: number;
+  inputTokens: number;
+  outputTokens: number;
+  cacheReadTokens: number;
+  cacheWriteTokens: number;
+  toolCalls: number;
+}
+
+function createPerfMetricAcc(provider: string, model: string): PerfMetricAcc {
+  return {
+    provider,
+    model,
+    requests: 0,
+    ttftMin: 0,
+    ttftMax: 0,
+    ttftWeightedSum: 0,
+    ttftWeight: 0,
+    ttftSamples: 0,
+    tpsMin: 0,
+    tpsMax: 0,
+    tpsWeightedSum: 0,
+    tpsWeight: 0,
+    tpsSamples: 0,
+    inputTokens: 0,
+    outputTokens: 0,
+    cacheReadTokens: 0,
+    cacheWriteTokens: 0,
+    toolCalls: 0,
+  };
+}
+
+function mergePerfRowIntoAcc(acc: PerfMetricAcc, row: PerfHourModel): void {
+  acc.requests += row.request_count || 0;
+  acc.inputTokens += row.input_tokens || 0;
+  acc.outputTokens += row.output_tokens || 0;
+  acc.cacheReadTokens += row.cache_read_tokens || 0;
+  acc.cacheWriteTokens += row.cache_write_tokens || 0;
+  acc.toolCalls += row.tool_call_count || 0;
+
+  const ttftAvg = row.ttft_avg_ms || 0;
+  const hasExplicitTtftSamples = row.ttft_sample_count !== undefined;
+  const ttftW = hasExplicitTtftSamples ? row.ttft_sample_count || 0 : 1;
+  if (ttftW > 0 && (hasExplicitTtftSamples ? true : ttftAvg >= 0)) {
+    acc.ttftWeightedSum += ttftAvg * ttftW;
+    acc.ttftWeight += ttftW;
+    if (hasExplicitTtftSamples) acc.ttftSamples += ttftW;
+  }
+  const ttftMin =
+    row.ttft_min_ms && row.ttft_min_ms > 0 ? row.ttft_min_ms : ttftAvg > 0 ? ttftAvg : 0;
+  const ttftMax =
+    row.ttft_max_ms && row.ttft_max_ms > 0 ? row.ttft_max_ms : ttftAvg > 0 ? ttftAvg : 0;
+  if (ttftMin > 0 && (acc.ttftMin === 0 || ttftMin < acc.ttftMin)) acc.ttftMin = ttftMin;
+  if (ttftMax > acc.ttftMax) acc.ttftMax = ttftMax;
+
+  const tpsAvg = row.tps_avg || 0;
+  const hasExplicitTpsSamples = row.tps_sample_count !== undefined;
+  const tpsW = hasExplicitTpsSamples ? row.tps_sample_count || 0 : 1;
+  if (tpsW > 0 && (hasExplicitTpsSamples ? true : tpsAvg >= 0)) {
+    acc.tpsWeightedSum += tpsAvg * tpsW;
+    acc.tpsWeight += tpsW;
+    if (hasExplicitTpsSamples) acc.tpsSamples += tpsW;
+  }
+  const tpsMin = row.tps_min && row.tps_min > 0 ? row.tps_min : tpsAvg > 0 ? tpsAvg : 0;
+  const tpsMax = row.tps_max && row.tps_max > 0 ? row.tps_max : tpsAvg > 0 ? tpsAvg : 0;
+  if (tpsMin > 0 && (acc.tpsMin === 0 || tpsMin < acc.tpsMin)) acc.tpsMin = tpsMin;
+  if (tpsMax > acc.tpsMax) acc.tpsMax = tpsMax;
+}
+
+function accToPerfHourModel(acc: PerfMetricAcc): PerfHourModel {
+  return {
+    provider: acc.provider,
+    model: acc.model,
+    request_count: acc.requests,
+    ttft_avg_ms: acc.ttftWeight > 0 ? acc.ttftWeightedSum / acc.ttftWeight : 0,
+    tps_avg: acc.tpsWeight > 0 ? acc.tpsWeightedSum / acc.tpsWeight : 0,
+    ttft_min_ms: acc.ttftMin,
+    ttft_max_ms: acc.ttftMax,
+    ttft_sample_count: acc.ttftSamples,
+    tps_min: acc.tpsMin,
+    tps_max: acc.tpsMax,
+    tps_sample_count: acc.tpsSamples,
+    input_tokens: acc.inputTokens,
+    output_tokens: acc.outputTokens,
+    cache_read_tokens: acc.cacheReadTokens,
+    cache_write_tokens: acc.cacheWriteTokens,
+    tool_call_count: acc.toolCalls,
+  };
 }
 
 /** 单日 hourly（{hour, providers[]}）→ 统一形状。 */
@@ -184,57 +321,93 @@ export function toPerfHourSeries(
  * 区间 hourly-range（扁平的 date × hour × provider × model 行）→ 按 hour 聚成 24 点。
  *
  * 合并的是「同一天里同一小时」：7 天的 9 点叠成 7 天的 9 点，所以 x 轴仍然是
- * 00:00–23:00 的一天剖面，只是每个点是这几天同一时刻的平均 —— 和单日视图读的是
- * 同一种形状，顶部切到 7 天时图不会忽然变成另一种语言。
- * 请求数求和（7 天该小时的总量），TTFT / TPS 取各行均值：后端只给了 avg 没有
- * 样本数，无法按量加权，和 aggregatePerformanceByDate 用的是同一口径。
+ * 00:00–23:00 的一天剖面；后端返回样本数时按样本数加权，旧版后端缺样本数时回退等权均值。
  */
 export function aggregatePerformanceByHour(
-  rows: Array<{
-    hour: number;
-    provider: string;
-    model: string;
-    request_count: number;
-    ttft_avg_ms: number;
-    tps_avg: number;
-  }>,
+  rows: Array<PerfHourModel & { hour: number }>,
 ): PerfHourPoint[] {
-  const map = new Map<
-    number,
-    Map<string, { model: PerfHourModel; n: number; ttftSum: number; tpsSum: number }>
-  >();
+  const map = new Map<number, Map<string, PerfMetricAcc>>();
   for (const row of rows) {
     const hourKey = row.hour;
     const modelKey = `${row.provider}\x00${row.model}`;
-    if (!map.has(hourKey)) map.set(hourKey, new Map());
-    const byModel = map.get(hourKey)!;
-    const cur = byModel.get(modelKey) ?? {
-      model: {
-        provider: row.provider,
-        model: row.model,
-        request_count: 0,
-        ttft_avg_ms: 0,
-        tps_avg: 0,
-      },
-      n: 0,
-      ttftSum: 0,
-      tpsSum: 0,
-    };
-    cur.model.request_count += row.request_count || 0;
-    cur.ttftSum += row.ttft_avg_ms || 0;
-    cur.tpsSum += row.tps_avg || 0;
-    cur.n += 1;
-    byModel.set(modelKey, cur);
+    let byModel = map.get(hourKey);
+    if (!byModel) {
+      byModel = new Map();
+      map.set(hourKey, byModel);
+    }
+    let acc = byModel.get(modelKey);
+    if (!acc) {
+      acc = createPerfMetricAcc(row.provider, row.model);
+      byModel.set(modelKey, acc);
+    }
+    mergePerfRowIntoAcc(acc, row);
   }
   return Array.from(map.entries())
     .sort(([a], [b]) => a - b)
     .map(([hour, byModel]) => ({
       hour,
-      models: Array.from(byModel.values()).map(({ model, n, ttftSum, tpsSum }) => ({
-        ...model,
-        ttft_avg_ms: n ? ttftSum / n : 0,
-        tps_avg: n ? tpsSum / n : 0,
-      })),
+      models: Array.from(byModel.values()).map(accToPerfHourModel),
+    }));
+}
+
+/** 按 (provider, model) 聚合性能全量汇总（供 TTFT / TPS / 请求次数详情弹窗表格使用）。 */
+export function aggregatePerformanceByModel(rows: PerfHourModel[]): PerfModelSummary[] {
+  const map = new Map<string, PerfMetricAcc>();
+  for (const row of rows) {
+    const key = `${row.provider}\x00${row.model}`;
+    let acc = map.get(key);
+    if (!acc) {
+      acc = createPerfMetricAcc(row.provider, row.model);
+      map.set(key, acc);
+    }
+    mergePerfRowIntoAcc(acc, row);
+  }
+  return Array.from(map.values())
+    .map((acc) => ({
+      provider: acc.provider,
+      model: acc.model,
+      requests: acc.requests,
+      ttftMin: acc.ttftMin,
+      ttftAvg: acc.ttftWeight > 0 ? acc.ttftWeightedSum / acc.ttftWeight : 0,
+      ttftMax: acc.ttftMax,
+      ttftSamples: acc.ttftSamples,
+      tpsMin: acc.tpsMin,
+      tpsAvg: acc.tpsWeight > 0 ? acc.tpsWeightedSum / acc.tpsWeight : 0,
+      tpsMax: acc.tpsMax,
+      tpsSamples: acc.tpsSamples,
+      inputTokens: acc.inputTokens,
+      outputTokens: acc.outputTokens,
+      cacheReadTokens: acc.cacheReadTokens,
+      cacheWriteTokens: acc.cacheWriteTokens,
+      toolCalls: acc.toolCalls,
+    }))
+    .sort((a, b) => b.requests - a.requests || b.outputTokens - a.outputTokens);
+}
+
+/** 区间 hourly-range 按 (date, provider, model) 聚成每日分模型序列（供详情弹窗按日趋势图）。 */
+export function aggregatePerformanceByDateAndModel(
+  rows: Array<PerfHourModel & { date: string }>,
+): PerfDateModelPoint[] {
+  const map = new Map<string, Map<string, PerfMetricAcc>>();
+  for (const row of rows) {
+    let byModel = map.get(row.date);
+    if (!byModel) {
+      byModel = new Map();
+      map.set(row.date, byModel);
+    }
+    const key = `${row.provider}\x00${row.model}`;
+    let acc = byModel.get(key);
+    if (!acc) {
+      acc = createPerfMetricAcc(row.provider, row.model);
+      byModel.set(key, acc);
+    }
+    mergePerfRowIntoAcc(acc, row);
+  }
+  return Array.from(map.entries())
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([date, byModel]) => ({
+      date,
+      models: Array.from(byModel.values()).map(accToPerfHourModel),
     }));
 }
 
@@ -247,20 +420,24 @@ export function perfHourTotals(series: PerfHourPoint[]): {
 } {
   let requests = 0;
   let ttftSum = 0;
+  let ttftWeight = 0;
   let tpsSum = 0;
-  let samples = 0;
+  let tpsWeight = 0;
   for (const point of series) {
     for (const p of point.models) {
       requests += p.request_count || 0;
-      ttftSum += p.ttft_avg_ms || 0;
-      tpsSum += p.tps_avg || 0;
-      samples += 1;
+      const tw = p.ttft_sample_count && p.ttft_sample_count > 0 ? p.ttft_sample_count : 1;
+      const pw = p.tps_sample_count && p.tps_sample_count > 0 ? p.tps_sample_count : 1;
+      ttftSum += (p.ttft_avg_ms || 0) * tw;
+      ttftWeight += tw;
+      tpsSum += (p.tps_avg || 0) * pw;
+      tpsWeight += pw;
     }
   }
   return {
     requests,
-    ttft: samples ? ttftSum / samples : 0,
-    tps: samples ? tpsSum / samples : 0,
+    ttft: ttftWeight > 0 ? ttftSum / ttftWeight : 0,
+    tps: tpsWeight > 0 ? tpsSum / tpsWeight : 0,
     models: new Set(series.flatMap((p) => p.models.map((m) => `${m.provider}-${m.model}`))).size,
   };
 }
@@ -272,24 +449,52 @@ export function aggregatePerformanceByDate(
     request_count: number;
     ttft_avg_ms: number;
     tps_avg: number;
+    ttft_min_ms?: number;
+    ttft_max_ms?: number;
+    ttft_sample_count?: number;
+    tps_min?: number;
+    tps_max?: number;
+    tps_sample_count?: number;
+    tool_call_count?: number;
+    input_tokens?: number;
+    output_tokens?: number;
   }>,
-): Array<{ date: string; requests: number; ttftAvg: number; tpsAvg: number }> {
-  const map = new Map<string, { requests: number; ttftSum: number; tpsSum: number; n: number }>();
+): Array<{
+  date: string;
+  requests: number;
+  ttftAvg: number;
+  ttftMin: number;
+  ttftMax: number;
+  tpsAvg: number;
+  tpsMin: number;
+  tpsMax: number;
+  toolCalls: number;
+  inputTokens: number;
+  outputTokens: number;
+}> {
+  const map = new Map<string, PerfMetricAcc>();
   for (const row of rows) {
-    const cur = map.get(row.date) ?? { requests: 0, ttftSum: 0, tpsSum: 0, n: 0 };
-    cur.requests += row.request_count || 0;
-    cur.ttftSum += row.ttft_avg_ms || 0;
-    cur.tpsSum += row.tps_avg || 0;
-    cur.n += 1;
-    map.set(row.date, cur);
+    let acc = map.get(row.date);
+    if (!acc) {
+      acc = createPerfMetricAcc('', '');
+      map.set(row.date, acc);
+    }
+    mergePerfRowIntoAcc(acc, { provider: '', model: '', ...row });
   }
   return Array.from(map.entries())
     .sort(([a], [b]) => a.localeCompare(b))
-    .map(([date, v]) => ({
+    .map(([date, acc]) => ({
       date,
-      requests: v.requests,
-      ttftAvg: v.n ? v.ttftSum / v.n : 0,
-      tpsAvg: v.n ? v.tpsSum / v.n : 0,
+      requests: acc.requests,
+      ttftAvg: acc.ttftWeight > 0 ? acc.ttftWeightedSum / acc.ttftWeight : 0,
+      ttftMin: acc.ttftMin,
+      ttftMax: acc.ttftMax,
+      tpsAvg: acc.tpsWeight > 0 ? acc.tpsWeightedSum / acc.tpsWeight : 0,
+      tpsMin: acc.tpsMin,
+      tpsMax: acc.tpsMax,
+      toolCalls: acc.toolCalls,
+      inputTokens: acc.inputTokens,
+      outputTokens: acc.outputTokens,
     }));
 }
 

@@ -18,18 +18,53 @@ export interface DataBlockProps {
   className?: string;
   /** 标题栏右侧的补充读数（如区间合计）。整块数据没标题读不出来，只给标题等于只给了分类。 */
   extra?: React.ReactNode;
+  /** 整卡可点击展开详情弹窗 */
+  onClick?: () => void;
   children: React.ReactNode;
 }
 
-export function DataBlock({ title, icon: Icon, className, extra, children }: DataBlockProps) {
+export function DataBlock({
+  title,
+  icon: Icon,
+  className,
+  extra,
+  onClick,
+  children,
+}: DataBlockProps) {
   return (
-    <Card className={cn('glass-card flex flex-col', className)}>
+    <Card
+      className={cn(
+        'glass-card flex flex-col',
+        onClick && 'group cursor-pointer transition-colors hover:border-primary/40',
+        className,
+      )}
+      role={onClick ? 'button' : undefined}
+      tabIndex={onClick ? 0 : undefined}
+      onClick={onClick}
+      onKeyDown={
+        onClick
+          ? (event) => {
+              if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault();
+                onClick();
+              }
+            }
+          : undefined
+      }
+    >
       <CardHeader className="flex-row items-center gap-2 space-y-0 p-3 pb-1.5 sm:p-3.5 sm:pb-2">
         <Icon className="w-5 h-5 shrink-0 text-muted-foreground" />
         {/* 标题必须 truncate：卡片压到 2~3 列宽时，「首字延迟 (TTFT)」加右侧读数
             放不下就换行，把整卡行高顶高一截，同排其他卡跟着错位。 */}
         <CardTitle className="truncate text-sm font-semibold leading-tight">{title}</CardTitle>
-        {extra ? <div className="ml-auto shrink-0">{extra}</div> : null}
+        {extra || onClick ? (
+          <div className="ml-auto flex shrink-0 items-center gap-1">
+            {extra}
+            {onClick ? (
+              <ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground/70 transition-transform group-hover:translate-x-0.5 group-hover:text-foreground" />
+            ) : null}
+          </div>
+        ) : null}
       </CardHeader>
       <CardContent className="flex-1 px-3 pb-3 pt-1 sm:px-3.5 sm:pb-3.5">{children}</CardContent>
     </Card>
@@ -180,6 +215,7 @@ export interface MetricTileProps {
   value: string;
   desc: string;
   icon?: LucideIcon;
+  onClick?: () => void;
 }
 
 export interface RatioSlice {
@@ -279,16 +315,39 @@ export function MetricHero({
   extra,
   children,
   className,
+  onClick,
 }: MetricTileProps & {
   extra?: React.ReactNode;
   children?: React.ReactNode;
   className?: string;
 }) {
   return (
-    <Card className={cn('glass-card flex flex-col', className)}>
+    <Card
+      className={cn(
+        'glass-card flex flex-col',
+        onClick && 'group cursor-pointer transition-colors hover:border-primary/40',
+        className,
+      )}
+      role={onClick ? 'button' : undefined}
+      tabIndex={onClick ? 0 : undefined}
+      onClick={onClick}
+      onKeyDown={
+        onClick
+          ? (event) => {
+              if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault();
+                onClick();
+              }
+            }
+          : undefined
+      }
+    >
       <CardHeader className="flex-row items-center justify-between gap-2 space-y-0 p-3.5 pb-1 sm:p-4 sm:pb-1.5 min-h-[44px] sm:min-h-[46px]">
-        <CardTitle className="truncate text-xs font-medium text-muted-foreground">
-          {title}
+        <CardTitle className="flex min-w-0 items-center gap-1 truncate text-xs font-medium text-muted-foreground">
+          <span className="truncate">{title}</span>
+          {onClick && !extra ? (
+            <ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground/70 transition-transform group-hover:translate-x-0.5 group-hover:text-foreground" />
+          ) : null}
         </CardTitle>
         {extra || Icon ? (
           <div className="flex items-center gap-1.5">
@@ -312,13 +371,34 @@ export function MetricHero({
  * 整行卡片的高度是 Hero（三行大字）撑出来的，mini 只有三行小字，底部就会空出一条。
  * 让内容区撑满并垂直居中，空白均分到上下，视觉上就不塌。
  */
-export function MetricMini({ title, value, desc }: MetricTileProps) {
+export function MetricMini({ title, value, desc, onClick }: MetricTileProps) {
   return (
-    <Card className="glass-card flex flex-col">
-      <CardHeader className="space-y-0 p-3 pb-0.5 sm:p-3.5 sm:pb-1">
+    <Card
+      className={cn(
+        'glass-card flex flex-col',
+        onClick && 'group cursor-pointer transition-colors hover:border-primary/40',
+      )}
+      role={onClick ? 'button' : undefined}
+      tabIndex={onClick ? 0 : undefined}
+      onClick={onClick}
+      onKeyDown={
+        onClick
+          ? (event) => {
+              if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault();
+                onClick();
+              }
+            }
+          : undefined
+      }
+    >
+      <CardHeader className="flex-row items-center justify-between gap-1 space-y-0 p-3 pb-0.5 sm:p-3.5 sm:pb-1">
         <CardTitle className="truncate text-[11px] font-medium text-muted-foreground">
           {title}
         </CardTitle>
+        {onClick ? (
+          <ChevronRight className="h-3 w-3 shrink-0 text-muted-foreground/60 transition-transform group-hover:translate-x-0.5 group-hover:text-foreground" />
+        ) : null}
       </CardHeader>
       <CardContent className="flex flex-1 flex-col justify-center px-3 pb-3 pt-0 sm:px-3.5 sm:pb-3.5 sm:pt-0">
         <p className="text-xl font-bold tabular-nums tracking-tight">{value}</p>

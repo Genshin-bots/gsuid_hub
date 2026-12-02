@@ -8241,10 +8241,35 @@ export interface TokenRangeDailyItem extends TokenRangeBucket {
   date: string; // YYYY-MM-DD
   user_turn_count?: number;
   agent_run_count?: number;
+  root_agent_run_count?: number;
+  nested_agent_run_count?: number;
   user_turn_agent_run_count?: number;
   avg_tokens_per_user_turn?: number;
   avg_tokens_per_agent_run?: number;
   avg_agent_runs_per_user_turn?: number;
+  avg_latency?: number;
+  p95_latency?: number;
+  latency_samples?: number;
+  error_total?: number;
+  intent_chat?: number;
+  intent_tool?: number;
+  intent_qa?: number;
+  trigger_mention?: number;
+  trigger_keyword?: number;
+  trigger_heartbeat?: number;
+  trigger_scheduled?: number;
+  rag_hit_count?: number;
+  rag_miss_count?: number;
+  heartbeat_should_speak_true?: number;
+  heartbeat_should_speak_false?: number;
+  memory_observations?: number;
+  memory_ingestions?: number;
+  memory_ingestion_errors?: number;
+  memory_extraction_errors?: number;
+  memory_retrievals?: number;
+  memory_entities_created?: number;
+  memory_edges_created?: number;
+  memory_episodes_created?: number;
 }
 
 export interface TokenRangeByModelItem extends TokenRangeBucket {
@@ -8280,9 +8305,19 @@ export interface EfficiencyStatsData {
 export interface TokenRangeEfficiency {
   user_turn_count: number;
   agent_run_count: number;
+  root_agent_run_count?: number;
+  nested_agent_run_count?: number;
   user_turn_agent_run_count: number;
+  user_turn_input_tokens?: number;
+  user_turn_output_tokens?: number;
+  user_turn_cache_read_tokens?: number;
+  user_turn_cache_write_tokens?: number;
   avg_tokens_per_user_turn: number;
+  avg_input_tokens_per_user_turn?: number;
+  avg_output_tokens_per_user_turn?: number;
   avg_tokens_per_agent_run: number;
+  avg_input_tokens_per_agent_run?: number;
+  avg_output_tokens_per_agent_run?: number;
   avg_agent_runs_per_user_turn: number;
 }
 
@@ -8325,6 +8360,37 @@ export interface TokenRangeData {
   efficiency?: TokenRangeEfficiency;
   latency?: TokenRangeLatency;
   errors?: TokenRangeErrors;
+  intent_distribution?: IntentDistributionData;
+  trigger_distribution?: TriggerDistributionData;
+  rag?: RagStatsData;
+  heartbeat?: HeartbeatStatsData;
+  memory?: MemoryStatsData;
+}
+
+export interface TokenTrendSeriesItem {
+  name: string;
+  total_tokens: number;
+  total_cost: number;
+  total_requests: number;
+  daily_tokens: number[];
+  daily_cost: number[];
+  daily_requests: number[];
+}
+
+export interface TokenTrendBreakdownData {
+  start_date: string;
+  end_date: string;
+  group_by: 'model' | 'type';
+  dates: string[];
+  series: TokenTrendSeriesItem[];
+}
+
+export interface HeartbeatGroupItem {
+  group_id: string;
+  should_speak_true: number;
+  should_speak_false: number;
+  total: number;
+  conversion_rate: number;
 }
 
 export interface MemoryStatsData {
@@ -8389,11 +8455,37 @@ export const aiStatisticsApi = {
       }>
     >(`/api/ai/statistics/daily-token-counts?days=${days}`),
 
-  getActiveUsers: (date?: string, limit: number = 20) => {
+  getActiveUsers: (
+    date?: string,
+    limit: number = 20,
+    range?: { start_date?: string; end_date?: string },
+  ) => {
     const query = new URLSearchParams();
-    if (date) query.set('date', date);
+    if (range?.start_date) query.set('start_date', range.start_date);
+    if (range?.end_date) query.set('end_date', range.end_date);
+    if (!range?.start_date && !range?.end_date && date) query.set('date', date);
     query.set('limit', String(limit));
     return api.get<ActiveUserItem[]>(`/api/ai/statistics/active-users?${query.toString()}`);
+  },
+
+  getTokenTrendBreakdown: (groupBy: 'model' | 'type', start_date?: string, end_date?: string) => {
+    const query = new URLSearchParams();
+    query.set('group_by', groupBy);
+    if (start_date) query.set('start_date', start_date);
+    if (end_date) query.set('end_date', end_date);
+    return api.get<TokenTrendBreakdownData>(
+      `/api/ai/statistics/token-trend-breakdown?${query.toString()}`,
+    );
+  },
+
+  getHeartbeatGroups: (start_date?: string, end_date?: string) => {
+    const query = new URLSearchParams();
+    if (start_date) query.set('start_date', start_date);
+    if (end_date) query.set('end_date', end_date);
+    const queryStr = query.toString();
+    return api.get<HeartbeatGroupItem[]>(
+      `/api/ai/statistics/heartbeat/groups${queryStr ? `?${queryStr}` : ''}`,
+    );
   },
 
   /** 估算单次模型调用费用（USD）。旧后端无此接口时调用方静默降级（不显示费用项）。 */
@@ -8539,9 +8631,11 @@ export interface HourlyPerformanceProvider {
   ttft_min_ms: number;
   ttft_max_ms: number;
   ttft_avg_ms: number;
+  ttft_sample_count?: number;
   tps_min: number;
   tps_max: number;
   tps_avg: number;
+  tps_sample_count?: number;
   input_tokens: number;
   output_tokens: number;
   cache_read_tokens: number;
@@ -8563,9 +8657,11 @@ export interface HourlyPerformanceRangeItem {
   ttft_min_ms: number;
   ttft_max_ms: number;
   ttft_avg_ms: number;
+  ttft_sample_count?: number;
   tps_min: number;
   tps_max: number;
   tps_avg: number;
+  tps_sample_count?: number;
   input_tokens: number;
   output_tokens: number;
   cache_read_tokens: number;
@@ -8592,6 +8688,8 @@ export const aiPerformanceApi = {
       `/api/ai/performance/hourly/range${queryStr ? `?${queryStr}` : ''}`,
     );
   },
+
+  getPrefixBreaks: () => api.get<Record<string, number>>('/api/ai/performance/prefix_breaks'),
 };
 
 // ===================

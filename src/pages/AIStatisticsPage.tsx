@@ -17,7 +17,6 @@ import type {
 } from '@/lib/api';
 
 import {
-  aggregatePerformanceByDate,
   aggregatePerformanceByHour,
   formatCompactMetric,
   latestDateWithMetric,
@@ -46,12 +45,40 @@ import {
 } from '@/components/ui/DataBlock';
 
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
+  CacheDetailDialog,
+  DailyTrendDetailDialog,
+  DataDetailDialog,
+  EMPTY_EFFICIENCY,
+  EfficiencyDetailDialog,
+  ErrorDetailDialog,
+  HeartbeatDetailDialog,
+  IntentDetailDialog,
+  LatencyDetailDialog,
+  MemoryDetailDialog,
+  ModelTokenDetailDialog,
+  PerfDetailDialog,
+  PerfMetricDetailDialog,
+  RagDetailDialog,
+  TriggerDetailDialog,
+  TypeTokenDetailDialog,
+  formatCompactNumber,
+  formatCostWithCurrency,
+} from './AIStatistics';
+
+import type {
+  ActiveUser,
+  Currency,
+  DetailModalKind,
+  EfficiencyStats,
+  ErrorStats,
+  HeartbeatStats,
+  MemoryStats,
+  RagDocument,
+  RagStats,
+  StatisticsSummary,
+  TokenByModel,
+  TokenByType,
+} from './AIStatistics';
 
 import {
   BAR_RADIUS_RIGHT,
@@ -86,7 +113,6 @@ import {
   Layers,
   RefreshCw,
   Target,
-  Table2,
   TrendingUp,
   Users,
   Zap,
@@ -107,257 +133,11 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { format, subDays, startOfDay, parse } from 'date-fns';
 
 // ============================================================================
-
-// 类型定义 (兼容旧接口 + 新缓存字段)
-
-// ============================================================================
-
-interface TokenUsage {
-  total_input_tokens: number;
-
-  total_output_tokens: number;
-
-  total_cache_read_tokens?: number;
-
-  total_cache_write_tokens?: number;
-
-  total_cost?: number;
-
-  by_model: TokenByModel[];
-
-  by_type: TokenByType[];
-}
-
-interface TokenByModel {
-  model: string;
-
-  input_tokens: number;
-
-  output_tokens: number;
-
-  cache_read_tokens?: number;
-
-  cache_write_tokens?: number;
-
-  cost?: number;
-}
-
-type Currency = 'CNY' | 'USD';
-
-function formatCostWithCurrency(
-  costInUSD?: number,
-
-  cur: Currency = 'CNY',
-
-  rate: number = 7.2,
-): string {
-  if (costInUSD === undefined || costInUSD === null || Number.isNaN(costInUSD) || costInUSD <= 0) {
-    return `${cur === 'CNY' ? '¥' : '$'}0.00`;
-  }
-
-  const val = cur === 'CNY' ? costInUSD * rate : costInUSD;
-
-  const sym = cur === 'CNY' ? '¥' : '$';
-
-  if (val < 0.01) return `${sym}${val.toFixed(4)}`;
-
-  return `${sym}${val.toFixed(2)}`;
-}
-
-interface TokenByType {
-  type: string;
-
-  input_tokens: number;
-
-  output_tokens: number;
-
-  cache_read_tokens?: number;
-
-  cache_write_tokens?: number;
-}
-
-interface Latency {
-  avg: number;
-
-  p95: number;
-}
-
-interface IntentDistribution {
-  [key: string]: { count: number; percentage: number };
-}
-
-interface TriggerDistribution {
-  [key: string]: { count: number; percentage: number } | number;
-}
-
-interface ErrorStats {
-  timeout: number;
-
-  rate_limit: number;
-
-  network_error: number;
-
-  usage_limit: number;
-
-  agent_error: number;
-
-  api_529_error: number;
-
-  total: number;
-}
-
-interface HeartbeatStats {
-  should_speak_true: number;
-
-  should_speak_false: number;
-
-  conversion_rate: number;
-}
-
-interface RagStats {
-  hit_count: number;
-
-  miss_count: number;
-
-  hit_rate: number;
-}
-
-interface RagDocument {
-  document_name: string;
-
-  hit_count: number;
-}
-
-interface MemoryStats {
-  observations: number;
-
-  ingestions: number;
-
-  ingestion_errors: number;
-
-  retrievals: number;
-
-  entities_created: number;
-
-  edges_created: number;
-
-  episodes_created: number;
-}
-
-interface ActiveUser {
-  group_id: string;
-
-  user_id: string;
-
-  ai_interaction: number;
-
-  message_count: number;
-}
-
-interface EfficiencyStats {
-  user_turn_count: number;
-
-  agent_run_count: number;
-
-  root_agent_run_count: number;
-
-  nested_agent_run_count: number;
-
-  user_turn_agent_run_count: number;
-
-  user_turn_input_tokens: number;
-
-  user_turn_output_tokens: number;
-
-  user_turn_cache_read_tokens?: number;
-
-  user_turn_cache_write_tokens?: number;
-
-  avg_tokens_per_user_turn: number;
-
-  avg_input_tokens_per_user_turn: number;
-
-  avg_output_tokens_per_user_turn: number;
-
-  avg_tokens_per_agent_run: number;
-
-  avg_input_tokens_per_agent_run: number;
-
-  avg_output_tokens_per_agent_run: number;
-
-  avg_agent_runs_per_user_turn: number;
-}
-
-interface StatisticsSummary {
-  date: string;
-
-  token_usage: TokenUsage;
-
-  latency: Latency;
-
-  intent_distribution: IntentDistribution;
-
-  errors: ErrorStats;
-
-  heartbeat: HeartbeatStats;
-
-  trigger_distribution: TriggerDistribution;
-
-  rag: RagStats;
-
-  memory: MemoryStats;
-
-  efficiency?: EfficiencyStats;
-
-  active_users: ActiveUser[];
-}
-
-const EMPTY_EFFICIENCY: EfficiencyStats = {
-  user_turn_count: 0,
-
-  agent_run_count: 0,
-
-  root_agent_run_count: 0,
-
-  nested_agent_run_count: 0,
-
-  user_turn_agent_run_count: 0,
-
-  user_turn_input_tokens: 0,
-
-  user_turn_output_tokens: 0,
-
-  avg_tokens_per_user_turn: 0,
-
-  avg_input_tokens_per_user_turn: 0,
-
-  avg_output_tokens_per_user_turn: 0,
-
-  avg_tokens_per_agent_run: 0,
-
-  avg_input_tokens_per_agent_run: 0,
-
-  avg_output_tokens_per_agent_run: 0,
-
-  avg_agent_runs_per_user_turn: 0,
-};
-
-// ============================================================================
-
 // API 函数
-
 // ============================================================================
 
 async function fetchStatisticsSummary(date?: string): Promise<StatisticsSummary> {
   return aiStatisticsApi.getSummary(date);
-}
-
-async function fetchTokenByModel(date?: string): Promise<TokenByModel[]> {
-  return aiStatisticsApi.getTokenByModel(date);
-}
-
-async function fetchActiveUsers(date?: string, limit: number = 20): Promise<ActiveUser[]> {
-  return aiStatisticsApi.getActiveUsers(date, limit);
 }
 
 async function fetchRagDocuments(): Promise<RagDocument[]> {
@@ -466,22 +246,6 @@ function computeRangeDates(
 
 // ============================================================================
 
-// 工具函数
-
-// ============================================================================
-
-function formatCompactNumber(num: number): string {
-  if (num >= 1_000_000_000) return `${(num / 1_000_000_000).toFixed(2)}B`;
-
-  if (num >= 1_000_000) return `${(num / 1_000_000).toFixed(2)}M`;
-
-  if (num >= 1000) return `${(num / 1000).toFixed(2)}K`;
-
-  return num.toLocaleString();
-}
-
-// ============================================================================
-
 // 图表装配
 
 // ============================================================================
@@ -493,10 +257,6 @@ const ROW_HEIGHT = 26;
 const CHART_MIN = 120;
 
 const CHART_MAX = 300;
-
-/** 性能详情页那张趋势图独占一行，不跟上面并排，用自己的高度。 */
-
-const TREND_HEIGHT = 150;
 
 /** 三张 24 小时剖面 + 效率趋势并成一行，容器高度和 grid 余量都必须共用一份，
  *  绘图区才能逐像素对齐 —— 各自写各的，底边就会错开一截，x 轴标签跟着错位。
@@ -1061,13 +821,8 @@ export default function AIStatisticsPage() {
 
   const [updatedAt, setUpdatedAt] = useState<Date | null>(null);
 
-  // 概览里的明细不跳页签，点开成弹窗：明细是补充信息，不该把用户从仪表盘上带走
-
-  const [perfDetailOpen, setPerfDetailOpen] = useState(false);
-
-  const [dataDetailOpen, setDataDetailOpen] = useState(false);
-
-  const [errorDetailOpen, setErrorDetailOpen] = useState(false);
+  // 概览里的卡片点击展开扁平详情弹窗，不把用户从仪表盘上带走
+  const [activeDetail, setActiveDetail] = useState<DetailModalKind>(null);
 
   const [errorEvents, setErrorEvents] = useState<AIErrorEvent[] | null>(null);
 
@@ -1167,53 +922,72 @@ export default function AIStatisticsPage() {
 
   const [perfRangeLoading, setPerfRangeLoading] = useState(false);
 
-  // 加载数据
+  const isRangeScope = !isSingleDayPreset(rangePreset);
 
+  const activeDateWindow = useMemo(
+    () =>
+      computeRangeDates(
+        rangePreset,
+        isSingleDayPreset(rangePreset) ? singleDayDate(rangePreset, selectedDate) : rangeStartDate,
+        rangeEndDate,
+      ),
+    [rangePreset, selectedDate, rangeStartDate, rangeEndDate],
+  );
+
+  // 加载单日基线数据：summary 已含 by_model / by_type / active_users，不再重复打 token-by-model 和 active-users
   const loadData = useCallback(async () => {
     try {
       setIsLoading(true);
-
       setError(null);
-
       const dateStr = format(singleDayDate(rangePreset, selectedDate), 'yyyy-MM-dd');
 
-      const [summaryData, tokenData, usersData, ragData, perfData] = await Promise.all([
+      const [summaryData, ragData, perfData] = await Promise.all([
         fetchStatisticsSummary(dateStr).catch(() => null),
-
-        fetchTokenByModel(dateStr).catch(() => []),
-
-        fetchActiveUsers(dateStr, 20).catch(() => []),
-
         fetchRagDocuments().catch(() => []),
-
         fetchPerformanceHourly(dateStr).catch(() => []),
       ]);
 
       setSummary(summaryData);
-
-      setDayTokenByModel(tokenData);
-
+      setDayTokenByModel(summaryData?.token_usage?.by_model ?? []);
       setDayTokenByType(summaryData?.token_usage?.by_type ?? []);
-
-      setActiveUsers(usersData);
-
+      if (!isRangeScope) {
+        setActiveUsers(summaryData?.active_users ?? []);
+      }
       setRagDocuments(ragData);
-
       setPerformanceData(perfData);
-
       setUpdatedAt(new Date());
     } catch (err) {
       setError(err instanceof Error ? err.message : t('common.loadFailed'));
-
       toast.error(err instanceof Error ? err.message : t('common.loadFailed'));
     } finally {
       setIsLoading(false);
     }
-  }, [rangePreset, selectedDate, t]);
+  }, [rangePreset, selectedDate, isRangeScope, t]);
 
   useEffect(() => {
     loadData();
   }, [loadData]);
+
+  // 活跃用户排行仅在切换到「用户」页签且为区间档时按需拉取，避免给 DB 造成额外负载
+  useEffect(() => {
+    if (activeTab !== 'users') return;
+    if (!isRangeScope) {
+      setActiveUsers(summary?.active_users ?? []);
+      return;
+    }
+    let cancelled = false;
+    aiStatisticsApi
+      .getActiveUsers(undefined, 50, activeDateWindow)
+      .then((rows) => {
+        if (!cancelled) setActiveUsers(rows ?? []);
+      })
+      .catch(() => {
+        if (!cancelled) setActiveUsers(summary?.active_users ?? []);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeTab, isRangeScope, activeDateWindow, summary]);
 
   // 拉一次任务注册表，仅用于把 by_type 的记账键翻译成任务名；失败时原样显示
 
@@ -1411,17 +1185,11 @@ export default function AIStatisticsPage() {
   }, [rangePreset, fetchPerfRange]);
 
   useEffect(() => {
-    if (!errorDetailOpen) return;
+    if (activeDetail !== 'error') return;
 
     let cancelled = false;
 
-    const { start_date, end_date } = computeRangeDates(
-      rangePreset,
-
-      isSingleDayPreset(rangePreset) ? singleDayDate(rangePreset, selectedDate) : rangeStartDate,
-
-      rangeEndDate,
-    );
+    const { start_date, end_date } = activeDateWindow;
 
     if (!start_date || !end_date) return;
 
@@ -1430,19 +1198,14 @@ export default function AIStatisticsPage() {
     setErrorEventsFallback(false);
 
     aiStatisticsApi
-
       .getErrorEvents(start_date, end_date)
-
       .then((rows) => {
         if (!cancelled) setErrorEvents(rows ?? []);
       })
-
       .catch((err) => {
         console.warn('[AIStatisticsPage] /api/ai/statistics/error-events 不可用', err);
-
         if (!cancelled) {
           setErrorEvents([]);
-
           setErrorEventsFallback(true);
         }
       });
@@ -1450,7 +1213,7 @@ export default function AIStatisticsPage() {
     return () => {
       cancelled = true;
     };
-  }, [errorDetailOpen, rangePreset, selectedDate, rangeStartDate, rangeEndDate]);
+  }, [activeDetail, activeDateWindow]);
 
   // ============================================================================
 
@@ -1571,42 +1334,77 @@ export default function AIStatisticsPage() {
     [t],
   );
 
-  // ---- 概览：分布类 ----
+  // ---- 概览：分布类（区间档优先读 token-by-range 聚合值，旧后端平滑回落到 summary） ----
+
+  const scopedIntent = useMemo(
+    () =>
+      (isRangeScope ? rangeData?.intent_distribution : undefined) ??
+      summary?.intent_distribution ??
+      {},
+    [isRangeScope, rangeData, summary],
+  );
+
+  const scopedTrigger = useMemo(
+    () =>
+      (isRangeScope ? rangeData?.trigger_distribution : undefined) ??
+      summary?.trigger_distribution ??
+      {},
+    [isRangeScope, rangeData, summary],
+  );
+
+  const scopedRag = useMemo<RagStats>(
+    () =>
+      (isRangeScope ? rangeData?.rag : undefined) ??
+      summary?.rag ?? { hit_count: 0, miss_count: 0, hit_rate: 0 },
+    [isRangeScope, rangeData, summary],
+  );
+
+  const scopedHeartbeat = useMemo<HeartbeatStats>(
+    () =>
+      (isRangeScope ? rangeData?.heartbeat : undefined) ??
+      summary?.heartbeat ?? { should_speak_true: 0, should_speak_false: 0, conversion_rate: 0 },
+    [isRangeScope, rangeData, summary],
+  );
+
+  const scopedMemory = useMemo<MemoryStats>(
+    () =>
+      (isRangeScope ? rangeData?.memory : undefined) ??
+      summary?.memory ?? {
+        observations: 0,
+        ingestions: 0,
+        ingestion_errors: 0,
+        retrievals: 0,
+        entities_created: 0,
+        edges_created: 0,
+        episodes_created: 0,
+      },
+    [isRangeScope, rangeData, summary],
+  );
 
   const intentSlices = useMemo(
     () =>
       buildSlices(
-        Object.entries(summary?.intent_distribution ?? {}).map(([name, data]) => ({
+        Object.entries(scopedIntent).map(([name, data]) => ({
           name,
-
           value: data?.count ?? 0,
         })),
-
         ramp,
-
         5,
-
         t('aiStatistics.other'),
       ),
-
-    [summary, ramp, t],
+    [scopedIntent, ramp, t],
   );
 
   const triggerItems = useMemo(
     () =>
-      Object.entries(summary?.trigger_distribution ?? {})
-
+      Object.entries(scopedTrigger)
         .map(([name, data]) => ({
           name,
-
           value: typeof data === 'number' ? data : (data?.count ?? 0),
         }))
-
         .filter((item) => item.value > 0)
-
         .sort((a, b) => b.value - a.value),
-
-    [summary],
+    [scopedTrigger],
   );
 
   /** 触发方式：单序列排名图。名称已经在 Y 轴上了，再按名称上色就是纯装饰。 */
@@ -2176,12 +1974,6 @@ export default function AIStatisticsPage() {
     [buildPerfHourOption],
   );
 
-  const perfRangeAggregated = useMemo(
-    () => aggregatePerformanceByDate(perfRangeRows),
-
-    [perfRangeRows],
-  );
-
   // ---- 时间段 ----
 
   /* 趋势区吃哪份区间数据。区间档直接复用顶部那份 rangeData；「今日」档一天画不出走势，
@@ -2539,12 +2331,18 @@ export default function AIStatisticsPage() {
   );
 
   // ============================================================================
-
   // 派生读数
-
   // ============================================================================
 
-  const efficiency = summary?.efficiency ?? EMPTY_EFFICIENCY;
+  const efficiency = useMemo<EfficiencyStats>(() => {
+    if (isRangeScope && rangeData?.efficiency) {
+      return {
+        ...EMPTY_EFFICIENCY,
+        ...rangeData.efficiency,
+      };
+    }
+    return summary?.efficiency ?? EMPTY_EFFICIENCY;
+  }, [isRangeScope, rangeData, summary]);
 
   const tokenUsage = summary?.token_usage;
 
@@ -2702,15 +2500,21 @@ export default function AIStatisticsPage() {
    *  「这 30 天的错误率」，而分子分母其实都只有某一天。后端现在把区间口径一起
    *  返回（token-by-range 的 latency / errors），两块才真的是同一段。 */
 
-  const isRangeScope = !isSingleDayPreset(rangePreset);
-
   const scopeMark = isRangeScope
     ? scopeDates
     : format(singleDayDate(rangePreset, selectedDate), 'MM-dd');
 
+  const detailScopeBadge = isRangeScope
+    ? rangeData
+      ? `${rangeData.start_date} → ${rangeData.end_date}`
+      : scopeLabel
+    : format(singleDayDate(rangePreset, selectedDate), 'yyyy-MM-dd');
+
   const latencyAvg = isRangeScope ? (rangeData?.latency?.avg ?? 0) : (summary?.latency?.avg ?? 0);
 
   const latencyP95 = isRangeScope ? (rangeData?.latency?.p95 ?? 0) : (summary?.latency?.p95 ?? 0);
+
+  const latencySamples = isRangeScope ? (rangeData?.latency?.samples ?? 0) : 0;
 
   const latencyReady = isRangeScope ? !!rangeData?.latency : !!summary?.latency;
 
@@ -2765,7 +2569,7 @@ export default function AIStatisticsPage() {
     return key ? t(key) : raw;
   };
 
-  const memoryStats = summary?.memory;
+  const memoryStats = scopedMemory;
 
   const memoryHealth = useMemo(() => memoryIngestHealth(memoryStats), [memoryStats]);
 
@@ -2824,12 +2628,25 @@ export default function AIStatisticsPage() {
       variant="ghost"
       size="sm"
       className="h-6 shrink-0 gap-0.5 px-1.5 text-xs text-muted-foreground hover:text-foreground"
-      onClick={onClick}
+      onClick={(event) => {
+        event.stopPropagation();
+        onClick();
+      }}
     >
       {label}
       <ChevronRight className="h-3.5 w-3.5" />
     </Button>
   );
+
+  const handleRefreshAll = useCallback(() => {
+    void loadData();
+    void fetchRangeData();
+    if (isRangeScope) {
+      void fetchPerfRange();
+    } else {
+      void fetchTrendData();
+    }
+  }, [loadData, fetchRangeData, fetchPerfRange, fetchTrendData, isRangeScope]);
 
   return (
     <PinnedPage
@@ -2964,7 +2781,7 @@ export default function AIStatisticsPage() {
                   <TooltipTrigger asChild>
                     <Button
                       variant="ghost"
-                      onClick={() => void loadData()}
+                      onClick={handleRefreshAll}
                       disabled={isLoading}
                       aria-label={t('common.refresh')}
                       className={rangeIconButtonClass}
@@ -3162,6 +2979,7 @@ export default function AIStatisticsPage() {
                     value={formatCompactNumber(scopeTotal)}
                     desc={`${scopeTotals.label}${scopeCost > 0 ? ` · ${t('aiStatistics.totalCost')} ≈ ${formatCostWithCurrency(scopeCost, currency, cnyRate)}` : ''}`}
                     icon={Coins}
+                    onClick={() => setActiveDetail('data-detail')}
                     extra={
                       <div className="flex items-center gap-1">
                         {scopeCost > 0 && (
@@ -3169,11 +2987,12 @@ export default function AIStatisticsPage() {
                             ≈ {formatCostWithCurrency(scopeCost, currency, cnyRate)}
                           </span>
                         )}
-                        {detailTrigger(t('aiStatistics.dataDetail'), () => setDataDetailOpen(true))}
+                        {detailTrigger(t('aiStatistics.dataDetail'), () =>
+                          setActiveDetail('data-detail'),
+                        )}
                         {detailTrigger(t('aiStatistics.performanceDetail'), () => {
                           setPerfMode(isSingleDayPreset(rangePreset) ? 'day' : 'range');
-
-                          setPerfDetailOpen(true);
+                          setActiveDetail('perf-detail');
                         })}
                       </div>
                     }
@@ -3193,6 +3012,7 @@ export default function AIStatisticsPage() {
                     value={shareOf(scopeTotals.cacheRead, scopeCacheBase)}
                     desc={`${formatCompactNumber(scopeTotals.cacheRead)} / ${formatCompactNumber(scopeCacheBase)}`}
                     icon={Zap}
+                    onClick={() => setActiveDetail('cache')}
                   >
                     <RatioBar
                       slices={[
@@ -3305,6 +3125,8 @@ export default function AIStatisticsPage() {
                             },
                           ],
                         },
+
+                        onClick: () => setActiveDetail('latency'),
                       },
 
                       /* 错误率而不是错误条数：条数会随并发量乱跳，率才看得出
@@ -3334,7 +3156,7 @@ export default function AIStatisticsPage() {
                           segments: [{ value: errorRate ?? 0, color: ramp[3] }],
                         },
 
-                        onClick: () => setErrorDetailOpen(true),
+                        onClick: () => setActiveDetail('error'),
                       },
                     ]}
                   />
@@ -3363,6 +3185,7 @@ export default function AIStatisticsPage() {
                   title={t('aiStatistics.ttft')}
                   icon={Clock}
                   className="xl:col-span-3"
+                  onClick={() => setActiveDetail('ttft')}
                   extra={
                     <span className="text-xs tabular-nums text-muted-foreground">
                       {perfTotals ? `${perfTotals.ttft.toFixed(1)} ms` : '—'}
@@ -3382,6 +3205,7 @@ export default function AIStatisticsPage() {
                   title={t('aiStatistics.tps')}
                   icon={Zap}
                   className="xl:col-span-3"
+                  onClick={() => setActiveDetail('tps')}
                   extra={
                     <span className="text-xs tabular-nums text-muted-foreground">
                       {perfTotals ? perfTotals.tps.toFixed(1) : '—'}
@@ -3401,6 +3225,7 @@ export default function AIStatisticsPage() {
                   title={t('aiStatistics.requestCount')}
                   icon={Gauge}
                   className="xl:col-span-3"
+                  onClick={() => setActiveDetail('requests')}
                   extra={
                     <span className="text-xs tabular-nums text-muted-foreground">
                       {perfTotals ? perfTotals.requests.toLocaleString() : '—'}
@@ -3450,6 +3275,7 @@ export default function AIStatisticsPage() {
                     title={t('aiStatistics.efficiencyTrend')}
                     icon={Target}
                     className="xl:col-span-3"
+                    onClick={() => setActiveDetail('efficiency')}
                     extra={
                       <span className="text-xs tabular-nums text-muted-foreground">
                         {`${t('aiStatistics.userTurnCount')} ${trendSource.efficiency?.user_turn_count ?? 0}`}
@@ -3471,6 +3297,7 @@ export default function AIStatisticsPage() {
                     title={t('aiStatistics.efficiencyTrend')}
                     icon={Target}
                     className="xl:col-span-3"
+                    onClick={() => setActiveDetail('efficiency')}
                   >
                     <EmptyChart height={ROW_CHART_HEIGHT} label={t('aiStatistics.noDataInRange')} />
                   </DataBlock>
@@ -3534,6 +3361,7 @@ export default function AIStatisticsPage() {
                     title={t('aiStatistics.dailyTrend')}
                     icon={Activity}
                     className="lg:col-span-6 xl:col-span-4"
+                    onClick={() => setActiveDetail('daily-trend')}
                     extra={
                       <span className="text-xs tabular-nums text-muted-foreground">
                         {formatCompactNumber(trendSource.total.total_tokens)}
@@ -3553,6 +3381,7 @@ export default function AIStatisticsPage() {
                     title={t('aiStatistics.dailyTrend')}
                     icon={Activity}
                     className="lg:col-span-6 xl:col-span-4"
+                    onClick={() => setActiveDetail('daily-trend')}
                   >
                     <EmptyChart
                       height={TOKEN_TREND_HEIGHT}
@@ -3582,6 +3411,7 @@ export default function AIStatisticsPage() {
                   title={t('aiStatistics.tokenByModel')}
                   icon={Coins}
                   className="lg:col-span-6 xl:col-span-4"
+                  onClick={() => setActiveDetail('by-model')}
                   extra={
                     <span className="text-xs tabular-nums text-muted-foreground">
                       {formatCompactNumber(modelStack.total)}
@@ -3607,6 +3437,7 @@ export default function AIStatisticsPage() {
                   title={t('aiStatistics.tokenByType')}
                   icon={Coins}
                   className="lg:col-span-6 xl:col-span-4"
+                  onClick={() => setActiveDetail('by-type')}
                   extra={
                     <span className="text-xs tabular-nums text-muted-foreground">
                       {formatCompactNumber(typeStack.total)}
@@ -3635,6 +3466,7 @@ export default function AIStatisticsPage() {
                   title={t('aiStatistics.intentDistribution')}
                   icon={Brain}
                   className="xl:col-span-4"
+                  onClick={() => setActiveDetail('intent')}
                   extra={
                     <span className="text-xs tabular-nums text-muted-foreground">
                       {t('aiStatistics.itemCount', { count: intentSlices.length })}
@@ -3646,7 +3478,7 @@ export default function AIStatisticsPage() {
                     <DonutChart
                       slices={intentSlices}
                       total={intentSlices.reduce((sum, s) => sum + s.value, 0)}
-                      centerLabel={t('aiStatistics.totalTokens')}
+                      centerLabel={t('aiStatistics.summaryTotal')}
                     />
                     <DonutLegend slices={intentSlices} />
                   </div>
@@ -3656,6 +3488,7 @@ export default function AIStatisticsPage() {
                   title={t('aiStatistics.triggerDistribution')}
                   icon={Zap}
                   className="xl:col-span-4"
+                  onClick={() => setActiveDetail('trigger')}
                   extra={
                     <span className="text-xs tabular-nums text-muted-foreground">
                       {t('aiStatistics.itemCount', { count: triggerItems.length })}
@@ -3691,6 +3524,7 @@ export default function AIStatisticsPage() {
                   title={t('aiStatistics.runComposition')}
                   icon={GitBranch}
                   className="xl:col-span-4"
+                  onClick={() => setActiveDetail('efficiency')}
                   extra={
                     <span className="text-[11px] text-muted-foreground">
                       {t('aiStatistics.runCompositionHint')}
@@ -3790,10 +3624,11 @@ export default function AIStatisticsPage() {
                   title={t('aiStatistics.ragEffect')}
                   icon={Database}
                   className="lg:col-span-1 xl:col-span-6"
+                  onClick={() => setActiveDetail('rag')}
                   extra={
                     <span className="text-xs tabular-nums text-muted-foreground">
                       {t('aiStatistics.itemCount', {
-                        count: (summary.rag?.hit_count ?? 0) + (summary.rag?.miss_count ?? 0),
+                        count: (scopedRag.hit_count ?? 0) + (scopedRag.miss_count ?? 0),
                       })}
                     </span>
                   }
@@ -3801,7 +3636,7 @@ export default function AIStatisticsPage() {
                   <div className="flex h-full flex-col justify-center gap-3 py-2">
                     <div className="flex items-baseline justify-between gap-3">
                       <span className="text-3xl font-bold leading-none tabular-nums tracking-tight">
-                        {(summary.rag?.hit_rate ?? 0).toFixed(1)}%
+                        {(scopedRag.hit_rate ?? 0).toFixed(1)}%
                       </span>
                       <span className="text-[11px] text-muted-foreground">
                         {t('aiStatistics.hitRate')}
@@ -3811,17 +3646,12 @@ export default function AIStatisticsPage() {
                       segments={[
                         {
                           label: t('aiStatistics.hit'),
-
-                          value: summary.rag?.hit_count ?? 0,
-
+                          value: scopedRag.hit_count ?? 0,
                           color: ramp[0],
                         },
-
                         {
                           label: t('aiStatistics.miss'),
-
-                          value: summary.rag?.miss_count ?? 0,
-
+                          value: scopedRag.miss_count ?? 0,
                           color: NEUTRAL_SEGMENT,
                         },
                       ]}
@@ -3836,7 +3666,7 @@ export default function AIStatisticsPage() {
                           {t('aiStatistics.hit')}
                         </span>
                         <span className="ml-auto tabular-nums font-medium">
-                          {(summary.rag?.hit_count ?? 0).toLocaleString()}
+                          {(scopedRag.hit_count ?? 0).toLocaleString()}
                         </span>
                       </div>
                       <div className="flex items-center gap-1.5">
@@ -3848,7 +3678,7 @@ export default function AIStatisticsPage() {
                           {t('aiStatistics.miss')}
                         </span>
                         <span className="ml-auto tabular-nums font-medium">
-                          {(summary.rag?.miss_count ?? 0).toLocaleString()}
+                          {(scopedRag.miss_count ?? 0).toLocaleString()}
                         </span>
                       </div>
                     </div>
@@ -3859,31 +3689,32 @@ export default function AIStatisticsPage() {
                   title={t('aiStatistics.heartbeat')}
                   icon={Activity}
                   className="lg:col-span-1 xl:col-span-6"
+                  onClick={() => setActiveDetail('heartbeat')}
                   extra={
                     <span className="text-xs tabular-nums text-muted-foreground">
-                      {(summary.heartbeat?.conversion_rate ?? 0).toFixed(1)}%
+                      {(scopedHeartbeat.conversion_rate ?? 0).toFixed(1)}%
                     </span>
                   }
                 >
                   <div className="flex h-full flex-col justify-center gap-3 py-2">
                     <ShareRow
                       label={t('aiStatistics.shouldSpeak')}
-                      value={summary.heartbeat?.should_speak_true ?? 0}
+                      value={scopedHeartbeat.should_speak_true ?? 0}
                       percentage={
-                        ((summary.heartbeat?.should_speak_true ?? 0) /
-                          ((summary.heartbeat?.should_speak_true ?? 0) +
-                            (summary.heartbeat?.should_speak_false ?? 0))) *
+                        ((scopedHeartbeat.should_speak_true ?? 0) /
+                          ((scopedHeartbeat.should_speak_true ?? 0) +
+                            (scopedHeartbeat.should_speak_false ?? 0))) *
                           100 || 0
                       }
                       color={ramp[0]}
                     />
                     <ShareRow
                       label={t('aiStatistics.shouldNotSpeak')}
-                      value={summary.heartbeat?.should_speak_false ?? 0}
+                      value={scopedHeartbeat.should_speak_false ?? 0}
                       percentage={
-                        ((summary.heartbeat?.should_speak_false ?? 0) /
-                          ((summary.heartbeat?.should_speak_true ?? 0) +
-                            (summary.heartbeat?.should_speak_false ?? 0))) *
+                        ((scopedHeartbeat.should_speak_false ?? 0) /
+                          ((scopedHeartbeat.should_speak_true ?? 0) +
+                            (scopedHeartbeat.should_speak_false ?? 0))) *
                           100 || 0
                       }
                       color={ramp[0]}
@@ -3891,7 +3722,7 @@ export default function AIStatisticsPage() {
                     <p className="text-[11px] text-muted-foreground">
                       {t('aiStatistics.conversionRate')}{' '}
                       <span className="tabular-nums font-medium text-foreground">
-                        {(summary.heartbeat?.conversion_rate ?? 0).toFixed(1)}%
+                        {(scopedHeartbeat.conversion_rate ?? 0).toFixed(1)}%
                       </span>
                     </p>
                   </div>
@@ -3910,11 +3741,13 @@ export default function AIStatisticsPage() {
                     (efficiency.user_turn_input_tokens ?? 0) +
                       (efficiency.user_turn_output_tokens ?? 0),
                   )}`}
+                  onClick={() => setActiveDetail('efficiency')}
                 />
                 <MetricMini
                   title={t('aiStatistics.agentRunCount')}
                   value={(efficiency.agent_run_count ?? 0).toLocaleString()}
                   desc={`${t('aiStatistics.rootAgentRuns')} ${efficiency.root_agent_run_count ?? 0}`}
+                  onClick={() => setActiveDetail('efficiency')}
                 />
                 <MetricMini
                   title={t('aiStatistics.avgTokensPerUserTurn')}
@@ -3922,6 +3755,7 @@ export default function AIStatisticsPage() {
                   desc={`${t('aiStatistics.avgInputPerUserTurn')} ${formatCompactNumber(
                     efficiency.avg_input_tokens_per_user_turn ?? 0,
                   )}`}
+                  onClick={() => setActiveDetail('efficiency')}
                 />
                 <MetricMini
                   title={t('aiStatistics.avgTokensPerAgentRun')}
@@ -3929,16 +3763,19 @@ export default function AIStatisticsPage() {
                   desc={`${t('aiStatistics.avgOutputPerUserTurn')} ${formatCompactNumber(
                     efficiency.avg_output_tokens_per_user_turn ?? 0,
                   )}`}
+                  onClick={() => setActiveDetail('efficiency')}
                 />
                 <MetricMini
                   title={t('aiStatistics.avgAgentRunsPerUserTurn')}
                   value={(efficiency.avg_agent_runs_per_user_turn ?? 0).toFixed(2)}
                   desc={`${(efficiency.user_turn_count ?? 0).toLocaleString()} ${t('aiStatistics.userTurnCount')}`}
+                  onClick={() => setActiveDetail('efficiency')}
                 />
                 <MetricMini
                   title={t('aiStatistics.nestedAgentRuns')}
                   value={(efficiency.nested_agent_run_count ?? 0).toLocaleString()}
                   desc={`${t('aiStatistics.rootAgentRuns')} ${efficiency.root_agent_run_count ?? 0}`}
+                  onClick={() => setActiveDetail('efficiency')}
                 />
               </div>
 
@@ -3947,6 +3784,7 @@ export default function AIStatisticsPage() {
                   title={t('aiStatistics.memoryPipeline')}
                   icon={Brain}
                   className="xl:col-span-12"
+                  onClick={() => setActiveDetail('memory')}
                   extra={
                     <span
                       className={cn(
@@ -3996,615 +3834,228 @@ export default function AIStatisticsPage() {
             </div>
           )}
 
-          <Dialog open={errorDetailOpen} onOpenChange={setErrorDetailOpen}>
-            <DialogContent className="flex max-h-[85vh] max-w-3xl flex-col p-6">
-              <DialogHeader className="shrink-0 pb-1">
-                <DialogTitle>{t('aiStatistics.errorEventsTitle')}</DialogTitle>
-                <DialogDescription className="sr-only">
-                  {t('aiStatistics.errorEventsHint')}
-                </DialogDescription>
-              </DialogHeader>
-              <div className="min-h-0 flex-1 space-y-3 overflow-y-auto py-1 pr-1">
-                {errorEvents === null ? (
-                  <p className="text-sm text-muted-foreground">{t('aiStatistics.loading')}</p>
-                ) : errorEvents.length > 0 ? (
-                  errorEvents.map((event, index) => (
-                    <div key={`${event.date}-${event.time}-${index}`} className="glass-card p-3">
-                      <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                        <span className="tabular-nums">
-                          {event.date} {event.time}
-                        </span>
-                        <span className="font-medium text-foreground">
-                          {errorTypeLabel(event.error_type)}
-                        </span>
-                        <span className="font-mono text-[11px] text-primary">
-                          [{event.error_type}]
-                        </span>
-                      </div>
-                      {event.message ? (
-                        <p className="mt-2 whitespace-pre-wrap break-words text-sm">
-                          {event.message}
-                        </p>
-                      ) : null}
-                    </div>
-                  ))
-                ) : (
-                  <div className="space-y-3">
-                    {errorEventsFallback ? (
-                      <p className="text-sm text-muted-foreground">
-                        {t('aiStatistics.errorEventsUnavailable')}
-                      </p>
-                    ) : null}
-                    {errorBreakdown.length === 0 ? (
-                      <p className="text-sm text-muted-foreground">
-                        {t('aiStatistics.noDataInRange')}
-                      </p>
-                    ) : (
-                      errorBreakdown.map((item) => (
-                        <div
-                          key={item.key}
-                          className="flex items-center justify-between gap-3 glass-card px-3 py-2 text-sm"
-                        >
-                          <span>{item.label}</span>
-                          <span className="tabular-nums font-medium">{item.value}</span>
-                        </div>
-                      ))
-                    )}
-                  </div>
-                )}
-              </div>
-            </DialogContent>
-          </Dialog>
+          {/* 扁平化统计详情弹窗：点击任意卡片弹出对应完整图表与明细表，无卡片套卡片 */}
+          {activeDetail === 'data-detail' ? (
+            <DataDetailDialog
+              open
+              onOpenChange={(open) => {
+                if (!open) setActiveDetail(null);
+              }}
+              scopeBadge={detailScopeBadge}
+              loading={rangeLoading}
+              tokenByModel={tokenByModel}
+              tokenByType={tokenByType}
+              dailyRows={trendSource?.daily ?? []}
+              totalInput={scopeTotals.input}
+              totalOutput={scopeTotals.output}
+              totalCacheRead={scopeTotals.cacheRead}
+              totalCacheWrite={scopeTotals.cacheWrite}
+              totalCost={scopeCost}
+              currency={currency}
+              cnyRate={cnyRate}
+              typeLabel={typeLabel}
+            />
+          ) : null}
 
-          {/* 数据明细弹窗：区间与当日构成逐行可查 */}
-          <Dialog open={dataDetailOpen} onOpenChange={setDataDetailOpen}>
-            <DialogContent className="max-h-[88vh] w-[96vw] max-w-7xl 2xl:max-w-[1560px] flex flex-col p-6">
-              <DialogHeader className="shrink-0 pb-1">
-                <DialogTitle>{t('aiStatistics.dataDetail')}</DialogTitle>
-                <DialogDescription className="sr-only">
-                  {t('aiStatistics.dataDetailHint')}
-                </DialogDescription>
-              </DialogHeader>
-              <div className="flex-1 min-h-0 overflow-y-auto pr-1 py-1">
-                <div className="glass-card-grid">
-                  {rangeLoading ? (
-                    <TileSkeleton count={3} />
-                  ) : rangeData && !isRangeEmpty ? (
-                    <>
-                      <div className="mt-0">
-                        <SectionLabel title={t('aiStatistics.dayDetail')} icon={Layers} />
-                      </div>
+          {activeDetail === 'cache' ? (
+            <CacheDetailDialog
+              open
+              onOpenChange={(open) => {
+                if (!open) setActiveDetail(null);
+              }}
+              scopeBadge={detailScopeBadge}
+              totalInput={scopeTotals.input}
+              totalCacheRead={scopeTotals.cacheRead}
+              totalCacheWrite={scopeTotals.cacheWrite}
+              dailyRows={trendSource?.daily ?? []}
+              tokenByModel={tokenByModel}
+              tokenByType={tokenByType}
+              typeLabel={typeLabel}
+            />
+          ) : null}
 
-                      <div className={cn('grid grid-cols-1 xl:grid-cols-2', pageGapClass)}>
-                        <DataBlock
-                          title={t('aiStatistics.modelDetail')}
-                          icon={Layers}
-                          extra={
-                            <span className="text-xs tabular-nums text-muted-foreground">
-                              {t('aiStatistics.itemCount', { count: tokenByModel.length })}
-                            </span>
-                          }
-                        >
-                          <DataTable
-                            emptyLabel={t('common.noData')}
-                            head={
-                              <>
-                                <th className={TABLE_HEAD}>{t('aiStatistics.model')}</th>
-                                <th className={cn(TABLE_HEAD, 'text-right')}>
-                                  {t('aiStatistics.inputTokens')}
-                                </th>
-                                <th className={cn(TABLE_HEAD, 'text-right')}>
-                                  {t('aiStatistics.outputTokens')}
-                                </th>
-                                <th className={cn(TABLE_HEAD, 'text-right')}>
-                                  {t('aiStatistics.cacheReadTokens')}
-                                </th>
-                                <th className={cn(TABLE_HEAD, 'text-right')}>
-                                  {t('aiStatistics.cacheWriteTokens')}
-                                </th>
-                                <th className={cn(TABLE_HEAD, 'text-right')}>
-                                  {t('aiStatistics.costUnit', { symbol: currency })}
-                                </th>
-                              </>
-                            }
-                          >
-                            {tokenByModel.map((item, i) => (
-                              <tr
-                                key={`${item.model}-${i}`}
-                                className="border-b border-border/30 last:border-0"
-                              >
-                                <td className={TABLE_CELL}>{item.model ?? '-'}</td>
-                                <td className={TABLE_NUM}>
-                                  {(item.input_tokens ?? 0).toLocaleString()}
-                                </td>
-                                <td className={TABLE_NUM}>
-                                  {(item.output_tokens ?? 0).toLocaleString()}
-                                </td>
-                                <td className={TABLE_NUM}>
-                                  {(item.cache_read_tokens ?? 0).toLocaleString()}
-                                </td>
-                                <td className={TABLE_NUM}>
-                                  {(item.cache_write_tokens ?? 0).toLocaleString()}
-                                </td>
-                                <td className={cn(TABLE_NUM, 'font-medium text-emerald-500/90')}>
-                                  {formatCostWithCurrency(item.cost, currency, cnyRate)}
-                                </td>
-                              </tr>
-                            ))}
-                          </DataTable>
-                        </DataBlock>
+          {activeDetail === 'latency' ? (
+            <LatencyDetailDialog
+              open
+              onOpenChange={(open) => {
+                if (!open) setActiveDetail(null);
+              }}
+              scopeBadge={detailScopeBadge}
+              isRangeScope={isRangeScope}
+              latencyAvg={latencyAvg}
+              latencyP95={latencyP95}
+              latencySamples={latencySamples}
+              latencyEstimated={latencyEstimated}
+              dailyRows={trendSource?.daily ?? []}
+            />
+          ) : null}
 
-                        <DataBlock
-                          title={t('aiStatistics.typeDetail')}
-                          icon={Layers}
-                          extra={
-                            <span className="text-xs tabular-nums text-muted-foreground">
-                              {t('aiStatistics.itemCount', { count: tokenByType.length })}
-                            </span>
-                          }
-                        >
-                          <DataTable
-                            emptyLabel={t('common.noData')}
-                            head={
-                              <>
-                                <th className={TABLE_HEAD}>{t('aiStatistics.type')}</th>
-                                <th className={cn(TABLE_HEAD, 'text-right')}>
-                                  {t('aiStatistics.inputTokens')}
-                                </th>
-                                <th className={cn(TABLE_HEAD, 'text-right')}>
-                                  {t('aiStatistics.outputTokens')}
-                                </th>
-                                <th className={cn(TABLE_HEAD, 'text-right')}>
-                                  {t('aiStatistics.cacheReadTokens')}
-                                </th>
-                                <th className={cn(TABLE_HEAD, 'text-right')}>
-                                  {t('aiStatistics.cacheWriteTokens')}
-                                </th>
-                              </>
-                            }
-                          >
-                            {tokenByType.map((item, i) => (
-                              <tr
-                                key={`${item.type}-${i}`}
-                                className="border-b border-border/30 last:border-0"
-                              >
-                                <td className={TABLE_CELL}>
-                                  {item.type ? typeLabel(item.type) : '-'}
-                                </td>
-                                <td className={TABLE_NUM}>
-                                  {(item.input_tokens ?? 0).toLocaleString()}
-                                </td>
-                                <td className={TABLE_NUM}>
-                                  {(item.output_tokens ?? 0).toLocaleString()}
-                                </td>
-                                <td className={TABLE_NUM}>
-                                  {(item.cache_read_tokens ?? 0).toLocaleString()}
-                                </td>
-                                <td className={TABLE_NUM}>
-                                  {(item.cache_write_tokens ?? 0).toLocaleString()}
-                                </td>
-                              </tr>
-                            ))}
-                          </DataTable>
-                        </DataBlock>
-                      </div>
+          {activeDetail === 'error' ? (
+            <ErrorDetailDialog
+              open
+              onOpenChange={(open) => {
+                if (!open) setActiveDetail(null);
+              }}
+              scopeBadge={detailScopeBadge}
+              errorRate={errorRate}
+              perfErrorTotal={perfErrorTotal}
+              errorEvents={errorEvents}
+              errorEventsFallback={errorEventsFallback}
+              errorBreakdown={errorBreakdown}
+              dailyRows={trendSource?.daily ?? []}
+              errorTypeLabel={errorTypeLabel}
+            />
+          ) : null}
 
-                      <div className="mt-3">
-                        <DataBlock
-                          title={t('aiStatistics.rangeModelDetail')}
-                          icon={Coins}
-                          extra={
-                            <span className="text-xs tabular-nums text-muted-foreground">
-                              {t('aiStatistics.itemCount', { count: rangeData.by_model.length })}
-                            </span>
-                          }
-                        >
-                          <DataTable
-                            emptyLabel={t('common.noData')}
-                            head={
-                              <>
-                                <th className={TABLE_HEAD}>{t('aiStatistics.model')}</th>
-                                <th className={cn(TABLE_HEAD, 'text-right')}>
-                                  {t('aiStatistics.inputTokens')}
-                                </th>
-                                <th className={cn(TABLE_HEAD, 'text-right')}>
-                                  {t('aiStatistics.outputTokens')}
-                                </th>
-                                <th className={cn(TABLE_HEAD, 'text-right')}>
-                                  {t('aiStatistics.cacheReadTokens')}
-                                </th>
-                                <th className={cn(TABLE_HEAD, 'text-right')}>
-                                  {t('aiStatistics.cacheWriteTokens')}
-                                </th>
-                                <th className={cn(TABLE_HEAD, 'text-right')}>
-                                  {t('aiStatistics.totalTokens')}
-                                </th>
-                                <th className={cn(TABLE_HEAD, 'text-right')}>
-                                  {t('aiStatistics.costUnit', { symbol: currency })}
-                                </th>
-                              </>
-                            }
-                          >
-                            {rangeData.by_model.map((item, i) => (
-                              <tr
-                                key={`${item.model}-${i}`}
-                                className="border-b border-border/30 last:border-0"
-                              >
-                                <td className={TABLE_CELL}>{item.model ?? '-'}</td>
-                                <td className={TABLE_NUM}>
-                                  {(item.input_tokens ?? 0).toLocaleString()}
-                                </td>
-                                <td className={TABLE_NUM}>
-                                  {(item.output_tokens ?? 0).toLocaleString()}
-                                </td>
-                                <td className={TABLE_NUM}>
-                                  {(item.cache_read_tokens ?? 0).toLocaleString()}
-                                </td>
-                                <td className={TABLE_NUM}>
-                                  {(item.cache_write_tokens ?? 0).toLocaleString()}
-                                </td>
-                                <td className={cn(TABLE_NUM, 'font-medium')}>
-                                  {(item.total_tokens ?? 0).toLocaleString()}
-                                </td>
-                                <td className={cn(TABLE_NUM, 'font-medium text-emerald-500/90')}>
-                                  {formatCostWithCurrency(item.cost, currency, cnyRate)}
-                                </td>
-                              </tr>
-                            ))}
-                          </DataTable>
-                        </DataBlock>
-                      </div>
+          {activeDetail === 'ttft' || activeDetail === 'tps' || activeDetail === 'requests' ? (
+            <PerfMetricDetailDialog
+              open
+              onOpenChange={(open) => {
+                if (!open) setActiveDetail(null);
+              }}
+              metric={activeDetail}
+              scopeBadge={detailScopeBadge}
+              isRangeScope={isRangeScope}
+              perfHourSeries={perfHourSeries}
+              performanceData={performanceData}
+              perfRangeRows={perfRangeRows}
+              perfRangeLoading={perfRangeLoading}
+            />
+          ) : null}
 
-                      {/* 每日明细跟着「历史趋势」页签一起搬进这个弹窗：它本来就是
+          {activeDetail === 'perf-detail' ? (
+            <PerfDetailDialog
+              open
+              onOpenChange={(open) => {
+                if (!open) setActiveDetail(null);
+              }}
+              scopeBadge={detailScopeBadge}
+              perfMode={perfMode}
+              onPerfModeChange={setPerfMode}
+              performanceData={performanceData}
+              perfRangeRows={perfRangeRows}
+              perfRangeLoading={perfRangeLoading}
+              errorBreakdown={errorBreakdown}
+              perfErrorTotal={perfErrorTotal}
+              scopeMark={scopeMark}
+            />
+          ) : null}
 
+          {activeDetail === 'efficiency' ? (
+            <EfficiencyDetailDialog
+              open
+              onOpenChange={(open) => {
+                if (!open) setActiveDetail(null);
+              }}
+              scopeBadge={detailScopeBadge}
+              efficiency={efficiency}
+              dailyRows={trendSource?.daily ?? []}
+            />
+          ) : null}
 
+          {activeDetail === 'daily-trend' ? (
+            <DailyTrendDetailDialog
+              open
+              onOpenChange={(open) => {
+                if (!open) setActiveDetail(null);
+              }}
+              scopeBadge={detailScopeBadge}
+              dailyRows={trendSource?.daily ?? []}
+              currency={currency}
+              cnyRate={cnyRate}
+            />
+          ) : null}
 
-                        这两张区间表（按模型 / 按类型）的同源逐日展开，
+          {activeDetail === 'by-model' ? (
+            <ModelTokenDetailDialog
+              open
+              onOpenChange={(open) => {
+                if (!open) setActiveDetail(null);
+              }}
+              scopeBadge={detailScopeBadge}
+              dateWindow={activeDateWindow}
+              isRangeScope={isRangeScope}
+              tokenByModel={tokenByModel}
+              currency={currency}
+              cnyRate={cnyRate}
+            />
+          ) : null}
 
+          {activeDetail === 'by-type' ? (
+            <TypeTokenDetailDialog
+              open
+              onOpenChange={(open) => {
+                if (!open) setActiveDetail(null);
+              }}
+              scopeBadge={detailScopeBadge}
+              dateWindow={activeDateWindow}
+              isRangeScope={isRangeScope}
+              tokenByType={tokenByType}
+              typeLabel={typeLabel}
+            />
+          ) : null}
 
+          {activeDetail === 'intent' ? (
+            <IntentDetailDialog
+              open
+              onOpenChange={(open) => {
+                if (!open) setActiveDetail(null);
+              }}
+              scopeBadge={detailScopeBadge}
+              intentDistribution={scopedIntent}
+              dailyRows={trendSource?.daily ?? []}
+            />
+          ) : null}
 
-                        数据直接读 rangeData.daily，不再单独打 /statistics/history。 */}
-                      <div className="mt-3">
-                        <DataBlock
-                          title={t('aiStatistics.dailyDetail')}
-                          icon={Table2}
-                          extra={
-                            <span className="text-xs tabular-nums text-muted-foreground">
-                              {t('aiStatistics.itemCount', { count: rangeData.daily.length })}
-                            </span>
-                          }
-                        >
-                          <DataTable
-                            emptyLabel={t('common.noData')}
-                            head={
-                              <>
-                                <th className={TABLE_HEAD}>{t('aiStatistics.date')}</th>
-                                <th className={cn(TABLE_HEAD, 'text-right')}>
-                                  {t('aiStatistics.inputTokens')}
-                                </th>
-                                <th className={cn(TABLE_HEAD, 'text-right')}>
-                                  {t('aiStatistics.outputTokens')}
-                                </th>
-                                <th className={cn(TABLE_HEAD, 'text-right')}>
-                                  {t('aiStatistics.totalTokens')}
-                                </th>
-                                <th className={cn(TABLE_HEAD, 'text-right')}>
-                                  {t('aiStatistics.costUnit', { symbol: currency })}
-                                </th>
-                                <th className={cn(TABLE_HEAD, 'text-right')}>
-                                  {t('aiStatistics.userTurnCount')}
-                                </th>
-                                <th className={cn(TABLE_HEAD, 'text-right')}>
-                                  {t('aiStatistics.agentRunCount')}
-                                </th>
-                                <th className={cn(TABLE_HEAD, 'text-right')}>
-                                  {t('aiStatistics.avgTokensPerUserTurn')}
-                                </th>
-                                <th className={cn(TABLE_HEAD, 'text-right')}>
-                                  {t('aiStatistics.avgAgentRunsPerUserTurn')}
-                                </th>
-                              </>
-                            }
-                          >
-                            {rangeData.daily.map((d) => (
-                              <tr key={d.date} className="border-b border-border/30 last:border-0">
-                                <td className={TABLE_CELL}>{d.date}</td>
-                                <td className={TABLE_NUM}>
-                                  {(d.input_tokens ?? 0).toLocaleString()}
-                                </td>
-                                <td className={TABLE_NUM}>
-                                  {(d.output_tokens ?? 0).toLocaleString()}
-                                </td>
-                                <td className={cn(TABLE_NUM, 'font-medium')}>
-                                  {(d.total_tokens ?? 0).toLocaleString()}
-                                </td>
-                                <td className={cn(TABLE_NUM, 'font-medium text-emerald-500/90')}>
-                                  {formatCostWithCurrency(d.total_cost, currency, cnyRate)}
-                                </td>
-                                <td className={TABLE_NUM}>
-                                  {(d.user_turn_count ?? 0).toLocaleString()}
-                                </td>
-                                <td className={TABLE_NUM}>
-                                  {(d.agent_run_count ?? 0).toLocaleString()}
-                                </td>
-                                <td className={TABLE_NUM}>
-                                  {Math.round(d.avg_tokens_per_user_turn ?? 0).toLocaleString()}
-                                </td>
-                                <td className={TABLE_NUM}>
-                                  {(d.avg_agent_runs_per_user_turn ?? 0).toFixed(2)}
-                                </td>
-                              </tr>
-                            ))}
-                          </DataTable>
-                        </DataBlock>
-                      </div>
-                    </>
-                  ) : (
-                    <Card className="glass-card mt-3">
-                      <CardContent className="flex flex-col items-center justify-center !p-8 text-center text-muted-foreground">
-                        <CalendarDays className="mb-4 h-12 w-12 opacity-50" />
-                        <p>{t('aiStatistics.noDataInRange')}</p>
-                      </CardContent>
-                    </Card>
-                  )}
-                </div>
-              </div>
-            </DialogContent>
-          </Dialog>
+          {activeDetail === 'trigger' ? (
+            <TriggerDetailDialog
+              open
+              onOpenChange={(open) => {
+                if (!open) setActiveDetail(null);
+              }}
+              scopeBadge={detailScopeBadge}
+              triggerDistribution={scopedTrigger}
+              dailyRows={trendSource?.daily ?? []}
+            />
+          ) : null}
 
-          {/* 性能明细弹窗：概览只留曲线，逐行明细点开看 */}
-          <Dialog open={perfDetailOpen} onOpenChange={setPerfDetailOpen}>
-            <DialogContent className="max-h-[88vh] w-[96vw] max-w-7xl 2xl:max-w-[1560px] flex flex-col p-6">
-              <DialogHeader className="shrink-0 pb-1">
-                <DialogTitle>{t('aiStatistics.performanceDetail')}</DialogTitle>
-                <DialogDescription className="sr-only">
-                  {t('aiStatistics.performanceDetailHint')}
-                </DialogDescription>
-              </DialogHeader>
-              <div className="flex-1 min-h-0 overflow-y-auto pr-1 py-1">
-                <div className="glass-card-grid">
-                  <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
-                    <TabButtonGroup
-                      options={[
-                        {
-                          value: 'day',
+          {activeDetail === 'rag' ? (
+            <RagDetailDialog
+              open
+              onOpenChange={(open) => {
+                if (!open) setActiveDetail(null);
+              }}
+              scopeBadge={detailScopeBadge}
+              rag={scopedRag}
+              dailyRows={trendSource?.daily ?? []}
+              ragDocuments={ragDocuments}
+            />
+          ) : null}
 
-                          label: t('aiStatistics.singleDay'),
+          {activeDetail === 'heartbeat' ? (
+            <HeartbeatDetailDialog
+              open
+              onOpenChange={(open) => {
+                if (!open) setActiveDetail(null);
+              }}
+              scopeBadge={detailScopeBadge}
+              dateWindow={activeDateWindow}
+              heartbeat={scopedHeartbeat}
+              dailyRows={trendSource?.daily ?? []}
+            />
+          ) : null}
 
-                          icon: <Clock className="w-4 h-4" />,
-                        },
-
-                        {
-                          value: 'range',
-
-                          label: t('aiStatistics.dateRangePerformance'),
-
-                          icon: <CalendarDays className="w-4 h-4" />,
-                        },
-                      ]}
-                      value={perfMode}
-                      onValueChange={(v) => setPerfMode(v as 'day' | 'range')}
-                    />
-                    {perfMode === 'range' && (
-                      /* 弹窗里只读：区间跟着顶部的维度走，这里把当前范围写清楚，
-
-
-
-                       不再放一排会让人以为能在这里改口径的胶囊。 */
-
-                      <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">
-                        {scopeLabel}
-                      </span>
-                    )}
-                  </div>
-
-                  {perfMode === 'range' ? (
-                    perfRangeLoading ? (
-                      <Skeleton className="mt-3 h-[264px] w-full" />
-                    ) : perfRangeAggregated.length > 0 ? (
-                      <div className="mt-3">
-                        <DataBlock
-                          title={t('aiStatistics.rangePerformanceDetail')}
-                          icon={Gauge}
-                          extra={
-                            <span className="text-xs tabular-nums text-muted-foreground">
-                              {t('aiStatistics.itemCount', { count: perfRangeAggregated.length })}
-                            </span>
-                          }
-                        >
-                          <DataTable
-                            emptyLabel={t('common.noData')}
-                            head={
-                              <>
-                                <th className={TABLE_HEAD}>{t('aiStatistics.date')}</th>
-                                <th className={cn(TABLE_HEAD, 'text-right')}>
-                                  {t('aiStatistics.requestCount')}
-                                </th>
-                                <th className={cn(TABLE_HEAD, 'text-right')}>
-                                  {t('aiStatistics.ttftAvg')}
-                                </th>
-                                <th className={cn(TABLE_HEAD, 'text-right')}>
-                                  {t('aiStatistics.tpsAvg')}
-                                </th>
-                              </>
-                            }
-                          >
-                            {perfRangeAggregated.map((row) => (
-                              <tr
-                                key={row.date}
-                                className="border-b border-border/30 last:border-0"
-                              >
-                                <td className={TABLE_CELL}>{row.date}</td>
-                                <td className={TABLE_NUM}>{row.requests.toLocaleString()}</td>
-                                <td className={TABLE_NUM}>{row.ttftAvg.toFixed(1)} ms</td>
-                                <td className={TABLE_NUM}>{row.tpsAvg.toFixed(1)}</td>
-                              </tr>
-                            ))}
-                          </DataTable>
-                        </DataBlock>
-                      </div>
-                    ) : (
-                      <EmptyChart height={TREND_HEIGHT} label={t('common.noData')} />
-                    )
-                  ) : (
-                    <div className="mt-3">
-                      <DataBlock
-                        title={t('aiStatistics.hourlyPerformance')}
-                        icon={Gauge}
-                        extra={
-                          <span className="text-xs tabular-nums text-muted-foreground">
-                            {t('aiStatistics.itemCount', {
-                              count: performanceData.reduce(
-                                (sum, h) => sum + h.providers.length,
-
-                                0,
-                              ),
-                            })}
-                          </span>
-                        }
-                      >
-                        <DataTable
-                          emptyLabel={t('common.noData')}
-                          head={
-                            <>
-                              <th className={TABLE_HEAD}>{t('aiStatistics.hour')}</th>
-                              <th className={TABLE_HEAD}>{t('aiStatistics.provider')}</th>
-                              <th className={TABLE_HEAD}>{t('aiStatistics.model')}</th>
-                              <th className={cn(TABLE_HEAD, 'text-right')}>
-                                {t('aiStatistics.requestCount')}
-                              </th>
-                              <th className={cn(TABLE_HEAD, 'text-right')}>
-                                {t('aiStatistics.ttftAvg')}
-                              </th>
-                              <th className={cn(TABLE_HEAD, 'text-right')}>
-                                {t('aiStatistics.tpsAvg')}
-                              </th>
-                              <th className={cn(TABLE_HEAD, 'text-right')}>
-                                {t('aiStatistics.inputTokens')}
-                              </th>
-                              <th className={cn(TABLE_HEAD, 'text-right')}>
-                                {t('aiStatistics.outputTokens')}
-                              </th>
-                              <th className={cn(TABLE_HEAD, 'text-right')}>
-                                {t('aiStatistics.cacheReadTokens')}
-                              </th>
-                              <th className={cn(TABLE_HEAD, 'text-right')}>
-                                {t('aiStatistics.cacheWriteTokens')}
-                              </th>
-                              <th className={cn(TABLE_HEAD, 'text-right')}>
-                                {t('aiStatistics.toolCalls')}
-                              </th>
-                            </>
-                          }
-                        >
-                          {performanceData.flatMap((hourItem) =>
-                            hourItem.providers.map((p, idx) => (
-                              <tr
-                                key={`${hourItem.hour}-${idx}`}
-                                className="border-b border-border/30 last:border-0"
-                              >
-                                <td className={TABLE_CELL}>
-                                  {String(hourItem.hour).padStart(2, '0')}:00
-                                </td>
-                                <td className={TABLE_CELL}>{p.provider}</td>
-                                <td className={TABLE_CELL}>{p.model}</td>
-                                <td className={TABLE_NUM}>{p.request_count.toLocaleString()}</td>
-                                <td className={TABLE_NUM}>{p.ttft_avg_ms.toFixed(1)} ms</td>
-                                <td className={TABLE_NUM}>{p.tps_avg.toFixed(1)}</td>
-                                <td className={TABLE_NUM}>{p.input_tokens.toLocaleString()}</td>
-                                <td className={TABLE_NUM}>{p.output_tokens.toLocaleString()}</td>
-                                <td className={TABLE_NUM}>
-                                  {p.cache_read_tokens.toLocaleString()}
-                                </td>
-                                <td className={TABLE_NUM}>
-                                  {p.cache_write_tokens.toLocaleString()}
-                                </td>
-                                <td className={TABLE_NUM}>{p.tool_call_count.toLocaleString()}</td>
-                              </tr>
-                            )),
-                          )}
-                        </DataTable>
-                      </DataBlock>
-                    </div>
-                  )}
-
-                  {/* 错误按类型的构成从概览挪到这里：概览只留一个错误率读数，
-
-
-
-                    那一格撑不起一张图表卡（真实数据常常只有一种错误，卡片半空）。
-
-
-
-                    需要追「到底是超时还是限流」的时候在这里逐行看。
-
-
-
-                    抬头补上时间标签，跟概览那块读数对齐同一段。 */}
-                  {errorBreakdown.length > 0 ? (
-                    <div className="mt-3">
-                      <DataBlock
-                        title={t('aiStatistics.errorStats')}
-                        icon={AlertTriangle}
-                        extra={
-                          <span className="text-xs tabular-nums text-muted-foreground">
-                            {scopeMark} · {t('aiStatistics.errorCount', { count: perfErrorTotal })}
-                          </span>
-                        }
-                      >
-                        <div className="flex flex-col gap-3">
-                          <SplitBar
-                            segments={errorBreakdown.map((item, index) => ({
-                              label: item.label,
-
-                              value: item.value,
-
-                              color: ramp[index % ramp.length],
-                            }))}
-                          />
-                          <DataTable
-                            emptyLabel={t('common.noData')}
-                            head={
-                              <>
-                                <th className={TABLE_HEAD}>{t('aiStatistics.errorType')}</th>
-                                <th className={cn(TABLE_HEAD, 'text-right')}>
-                                  {t('aiStatistics.requestCount')}
-                                </th>
-                                <th className={cn(TABLE_HEAD, 'text-right')}>
-                                  {t('aiStatistics.share')}
-                                </th>
-                              </>
-                            }
-                          >
-                            {errorBreakdown.map((item, index) => (
-                              <tr
-                                key={item.key}
-                                className="border-b border-border/30 last:border-b-0"
-                              >
-                                <td className={TABLE_CELL}>
-                                  <span className="flex items-center gap-1.5">
-                                    <span
-                                      className="h-2 w-2 shrink-0 rounded-full"
-                                      style={{ backgroundColor: ramp[index % ramp.length] }}
-                                    />
-                                    {item.label}
-                                  </span>
-                                </td>
-                                <td className={TABLE_NUM}>{item.value.toLocaleString()}</td>
-                                <td className={TABLE_NUM}>
-                                  {((item.value / (perfErrorTotal || 1)) * 100).toFixed(1)}%
-                                </td>
-                              </tr>
-                            ))}
-                          </DataTable>
-                        </div>
-                      </DataBlock>
-                    </div>
-                  ) : null}
-                </div>
-              </div>
-            </DialogContent>
-          </Dialog>
+          {activeDetail === 'memory' ? (
+            <MemoryDetailDialog
+              open
+              onOpenChange={(open) => {
+                if (!open) setActiveDetail(null);
+              }}
+              scopeBadge={detailScopeBadge}
+              memory={scopedMemory}
+              dailyRows={trendSource?.daily ?? []}
+            />
+          ) : null}
 
           {/* ================================================================
 
@@ -4622,6 +4073,7 @@ export default function AIStatisticsPage() {
                   title={t('aiStatistics.ragDocuments')}
                   icon={Database}
                   className="lg:col-span-2"
+                  onClick={() => setActiveDetail('rag')}
                   extra={
                     <span className="text-xs tabular-nums text-muted-foreground">
                       {t('aiStatistics.itemCount', { count: ragTopDocs.length })}
@@ -4643,16 +4095,17 @@ export default function AIStatisticsPage() {
                 <DataBlock
                   title={t('aiStatistics.ragEffect')}
                   icon={Target}
+                  onClick={() => setActiveDetail('rag')}
                   extra={
                     <span className="text-xs tabular-nums text-muted-foreground">
-                      {(summary.rag?.hit_rate ?? 0).toFixed(1)}%
+                      {(scopedRag.hit_rate ?? 0).toFixed(1)}%
                     </span>
                   }
                 >
                   <div className="flex h-full flex-col justify-center gap-3 md:gap-4 py-2">
                     <div>
                       <p className="text-4xl font-bold leading-none tabular-nums tracking-tight">
-                        {(summary.rag?.hit_count ?? 0).toLocaleString()}
+                        {(scopedRag.hit_count ?? 0).toLocaleString()}
                       </p>
                       <p className="mt-1.5 text-[11px] text-muted-foreground">
                         {t('aiStatistics.hit')}
@@ -4662,17 +4115,12 @@ export default function AIStatisticsPage() {
                       segments={[
                         {
                           label: t('aiStatistics.hit'),
-
-                          value: summary.rag?.hit_count ?? 0,
-
+                          value: scopedRag.hit_count ?? 0,
                           color: ramp[0],
                         },
-
                         {
                           label: t('aiStatistics.miss'),
-
-                          value: summary.rag?.miss_count ?? 0,
-
+                          value: scopedRag.miss_count ?? 0,
                           color: NEUTRAL_SEGMENT,
                         },
                       ]}
@@ -4687,7 +4135,7 @@ export default function AIStatisticsPage() {
                           {t('aiStatistics.hit')}
                         </span>
                         <span className="ml-auto tabular-nums font-medium">
-                          {(summary.rag?.hit_count ?? 0).toLocaleString()}
+                          {(scopedRag.hit_count ?? 0).toLocaleString()}
                         </span>
                       </div>
                       <div className="flex items-center gap-1.5">
@@ -4699,7 +4147,7 @@ export default function AIStatisticsPage() {
                           {t('aiStatistics.miss')}
                         </span>
                         <span className="ml-auto tabular-nums font-medium">
-                          {(summary.rag?.miss_count ?? 0).toLocaleString()}
+                          {(scopedRag.miss_count ?? 0).toLocaleString()}
                         </span>
                       </div>
                     </div>

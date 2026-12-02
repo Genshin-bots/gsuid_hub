@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   aggregatePerformanceByDate,
+  aggregatePerformanceByDateAndModel,
   aggregatePerformanceByHour,
+  aggregatePerformanceByModel,
   perfHourTotals,
   toPerfHourSeries,
   asPercent,
@@ -209,6 +211,63 @@ describe('performance hour profile', () => {
       },
     ]);
     expect(series[0].models[0].request_count).toBe(3);
+  });
+
+  it('weights ttft/tps by sample counts and summarizes by model and date', () => {
+    const rangeRows = [
+      {
+        date: '2026-11-01',
+        hour: 9,
+        provider: 'openai',
+        model: 'm1',
+        request_count: 10,
+        ttft_min_ms: 100,
+        ttft_max_ms: 300,
+        ttft_avg_ms: 200,
+        ttft_sample_count: 10,
+        tps_min: 20,
+        tps_max: 60,
+        tps_avg: 40,
+        tps_sample_count: 10,
+        input_tokens: 1000,
+        output_tokens: 400,
+        tool_call_count: 3,
+      },
+      {
+        date: '2026-11-02',
+        hour: 9,
+        provider: 'openai',
+        model: 'm1',
+        request_count: 2,
+        ttft_min_ms: 500,
+        ttft_max_ms: 700,
+        ttft_avg_ms: 600,
+        ttft_sample_count: 2,
+        tps_min: 10,
+        tps_max: 20,
+        tps_avg: 16,
+        tps_sample_count: 2,
+        input_tokens: 200,
+        output_tokens: 80,
+        tool_call_count: 1,
+      },
+    ];
+    const byHour = aggregatePerformanceByHour(rangeRows);
+    expect(byHour[0].models[0].ttft_avg_ms).toBeCloseTo((200 * 10 + 600 * 2) / 12);
+    expect(byHour[0].models[0].ttft_min_ms).toBe(100);
+    expect(byHour[0].models[0].ttft_max_ms).toBe(700);
+
+    const byModel = aggregatePerformanceByModel(rangeRows);
+    expect(byModel).toHaveLength(1);
+    expect(byModel[0].requests).toBe(12);
+    expect(byModel[0].toolCalls).toBe(4);
+    expect(byModel[0].ttftAvg).toBeCloseTo((200 * 10 + 600 * 2) / 12);
+    expect(byModel[0].tpsMin).toBe(10);
+    expect(byModel[0].tpsMax).toBe(60);
+
+    const byDateModel = aggregatePerformanceByDateAndModel(rangeRows);
+    expect(byDateModel.map((d) => d.date)).toEqual(['2026-11-01', '2026-11-02']);
+    expect(byDateModel[1].models[0].ttft_avg_ms).toBe(600);
   });
 });
 
