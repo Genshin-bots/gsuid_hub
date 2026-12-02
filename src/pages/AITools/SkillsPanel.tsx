@@ -28,6 +28,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { GlassAlert } from '@/components/ui/glass-alert';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { Switch } from '@/components/ui/switch';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
@@ -50,7 +52,13 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { aiSkillsApi, getApiErrorMessage, type AISkill, type AISkillDetail } from '@/lib/api';
+import {
+  aiSkillsApi,
+  getApiErrorMessage,
+  type AISkill,
+  type AISkillDetail,
+  type AISkillSource,
+} from '@/lib/api';
 import { toast } from 'sonner';
 
 interface ParsedSkill {
@@ -59,6 +67,10 @@ interface ParsedSkill {
   summary: string;
   fullDescription: string;
   content: string;
+  source: AISkillSource;
+  plugin: string | null;
+  editable: boolean;
+  enabled: boolean;
 }
 
 function parseSkillDescription(skill: AISkill): ParsedSkill {
@@ -78,12 +90,17 @@ function parseSkillDescription(skill: AISkill): ParsedSkill {
     }
   }
 
+  const source: AISkillSource = skill.source ?? 'data';
   return {
     name: skill.name,
     title,
     summary: summaryLines.slice(1).join('\n') || skill.description,
     fullDescription: skill.description,
     content: skill.content || skill.description,
+    source,
+    plugin: skill.plugin ?? null,
+    editable: skill.editable ?? source === 'data',
+    enabled: skill.enabled ?? true,
   };
 }
 
@@ -125,6 +142,7 @@ export default function SkillsPanel({ addDialogOpen, onAddDialogOpenChange }: Sk
   const [editContent, setEditContent] = useState('');
   const [isLoadingMarkdown, setIsLoadingMarkdown] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const [togglingSkills, setTogglingSkills] = useState<Set<string>>(() => new Set());
 
   const parsedSkills = useMemo(() => skills.map((skill) => parseSkillDescription(skill)), [skills]);
   const skillTotalPages = Math.max(1, Math.ceil(skillTotal / SKILLS_PAGE_SIZE));
@@ -205,6 +223,49 @@ export default function SkillsPanel({ addDialogOpen, onAddDialogOpenChange }: Sk
     } finally {
       setIsCloning(false);
     }
+  };
+
+  const handleToggleSkill = async (targetName: string, nextEnabled: boolean) => {
+    setTogglingSkills((prev) => {
+      const next = new Set(prev);
+      next.add(targetName);
+      return next;
+    });
+    try {
+      const res = await aiSkillsApi.toggleSkill(targetName, nextEnabled);
+      const finalEnabled = res.enabled ?? nextEnabled;
+      setSkills((prev) =>
+        prev.map((item) => (item.name === targetName ? { ...item, enabled: finalEnabled } : item)),
+      );
+      setSelectedSkill((prev) =>
+        prev && prev.name === targetName ? { ...prev, enabled: finalEnabled } : prev,
+      );
+      toast.success(
+        t(finalEnabled ? 'aiSkills.enableSuccess' : 'aiSkills.disableSuccess', {
+          name: targetName,
+        }),
+      );
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, t('aiSkills.toggleFailed')));
+    } finally {
+      setTogglingSkills((prev) => {
+        const next = new Set(prev);
+        next.delete(targetName);
+        return next;
+      });
+    }
+  };
+
+  const renderSourceBadge = (source: AISkillSource, plugin: string | null) => {
+    if (source === 'builtin') {
+      return <Badge variant="secondary">{t('aiSkills.sourceBuiltin')}</Badge>;
+    }
+    if (source === 'plugin') {
+      return (
+        <Badge variant="outline">{t('aiSkills.sourcePlugin', { plugin: plugin || '-' })}</Badge>
+      );
+    }
+    return <Badge variant="outline">{t('aiSkills.sourceData')}</Badge>;
   };
 
   const handleDeleteClick = (skill: ParsedSkill) => {
@@ -314,57 +375,90 @@ export default function SkillsPanel({ addDialogOpen, onAddDialogOpenChange }: Sk
             pageGapClass,
           )}
         >
-          {parsedSkills.map((skill) => (
-            <Card
-              key={skill.name}
-              className={cn(
-                'relative cursor-pointer transition-colors hover:border-primary/50',
-                'glass-card',
-              )}
-              onClick={() => void handleSkillClick(skill)}
-            >
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2 sm:pr-20">
-                  <Sparkles className="w-5 h-5 text-primary shrink-0" />
-                  <span className="truncate text-lg">{skill.title}</span>
-                </CardTitle>
-                <CardDescription className="break-all font-mono text-xs text-muted-foreground">
-                  {skill.name}
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <p className="line-clamp-3 whitespace-pre-wrap text-sm text-muted-foreground">
-                  {skill.summary}
-                </p>
-                <div className="mt-4 flex justify-end gap-1">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="h-8 gap-1.5 px-3"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      void handleEditClick(skill);
-                    }}
-                  >
-                    <Edit2 className="h-3.5 w-3.5" />
-                    {t('aiSkills.edit')}
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="h-8 gap-1.5 border-destructive/50 px-3 text-destructive hover:bg-destructive/10 hover:text-destructive"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleDeleteClick(skill);
-                    }}
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                    {t('aiSkills.delete')}
-                  </Button>
-                </div>
-              </CardContent>
-            </Card>
-          ))}
+          {parsedSkills.map((skill) => {
+            const isToggling = togglingSkills.has(skill.name);
+            return (
+              <Card
+                key={skill.name}
+                className={cn(
+                  'relative cursor-pointer transition-colors hover:border-primary/50',
+                  'glass-card',
+                  !skill.enabled && 'opacity-70',
+                )}
+                onClick={() => void handleSkillClick(skill)}
+              >
+                <CardHeader>
+                  <div className="flex items-start justify-between gap-2">
+                    <CardTitle className="flex min-w-0 flex-1 items-center gap-2">
+                      <Sparkles className="w-5 h-5 text-primary shrink-0" />
+                      <span className="truncate text-lg">{skill.title}</span>
+                    </CardTitle>
+                    <div
+                      className="flex shrink-0 items-center"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <Switch
+                        checked={skill.enabled}
+                        disabled={isToggling}
+                        aria-label={`${skill.name} ${t('aiSkills.statusField')}`}
+                        onCheckedChange={(checked) => void handleToggleSkill(skill.name, checked)}
+                      />
+                    </div>
+                  </div>
+                  <CardDescription className="break-all font-mono text-xs text-muted-foreground">
+                    {skill.name}
+                  </CardDescription>
+                  <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                    {renderSourceBadge(skill.source, skill.plugin)}
+                    {!skill.enabled && (
+                      <Badge variant="secondary" className="text-muted-foreground">
+                        {t('aiSkills.disabled')}
+                      </Badge>
+                    )}
+                  </div>
+                </CardHeader>
+                <CardContent>
+                  <p className="line-clamp-3 whitespace-pre-wrap text-sm text-muted-foreground">
+                    {skill.summary}
+                  </p>
+                  <div className="mt-4 flex items-center justify-end gap-1">
+                    {skill.editable ? (
+                      <>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="h-8 gap-1.5 px-3"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            void handleEditClick(skill);
+                          }}
+                        >
+                          <Edit2 className="h-3.5 w-3.5" />
+                          {t('aiSkills.edit')}
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="h-8 gap-1.5 border-destructive/50 px-3 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleDeleteClick(skill);
+                          }}
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                          {t('aiSkills.delete')}
+                        </Button>
+                      </>
+                    ) : (
+                      <span className="text-xs text-muted-foreground">
+                        {t('aiSkills.readonlyHint')}
+                      </span>
+                    )}
+                  </div>
+                </CardContent>
+              </Card>
+            );
+          })}
         </div>
       )}
 
@@ -415,6 +509,27 @@ export default function SkillsPanel({ addDialogOpen, onAddDialogOpenChange }: Sk
               </div>
             ) : selectedSkill ? (
               <div className="space-y-3 md:space-y-4 py-1">
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border/60 bg-muted/30 px-3 py-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    {renderSourceBadge(
+                      selectedSkill.source ?? 'data',
+                      selectedSkill.plugin ?? null,
+                    )}
+                    <span className="text-xs text-muted-foreground">
+                      {selectedSkill.enabled === false
+                        ? t('aiSkills.disabled')
+                        : t('aiSkills.enabled')}
+                    </span>
+                  </div>
+                  <Switch
+                    checked={selectedSkill.enabled !== false}
+                    disabled={togglingSkills.has(selectedSkill.name)}
+                    aria-label={`${selectedSkill.name} ${t('aiSkills.statusField')}`}
+                    onCheckedChange={(checked) =>
+                      void handleToggleSkill(selectedSkill.name, checked)
+                    }
+                  />
+                </div>
                 {selectedSkill.description && (
                   <div>
                     <h3 className="text-sm font-medium mb-2 flex items-center gap-2">

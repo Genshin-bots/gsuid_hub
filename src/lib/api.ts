@@ -4053,6 +4053,8 @@ export interface AITool {
 // AI Skills Types
 // ===================
 
+export type AISkillSource = 'data' | 'plugin' | 'builtin';
+
 export interface AISkill {
   name: string;
   description: string;
@@ -4063,6 +4065,10 @@ export interface AISkill {
   metadata: {
     homepage?: string;
   };
+  source?: AISkillSource;
+  plugin?: string | null;
+  editable?: boolean;
+  enabled?: boolean;
 }
 
 export interface AISkillDetail extends AISkill {
@@ -4085,6 +4091,10 @@ export interface AISkillsListResponse {
   count: number;
   /** 同 count，显式别名；旧后端不返回 */
   total?: number;
+  /** 全量已启用技能数 */
+  enabled_count?: number;
+  /** 全量已停用技能数 */
+  disabled_count?: number;
   /** 后端分页上限；null = 不分页（返回全量） */
   limit?: number | null;
   offset?: number;
@@ -4105,12 +4115,26 @@ export interface AISkillCloneResponse {
   skill_name: string;
 }
 
+export interface AISkillToggleResponse {
+  skill_name: string;
+  enabled: boolean;
+  source?: AISkillSource;
+  plugin?: string | null;
+}
+
 export const aiSkillsApi = {
   // 获取 AI 技能列�?
-  getSkillsList: (params?: { limit?: number; offset?: number }) => {
+  getSkillsList: (params?: {
+    limit?: number;
+    offset?: number;
+    source?: AISkillSource;
+    enabled?: boolean;
+  }) => {
     const query = new URLSearchParams();
     if (params?.limit !== undefined) query.set('limit', String(params.limit));
     if (params?.offset !== undefined) query.set('offset', String(params.offset));
+    if (params?.source !== undefined) query.set('source', params.source);
+    if (params?.enabled !== undefined) query.set('enabled', String(params.enabled));
     const queryStr = query.toString();
     return api.get<AISkillsListResponse>(`/api/ai/skills/list${queryStr ? `?${queryStr}` : ''}`);
   },
@@ -4118,6 +4142,12 @@ export const aiSkillsApi = {
   // 获取指定技能详�?
   getSkillDetail: (skillName: string) =>
     api.get<AISkillDetail>(`/api/ai/skills/${encodeURIComponent(skillName)}`),
+
+  toggleSkill: (skillName: string, enabled?: boolean) =>
+    api.post<AISkillToggleResponse>(
+      `/api/ai/skills/${encodeURIComponent(skillName)}/toggle`,
+      enabled === undefined ? {} : { enabled },
+    ),
 
   // 删除 AI 技�?
   deleteSkill: (skillName: string) =>
