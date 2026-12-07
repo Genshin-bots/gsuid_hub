@@ -1,14 +1,23 @@
 {
   "title": "作为 MCP 服务",
-  "description": "将 GsCore 框架的 to_ai 触发器对外暴露为 MCP Server，允许外部 MCP 客户端通过 SSE/stdio 协议连接并调用所有触发器工具。",
+  "description": "将 GsCore 框架全部已注册的 @ai_tools 对外暴露为 MCP Server，外部 MCP 客户端可通过 Streamable HTTP（与主服务同端口）或 stdio 协议连接调用。",
   "configCard": {
     "title": "服务配置",
-    "description": "编辑「GsCore AI MCP Server」配置项；保存后立即生效，无需重启。"
+    "description": "编辑「GsCore AI MCP Server」配置项；保存后需重启 Core 生效。"
   },
   "apiKeyCard": {
-    "title": "认证请求头示例",
-    "description": "SSE 模式下，外部 MCP 客户端在请求时需携带的 Authorization 头。",
-    "empty": "（当前未配置 API Key，不启用认证）"
+    "title": "连接与认证示例",
+    "description": "Streamable HTTP 模式下的端点地址与 Authorization 认证头示例。",
+    "endpointLabel": "Streamable HTTP 端点 URL",
+    "endpointHint": "与 GsCore 主服务共享端口（当前 :{port}）；跨设备或手机端连接时，请将地址中的主机替换为服务器局域网 IP 或域名。",
+    "headerLabel": "认证请求头",
+    "openMode": "当前为开放模式（未配置静态密钥且无插件校验器），客户端无需携带 Authorization 头即可直接连接；请勿将端点直接暴露在公网。",
+    "pluginOnly": "当前由插件校验器（{count} 个）负责认证，客户端需携带对应插件签发的 Bearer Token。",
+    "staticAndPlugin": "已同时启用静态密钥与插件校验器（{count} 个），可携带静态服务密钥或插件签发的 Bearer Token。",
+    "stdioHint": "当前为 stdio 模式，外部 MCP 客户端以子进程标准输入/输出方式通信，不使用 HTTP 路径与 Bearer 认证头。",
+    "copyUrl": "复制地址",
+    "copied": "已复制端点地址",
+    "copyFailed": "复制失败，请手动复制"
   },
   "status": {
     "enable": "服务状态",
@@ -16,13 +25,25 @@
     "auth": "认证",
     "endpoints": "连接信息",
     "enabled": "已启用",
+    "running": "运行中",
     "disabled": "已停用",
-    "authEnabled": "已启用",
-    "authDisabled": "未启用"
+    "pendingRestart": "待重启生效",
+    "aiDisabled": "需开启 AI",
+    "authOpen": "开放模式",
+    "authApiKey": "静态密钥",
+    "authPlugin": "插件鉴权 ({count})",
+    "authStaticAndPlugin": "密钥 + 插件 ({count})"
   },
   "banner": {
-    "activeTitle": "MCP Server 当前处于启用状态",
-    "activeDesc": "外部 MCP 客户端可通过上述协议与端口连接；如修改了传输协议或认证密钥，请点击「保存」后再使用。"
+    "activeTitle": "MCP Server 正在运行",
+    "activeHttpDesc": "已挂载到主服务端口 :{port}（路径 {path}，Streamable HTTP），当前已导出 {tools} 个工具。",
+    "activeHttpFallbackDesc": "已配置为 Streamable HTTP 模式（主服务端口 :{port}，路径 {path}）；如刚修改配置，请重启 Core 后生效。",
+    "activeStdioDesc": "当前以 stdio 模式运行，已导出 {tools} 个工具；外部客户端通过标准输入/输出通信。",
+    "activeStdioFallbackDesc": "已配置为 stdio 模式；外部客户端通过标准输入/输出与 GsCore 进程通信。",
+    "restartTitle": "配置已保存，重启 Core 后生效",
+    "restartDesc": "当前保存的 MCP Server 配置与运行态不一致（启停、传输协议、挂载路径或静态密钥变更均需重启 Core 才会生效）。",
+    "aiDisabledTitle": "AI 总开关未启用",
+    "aiDisabledDesc": "虽然已开启 MCP Server 开关，但 AI 总开关处于关闭状态，启动时会跳过 MCP Server 挂载。"
   },
   "actions": {
     "refresh": "刷新"
@@ -30,7 +51,7 @@
   "empty": "暂未找到 GsCore AI MCP Server 配置，请确认后端已正确加载该配置。",
   "noChanges": "配置未发生变化，无需保存。",
   "loadFailed": "无法加载 GsCore AI MCP Server 配置",
-  "saveSuccess": "GsCore AI MCP Server 配置已保存",
+  "saveSuccess": "GsCore AI MCP Server 配置已保存，重启 Core 后生效",
   "saveFailed": "保存 GsCore AI MCP Server 配置失败",
-  "footnote": "提示：当传输协议为 stdio 时，端口与 API Key 配置不生效；MCP 客户端将以标准输入/输出方式与 GsCore 进程通信。"
+  "footnote": "提示：HTTP 模式挂载在 GsCore 主服务同端口（默认 8765，旧值 sse 视为 http）；当传输协议为 stdio 时，HTTP 路径与 API Key 配置不生效。"
 }

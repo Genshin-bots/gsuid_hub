@@ -128,6 +128,7 @@ import {
   generateCoreFrameworkConfigList,
   generateCoreFrameworkConfigDetail,
   applyCoreFrameworkConfigSave,
+  generateDemoMcpServerStatus,
 } from './demoMock';
 import type { StoreMemePack } from '@/lib/api';
 import {
@@ -2021,6 +2022,11 @@ const routes: Route[] = [
     }),
   },
   // ── Core & Framework Config（/framework-config）────────────────────────────
+  {
+    m: 'GET',
+    re: /^\/api\/ai\/mcp-server\/status$/,
+    h: () => generateDemoMcpServerStatus(),
+  },
   {
     m: 'GET',
     re: /^\/api\/core\/config\/options$/,

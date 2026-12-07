@@ -5549,7 +5549,29 @@ export interface MCPToolsConfigUpdateResponse {
   details: Record<string, string | number | boolean | null>;
 }
 
+export type McpServerAuthMode = 'open' | 'api_key' | 'plugin' | 'static_and_plugin';
+
+export interface McpServerStatus {
+  ai_enabled: boolean;
+  configured_enabled: boolean;
+  running: boolean;
+  http_mounted: boolean;
+  transport: string;
+  configured_transport: string;
+  port: number;
+  path: string;
+  configured_path: string;
+  auth_mode: McpServerAuthMode;
+  has_static_api_key: boolean;
+  plugin_verifier_count: number;
+  exported_tool_count: number;
+  restart_required: boolean;
+}
+
 export const mcpConfigApi = {
+  // 获取内置 MCP Server 运行态状态（主服务端口、挂载路径、鉴权模式与是否需重启）
+  getServerStatus: () => api.get<McpServerStatus>('/api/ai/mcp-server/status'),
+
   // 获取 MCP 配置列表
   getList: () => api.get<MCPConfigListResponse>('/api/ai/mcp/list'),
 

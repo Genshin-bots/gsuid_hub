@@ -4498,6 +4498,40 @@ const DEMO_FRAMEWORK_CONFIG_STORE: Record<
       },
     },
   },
+  'GsCore AI MCP Server配置': {
+    id: 'GsCore AI MCP Server配置',
+    name: ' AI MCP Server配置',
+    full_name: 'GsCore AI MCP Server配置',
+    config: {
+      enable_mcp_server: {
+        type: 'GsBool',
+        title: '是否启用MCP Server',
+        desc: '将框架全部 @ai_tools 对外暴露为 MCP Server；启用后外部客户端可通过 http(/api/mcp) 或 stdio 调用',
+        value: true,
+      },
+      mcp_server_transport: {
+        type: 'GsStr',
+        title: 'MCP Server传输协议',
+        desc: 'http=挂载到主服务（默认端口 8765）的 mcp_server_path（Streamable HTTP）；stdio=标准输入输出。旧值 sse 视为 http',
+        value: 'http',
+        options: ['http', 'stdio', 'sse'],
+      },
+      mcp_server_path: {
+        type: 'GsStr',
+        title: 'MCP Server HTTP 路径',
+        desc: 'http 模式下挂载到主 FastAPI 的路径，与主服务 API 同端口不同 endpoint。默认 /api/mcp',
+        value: '/api/mcp',
+        options: ['/api/mcp', '/mcp'],
+      },
+      mcp_server_api_key: {
+        type: 'GsStr',
+        title: 'MCP Server 静态服务钥（可选）',
+        desc: '可选静态 Bearer。key 与插件校验器均空时为开放模式。客户端: Authorization: Bearer <token>',
+        value: '',
+        secret: true,
+      },
+    },
+  },
 };
 
 const DEMO_SYSTEM_CORE_CONFIG: Record<string, unknown> = {
@@ -4525,6 +4559,49 @@ const DEMO_SYSTEM_CORE_CONFIG: Record<string, unknown> = {
 };
 
 export const generateSystemCoreConfig = () => structuredClone(DEMO_SYSTEM_CORE_CONFIG);
+
+const DEMO_MCP_SERVER_BOOT_SNAPSHOT = {
+  enabled: true,
+  transport: 'http',
+  path: '/api/mcp',
+  apiKey: '',
+};
+
+export const generateDemoMcpServerStatus = () => {
+  const cfg = DEMO_FRAMEWORK_CONFIG_STORE['GsCore AI MCP Server配置']?.config;
+  const configuredEnabled = Boolean(cfg?.enable_mcp_server?.value ?? true);
+  const rawTransport = String(cfg?.mcp_server_transport?.value ?? 'http');
+  const configuredTransport = rawTransport === 'stdio' ? 'stdio' : 'http';
+  const configuredPath = String(cfg?.mcp_server_path?.value ?? '/api/mcp').trim() || '/api/mcp';
+  const configuredApiKey = String(cfg?.mcp_server_api_key?.value ?? '');
+  const port = Number.parseInt(String(DEMO_SYSTEM_CORE_CONFIG.PORT ?? '8765'), 10) || 8765;
+  const running = DEMO_MCP_SERVER_BOOT_SNAPSHOT.enabled;
+  const activeKey = running ? DEMO_MCP_SERVER_BOOT_SNAPSHOT.apiKey : configuredApiKey;
+  const restartRequired =
+    configuredEnabled !== running ||
+    (running &&
+      (configuredTransport !== DEMO_MCP_SERVER_BOOT_SNAPSHOT.transport ||
+        (DEMO_MCP_SERVER_BOOT_SNAPSHOT.transport === 'http' &&
+          (configuredPath !== DEMO_MCP_SERVER_BOOT_SNAPSHOT.path ||
+            configuredApiKey !== DEMO_MCP_SERVER_BOOT_SNAPSHOT.apiKey))));
+
+  return {
+    ai_enabled: true,
+    configured_enabled: configuredEnabled,
+    running,
+    http_mounted: running && DEMO_MCP_SERVER_BOOT_SNAPSHOT.transport === 'http',
+    transport: running ? DEMO_MCP_SERVER_BOOT_SNAPSHOT.transport : configuredTransport,
+    configured_transport: configuredTransport,
+    port,
+    path: running ? DEMO_MCP_SERVER_BOOT_SNAPSHOT.path : configuredPath,
+    configured_path: configuredPath,
+    auth_mode: activeKey ? ('api_key' as const) : ('open' as const),
+    has_static_api_key: Boolean(activeKey),
+    plugin_verifier_count: 0,
+    exported_tool_count: running ? 36 : 0,
+    restart_required: restartRequired,
+  };
+};
 
 export const generateSystemCoreConfigOptions = () => ({
   LANGUAGE: {

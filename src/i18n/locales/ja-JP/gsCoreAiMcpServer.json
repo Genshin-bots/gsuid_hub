@@ -1,14 +1,23 @@
 {
   "title": "MCP サービスとして",
-  "description": "GsCore フレームワークの to_ai トリガーを MCP Server として外部に公開し、外部 MCP クライアントが SSE/stdio プロトコル経由で接続してすべてのトリガーツールを呼び出せるようにします。",
+  "description": "GsCore に登録されているすべての @ai_tools を MCP Server として公開し、外部 MCP クライアントが Streamable HTTP（メインサーバーと同一ポート）または stdio 経由で接続・呼び出しできるようにします。",
   "configCard": {
     "title": "サーバー設定",
-    "description": "「GsCore AI MCP Server」設定項目を編集します。保存後すぐに有効になり、再起動は不要です。"
+    "description": "「GsCore AI MCP Server」設定項目を編集します。保存後は Core を再起動すると反映されます。"
   },
   "apiKeyCard": {
-    "title": "認証ヘッダー例",
-    "description": "SSE モードを利用する場合に、外部 MCP クライアントがリクエストに含める必要がある Authorization ヘッダーです。",
-    "empty": "（現在 API Key は設定されていないため、認証は無効です）"
+    "title": "接続・認証の例",
+    "description": "Streamable HTTP モードのエンドポイント URL と Authorization ヘッダーの例です。",
+    "endpointLabel": "Streamable HTTP エンドポイント URL",
+    "endpointHint": "GsCore メインサーバーと同一ポート（現在 :{port}）を共有します。別端末やスマホから接続する場合は、ホスト部分をサーバーの LAN IP またはドメインに置き換えてください。",
+    "headerLabel": "認証ヘッダー",
+    "openMode": "現在はオープンモード（静的キー・プラグイン検証器とも未設定）です。クライアントは Authorization ヘッダーなしで接続できます。信頼できないネットワークへ直接公開しないでください。",
+    "pluginOnly": "プラグイン検証器（{count} 件）による認証が有効です。対応プラグインが発行した Bearer Token を指定してください。",
+    "staticAndPlugin": "静的キーとプラグイン検証器（{count} 件）の両方が有効です。静的サービスキーまたはプラグイン発行の Bearer Token を利用できます。",
+    "stdioHint": "現在は stdio モードです。外部 MCP クライアントは標準入出力で通信するため、HTTP パスと Bearer 認証ヘッダーは使用されません。",
+    "copyUrl": "URL をコピー",
+    "copied": "エンドポイント URL をコピーしました",
+    "copyFailed": "コピーに失敗しました。手動でコピーしてください"
   },
   "status": {
     "enable": "サービス状態",
@@ -16,13 +25,25 @@
     "auth": "認証",
     "endpoints": "接続情報",
     "enabled": "有効",
-    "disabled": "無効",
-    "authEnabled": "有効",
-    "authDisabled": "無効"
+    "running": "稼働中",
+    "disabled": "停止中",
+    "pendingRestart": "再起動待ち",
+    "aiDisabled": "AI 無効",
+    "authOpen": "オープンモード",
+    "authApiKey": "静的キー",
+    "authPlugin": "プラグイン認証 ({count})",
+    "authStaticAndPlugin": "キー + プラグイン ({count})"
   },
   "banner": {
-    "activeTitle": "MCP Server は現在有効です",
-    "activeDesc": "外部 MCP クライアントは上記のプロトコルとポートで接続できます。通信プロトコルや API Key を変更した後は、必ず「保存」をクリックしてから使用してください。"
+    "activeTitle": "MCP Server は稼働中です",
+    "activeHttpDesc": "メインサーバーポート :{port} の {path}（Streamable HTTP）にマウントされ、{tools} 個のツールを公開しています。",
+    "activeHttpFallbackDesc": "Streamable HTTP モード（メインサーバーポート :{port}、パス {path}）として設定されています。設定を変更した場合は Core を再起動してください。",
+    "activeStdioDesc": "stdio モードで稼働中（{tools} 個のツールを公開）です。外部クライアントは標準入出力で通信します。",
+    "activeStdioFallbackDesc": "stdio モードとして設定されています。外部クライアントは標準入出力で GsCore プロセスと通信します。",
+    "restartTitle": "設定を保存しました（Core 再起動後に反映）",
+    "restartDesc": "保存済み設定と稼働中の状態が異なっています（有効化・通信プロトコル・パス・静的キーの変更は Core 再起動後に反映されます）。",
+    "aiDisabledTitle": "AI マスタースイッチが無効です",
+    "aiDisabledDesc": "MCP Server のスイッチは有効ですが、AI マスタースイッチがオフのため起動時にマウントがスキップされます。"
   },
   "actions": {
     "refresh": "更新"
@@ -30,7 +51,7 @@
   "empty": "GsCore AI MCP Server 設定が見つかりません。バックエンドがこの設定を正しく読み込んでいるか確認してください。",
   "noChanges": "設定に変更がないため、保存する必要はありません。",
   "loadFailed": "GsCore AI MCP Server 設定の読み込みに失敗しました",
-  "saveSuccess": "GsCore AI MCP Server 設定を保存しました",
+  "saveSuccess": "GsCore AI MCP Server 設定を保存しました。Core 再起動後に反映されます",
   "saveFailed": "GsCore AI MCP Server 設定の保存に失敗しました",
-  "footnote": "注意：通信プロトコルが stdio の場合、ポートと API Key は無効になります。MCP クライアントは GsCore プロセスと標準入出力で通信します。"
+  "footnote": "注意：HTTP モードは GsCore メインサーバーと同一ポート（既定 8765、旧値 sse は http 扱い）で動作します。stdio モードでは HTTP パスと API Key は無効です。"
 }

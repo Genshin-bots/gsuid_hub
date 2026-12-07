@@ -1,14 +1,23 @@
 {
   "title": "As MCP Server",
-  "description": "Expose the GsCore framework's to_ai triggers as an MCP Server, allowing external MCP clients to connect via SSE/stdio and invoke all trigger tools.",
+  "description": "Expose all registered GsCore @ai_tools as an MCP Server so external MCP clients can connect via Streamable HTTP (sharing the main server port) or stdio.",
   "configCard": {
     "title": "Server Configuration",
-    "description": "Edit the «GsCore AI MCP Server» configuration items; changes take effect immediately after saving without restarting."
+    "description": "Edit the GsCore AI MCP Server configuration items; restart Core after saving for changes to take effect."
   },
   "apiKeyCard": {
-    "title": "Authentication Header Example",
-    "description": "The Authorization header that external MCP clients must include when using SSE mode.",
-    "empty": "(No API Key configured; authentication is disabled.)"
+    "title": "Connection & Auth Example",
+    "description": "Endpoint URL and Authorization header example for Streamable HTTP mode.",
+    "endpointLabel": "Streamable HTTP Endpoint URL",
+    "endpointHint": "Shares the main GsCore port (currently :{port}). When connecting from another device or phone, replace the host with your server LAN IP or domain.",
+    "headerLabel": "Authorization Header",
+    "openMode": "Open mode is active (no static API key and no plugin token verifiers). Clients can connect without an Authorization header; do not expose this endpoint directly to untrusted networks.",
+    "pluginOnly": "Plugin token verifier authentication is active ({count}). Clients must send a Bearer token issued by the corresponding plugin.",
+    "staticAndPlugin": "Both static API key and plugin verifiers ({count}) are active. Clients may send either the static key or a plugin-issued Bearer token.",
+    "stdioHint": "stdio mode is active. External MCP clients communicate over stdin/stdout; HTTP path and Bearer token settings do not apply.",
+    "copyUrl": "Copy URL",
+    "copied": "Endpoint URL copied",
+    "copyFailed": "Copy failed; please copy manually"
   },
   "status": {
     "enable": "Service Status",
@@ -16,13 +25,25 @@
     "auth": "Authentication",
     "endpoints": "Connection",
     "enabled": "Enabled",
+    "running": "Running",
     "disabled": "Disabled",
-    "authEnabled": "Enabled",
-    "authDisabled": "Disabled"
+    "pendingRestart": "Restart Pending",
+    "aiDisabled": "AI Off",
+    "authOpen": "Open Mode",
+    "authApiKey": "Static Key",
+    "authPlugin": "Plugin Auth ({count})",
+    "authStaticAndPlugin": "Key + Plugin ({count})"
   },
   "banner": {
-    "activeTitle": "MCP Server is currently enabled",
-    "activeDesc": "External MCP clients can connect through the transport and port shown above. If you change the transport or API key, click Save before using them."
+    "activeTitle": "MCP Server is running",
+    "activeHttpDesc": "Mounted on the main server port :{port} at {path} (Streamable HTTP) with {tools} exported tools.",
+    "activeHttpFallbackDesc": "Configured for Streamable HTTP on main server port :{port} at {path}. Restart Core if you just updated these settings.",
+    "activeStdioDesc": "Running in stdio mode with {tools} exported tools; external clients communicate via stdin/stdout.",
+    "activeStdioFallbackDesc": "Configured for stdio mode; external clients communicate with GsCore via stdin/stdout.",
+    "restartTitle": "Configuration saved — restart Core to apply",
+    "restartDesc": "Saved MCP Server settings differ from the currently running state (changes to enablement, transport, path, or static API key require a Core restart).",
+    "aiDisabledTitle": "AI master switch is disabled",
+    "aiDisabledDesc": "MCP Server is enabled in config, but the AI master switch is off so MCP Server startup is skipped."
   },
   "actions": {
     "refresh": "Refresh"
@@ -30,7 +51,7 @@
   "empty": "GsCore AI MCP Server configuration was not found. Please make sure the backend has loaded this configuration.",
   "noChanges": "No configuration changes detected; nothing to save.",
   "loadFailed": "Failed to load the GsCore AI MCP Server configuration",
-  "saveSuccess": "GsCore AI MCP Server configuration saved",
+  "saveSuccess": "GsCore AI MCP Server configuration saved; restart Core to apply",
   "saveFailed": "Failed to save the GsCore AI MCP Server configuration",
-  "footnote": "Note: When the transport is stdio, the port and API Key settings do not take effect. The MCP client will communicate with the GsCore process via standard input/output."
+  "footnote": "Note: HTTP mode shares the main GsCore port (default 8765; legacy 'sse' is treated as 'http'). When transport is stdio, HTTP path and API Key settings do not take effect."
 }
