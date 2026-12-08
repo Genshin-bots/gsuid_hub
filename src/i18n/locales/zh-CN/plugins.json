@@ -134,5 +134,10 @@
   "buttonWorking": "正在执行",
   "refreshLocal": "重扫本地插件",
   "refreshLocalSuccess": "已重扫本地插件（共 {count} 个）",
-  "refreshLocalFailed": "重扫本地插件失败"
+  "refreshLocalFailed": "重扫本地插件失败",
+  "depsAndRecommendationsTitle": "依赖与推荐搭配插件",
+  "unmetRequiredBadge": "缺少/过旧必需依赖 {count}",
+  "missingRecommendedBadge": "未装推荐 {count}",
+  "unmetRequiredTitle": "存在未满足的必需依赖",
+  "repairRequiredButton": "一键补装 / 升级必需依赖"
 }

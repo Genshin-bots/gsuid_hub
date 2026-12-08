@@ -134,5 +134,10 @@
   "buttonWorking": "実行しています",
   "refreshLocal": "ローカルプラグインを再スキャン",
   "refreshLocalSuccess": "ローカルプラグインを再スキャンしました（計 {count} 件）",
-  "refreshLocalFailed": "ローカルプラグインの再スキャンに失敗しました"
+  "refreshLocalFailed": "ローカルプラグインの再スキャンに失敗しました",
+  "depsAndRecommendationsTitle": "依存関係と推奨プラグイン",
+  "unmetRequiredBadge": "未充足の必須依存 {count}",
+  "missingRecommendedBadge": "未導入推奨 {count}",
+  "unmetRequiredTitle": "未導入またはバージョン不足の必須依存があります",
+  "repairRequiredButton": "必須依存を自動導入・更新"
 }

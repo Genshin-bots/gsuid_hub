@@ -134,5 +134,10 @@
   "buttonWorking": "Working",
   "refreshLocal": "Rescan Local Plugins",
   "refreshLocalSuccess": "Rescanned local plugins ({count} found)",
-  "refreshLocalFailed": "Failed to rescan local plugins"
+  "refreshLocalFailed": "Failed to rescan local plugins",
+  "depsAndRecommendationsTitle": "Dependencies & Recommended Plugins",
+  "unmetRequiredBadge": "Unmet Required {count}",
+  "missingRecommendedBadge": "Recommended +{count}",
+  "unmetRequiredTitle": "Missing or Outdated Required Dependencies",
+  "repairRequiredButton": "Install / Upgrade Required Dependencies"
 }

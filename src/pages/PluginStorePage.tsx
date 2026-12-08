@@ -45,8 +45,15 @@ import {
   type GitHubStatus,
   type GitHubDeviceStart,
   type GitHubStarInfo,
+  type PluginInstallPlan,
+  type BundleInstallMode,
+  type BundleInstallResult,
   getApiErrorMessage,
 } from '@/lib/api';
+import { isEndpointNotFoundError } from '@/lib/pluginSource';
+import { PluginInstallPlanDialog } from '@/components/plugins/PluginInstallPlanDialog';
+import { PluginRecommendationsPanel } from '@/components/plugins/PluginRecommendationsPanel';
+import { PluginUninstallDialog } from '@/components/plugins/PluginUninstallDialog';
 import {
   isPluginAiContent,
   formatStarCount,
@@ -311,6 +318,13 @@ export default function PluginStorePage() {
   const [installByFile, setInstallByFile] = useState<File | null>(null);
   const [installByFileLoading, setInstallByFileLoading] = useState(false);
   const installByFileInputRef = useRef<HTMLInputElement | null>(null);
+
+  // 安装预检计划弹窗与卸载强依赖确认弹窗状态
+  const [installPlanOpen, setInstallPlanOpen] = useState(false);
+  const [installPlan, setInstallPlan] = useState<PluginInstallPlan | null>(null);
+  const [installPlanMode, setInstallPlanMode] = useState<BundleInstallMode>('full');
+  const [uninstallTarget, setUninstallTarget] = useState<{ id: string; name: string } | null>(null);
+  const [uninstallSubmitting, setUninstallSubmitting] = useState(false);
 
   // GitHub 连接（Device Flow）+ 插件 star 状态
   const [githubStatus, setGithubStatus] = useState<GitHubStatus | null>(null);
@@ -621,33 +635,92 @@ export default function PluginStorePage() {
   const isPluginAction = (pluginId: string, action: string) =>
     actionLoading === `${pluginId}:${action}`;
 
-  // Handle install plugin - 直接更新本地状态，不重新请求 API
+  const applyInstalledPluginIds = (ids: string[]) => {
+    const idSet = new Set(ids.map((id) => id.toLowerCase()));
+    if (idSet.size === 0) return;
+    setStorePayload((prev) => {
+      if (!prev) return prev;
+      let newlyInstalled = 0;
+      const nextPlugins = prev.plugins.map((p) => {
+        if (!idSet.has(p.id.toLowerCase())) return p;
+        if (!p.installed) newlyInstalled += 1;
+        return { ...p, installed: true, hasUpdate: false };
+      });
+      return {
+        ...prev,
+        plugins: nextPlugins,
+        counts:
+          prev.counts && newlyInstalled > 0
+            ? { ...prev.counts, installed: (prev.counts.installed ?? 0) + newlyInstalled }
+            : prev.counts,
+      };
+    });
+    clearPluginCache();
+    localStorage.removeItem(GIT_MIRROR_CACHE_KEY);
+    void fetchGitMirrorInfo(true);
+  };
+
+  const handleBundleCompleted = (bundleResult: BundleInstallResult) => {
+    const affected = [...bundleResult.installed_ids, ...bundleResult.upgraded_ids];
+    applyInstalledPluginIds(affected);
+    if (bundleResult.installed_ids.length > 0 || bundleResult.upgraded_ids.length > 0) {
+      void fetchPlugins(true);
+    }
+  };
+
+  // Handle install plugin - 先拉取安装计划，无额外依赖/推荐时走快速路径直装，否则弹确认窗
   const handleInstall = async (pluginId: string) => {
     try {
       setActionLoading(`${pluginId}:install`);
+      let plan: PluginInstallPlan | null = null;
+      try {
+        plan = await pluginStoreApi.getInstallPlan({ plugin_id: pluginId });
+      } catch (planErr) {
+        if (!isEndpointNotFoundError(planErr)) {
+          throw planErr;
+        }
+      }
+
+      if (plan?.needs_confirmation) {
+        setInstallPlan(plan);
+        setInstallPlanMode('full');
+        setInstallPlanOpen(true);
+        return;
+      }
+
+      if (plan) {
+        const res = await pluginStoreApi.installBundle({
+          plugin_id: pluginId,
+          mode: 'full',
+        });
+        if (res.status !== 0 && !res.data?.target_ok) {
+          toast.error(getApiErrorMessage(res, t('pluginStore.installError')));
+          return;
+        }
+        toast.success(res.msg || t('pluginStore.installSuccess'));
+        if (res.data) {
+          handleBundleCompleted(res.data);
+        } else {
+          applyInstalledPluginIds([pluginId]);
+        }
+        if (res.data?.post_discovered_recommendations?.length) {
+          setInstallPlan({
+            ...plan,
+            recommended: res.data.post_discovered_recommendations,
+            needs_confirmation: true,
+          });
+          setInstallPlanMode('recommendations_only');
+          setInstallPlanOpen(true);
+        }
+        return;
+      }
+
+      // 旧后端 404 回落原有单插件安装接口
       await pluginStoreApi.installPlugin(pluginId);
       toast.success(t('pluginStore.installSuccess'));
-      // 直接更新本地状态与已安装计数，避免触发整页重新加载
-      setStorePayload((prev) => {
-        if (!prev) return prev;
-        const alreadyInstalled = prev.plugins.some((p) => p.id === pluginId && p.installed);
-        return {
-          ...prev,
-          plugins: prev.plugins.map((p) =>
-            p.id === pluginId ? { ...p, installed: true, hasUpdate: false } : p,
-          ),
-          counts:
-            prev.counts && !alreadyInstalled
-              ? { ...prev.counts, installed: (prev.counts.installed ?? 0) + 1 }
-              : prev.counts,
-        };
-      });
-      // 清除缓存并刷新 Git 镜像状态，使镜像徽标即时生效
-      clearPluginCache();
-      localStorage.removeItem(GIT_MIRROR_CACHE_KEY);
-      void fetchGitMirrorInfo(true);
-    } catch (_error) {
-      toast.error(t('pluginStore.installError'));
+      applyInstalledPluginIds([pluginId]);
+    } catch (error) {
+      toast.error(getApiErrorMessage(error, t('pluginStore.installError')));
     } finally {
       setActionLoading(null);
     }
@@ -670,71 +743,68 @@ export default function PluginStorePage() {
     }
   };
 
-  // Handle uninstall plugin - 直接更新本地状态，不重新请求 API
-  const handleUninstall = async (pluginId: string) => {
-    if (
-      confirm(
-        t('pluginStore.uninstallConfirm') +
-          ' "' +
-          visiblePlugins.find((p) => p.id === pluginId)?.name +
-          '" ' +
-          t('pluginStore.confirmUninstall'),
-      )
-    ) {
-      try {
-        setActionLoading(`${pluginId}:uninstall`);
-        await pluginStoreApi.uninstallPlugin(pluginId);
-        toast.success(t('pluginStore.uninstallSuccess'));
-        const removedTarget = visiblePlugins.find((p) => p.id === pluginId);
-        const shouldRemoveRow = removedTarget?.in_store === false || activeTab === 'installed';
-        setStorePayload((prev) => {
-          if (!prev) return prev;
-          const nextPlugins = shouldRemoveRow
-            ? prev.plugins.filter((p) => p.id !== pluginId)
-            : prev.plugins.map((p) =>
-                p.id === pluginId ? { ...p, installed: false, hasUpdate: false } : p,
-              );
-          const nextCounts = prev.counts
-            ? {
-                ...prev.counts,
-                installed: Math.max(0, (prev.counts.installed ?? 0) - 1),
-              }
-            : prev.counts;
-          return {
-            ...prev,
-            plugins: nextPlugins,
-            count:
-              shouldRemoveRow && typeof prev.count === 'number'
-                ? Math.max(0, prev.count - 1)
-                : prev.count,
-            counts: nextCounts,
-          };
-        });
-        // 清除缓存并同步清理内存中的 Git 镜像映射，确保下次打开页面与详情状态一致
-        setGitPluginsMap((prev) => {
-          const key = pluginId.toLowerCase();
-          if (!(key in prev)) return prev;
-          const next = { ...prev };
-          delete next[key];
-          return next;
-        });
-        clearPluginCache();
-        localStorage.removeItem(GIT_MIRROR_CACHE_KEY);
-      } catch (_error) {
-        toast.error(t('pluginStore.uninstallError'));
-      } finally {
-        setActionLoading(null);
-      }
+  // 打开卸载确认弹窗（自动检查反向强依赖）
+  const handleUninstall = (pluginId: string) => {
+    const target = visiblePlugins.find((p) => p.id === pluginId);
+    setUninstallTarget({ id: pluginId, name: target?.name || pluginId });
+  };
+
+  const executeUninstall = async (force: boolean) => {
+    if (!uninstallTarget) return;
+    const pluginId = uninstallTarget.id;
+    try {
+      setUninstallSubmitting(true);
+      setActionLoading(`${pluginId}:uninstall`);
+      await pluginStoreApi.uninstallPlugin(pluginId, force);
+      toast.success(t('pluginStore.uninstallSuccess'));
+      setUninstallTarget(null);
+      const removedTarget = visiblePlugins.find((p) => p.id === pluginId);
+      const shouldRemoveRow = removedTarget?.in_store === false || activeTab === 'installed';
+      setStorePayload((prev) => {
+        if (!prev) return prev;
+        const nextPlugins = shouldRemoveRow
+          ? prev.plugins.filter((p) => p.id !== pluginId)
+          : prev.plugins.map((p) =>
+              p.id === pluginId ? { ...p, installed: false, hasUpdate: false } : p,
+            );
+        const nextCounts = prev.counts
+          ? {
+              ...prev.counts,
+              installed: Math.max(0, (prev.counts.installed ?? 0) - 1),
+            }
+          : prev.counts;
+        return {
+          ...prev,
+          plugins: nextPlugins,
+          count:
+            shouldRemoveRow && typeof prev.count === 'number'
+              ? Math.max(0, prev.count - 1)
+              : prev.count,
+          counts: nextCounts,
+        };
+      });
+      setGitPluginsMap((prev) => {
+        const key = pluginId.toLowerCase();
+        if (!(key in prev)) return prev;
+        const next = { ...prev };
+        delete next[key];
+        return next;
+      });
+      clearPluginCache();
+      localStorage.removeItem(GIT_MIRROR_CACHE_KEY);
+    } catch (error) {
+      toast.error(getApiErrorMessage(error, t('pluginStore.uninstallError')));
+    } finally {
+      setUninstallSubmitting(false);
+      setActionLoading(null);
     }
   };
 
-  // Install plugin by git repo URL - 对应后端 POST /api/plugin-store/install-url
-  // 安装成功/失败后由后端 msg 字段直接 toast 回显，清缓存并刷新列表
+  // Install plugin by git repo URL - 支持预检依赖与推荐插件弹窗，404 自动回落旧接口
   const handleInstallByUrl = async () => {
     const url = installByUrlUrl.trim();
     const branch = installByUrlBranch.trim();
 
-    // 前端校验：URL 非空 + 协议前缀合法（与后端限制保持一致）
     if (!url) {
       toast.error(t('pluginStore.urlRequired'));
       return;
@@ -744,7 +814,6 @@ export default function PluginStorePage() {
       return;
     }
     try {
-      // 仅作格式校验，try 内避免与下面 installByUrl 抛错混淆
       const parsed = url.startsWith('git@') ? new URL(`https://${url}`) : new URL(url);
       void parsed;
     } catch {
@@ -754,35 +823,46 @@ export default function PluginStorePage() {
 
     try {
       setInstallByUrlLoading(true);
-      // 注意：installByUrl 后端响应是 `{status, msg}`（没有 data 字段），所以
-      // API 层走的是 api.postRaw 拿到的完整信封。成功 / 失败都从 res.msg 读。
-      const res = await pluginStoreApi.installByUrl(url, branch);
-      if (res.status === 0) {
-        // 后端返回的 msg 已经过友好处理（含 emoji），直接展示
-        toast.success(res.msg || t('pluginStore.installSuccess'));
-        // 关闭弹窗 + 清空表单
+      let plan: PluginInstallPlan | null = null;
+      try {
+        plan = await pluginStoreApi.getInstallPlan({ url, branch });
+      } catch (planErr) {
+        if (!isEndpointNotFoundError(planErr)) {
+          throw planErr;
+        }
+      }
+
+      if (plan?.needs_confirmation) {
         setInstallByUrlOpen(false);
         setInstallByUrlUrl('');
         setInstallByUrlBranch('');
-        // 清除缓存并刷新列表，使新插件立即出现在已安装列表
+        setInstallPlan(plan);
+        setInstallPlanMode('full');
+        setInstallPlanOpen(true);
+        return;
+      }
+
+      const res = await pluginStoreApi.installByUrl(url, branch);
+      if (res.status === 0) {
+        toast.success(res.msg || t('pluginStore.installSuccess'));
+        setInstallByUrlOpen(false);
+        setInstallByUrlUrl('');
+        setInstallByUrlBranch('');
         clearPluginCache();
         localStorage.removeItem(GIT_MIRROR_CACHE_KEY);
         void fetchPlugins(true);
         void fetchGitMirrorInfo(true);
       } else {
-        // 非 0 状态：postRaw 不会抛错，需手动 toast 后端错误
         toast.error(getApiErrorMessage(res, t('pluginStore.installError')));
       }
     } catch (error) {
-      // 既回显后端 msg（包含具体错误，如 FastAPI detail），又兜底本地化文案
       toast.error(getApiErrorMessage(error, t('pluginStore.installError')));
     } finally {
       setInstallByUrlLoading(false);
     }
   };
 
-  // 从本地 zip 安装插件 - 对应后端 POST /api/plugin-store/install-upload
-  // 成功文案在后端 data.msg；失败时 status=1，由 postFormData 抛出，走 catch
+  // 从本地 zip 安装插件 - 若压缩包声明未安装推荐插件，安装完成后轻提示补装
   const handleInstallByFile = async () => {
     if (!installByFile) {
       toastError(t('pluginStore.fileRequired'));
@@ -801,16 +881,47 @@ export default function PluginStorePage() {
       const formData = new FormData();
       formData.append('file', installByFile);
       const data = await pluginStoreApi.installByFile(formData);
-      toastSuccess(data?.msg || t('pluginStore.installSuccess'));
+      toastSuccess(
+        data?.restart_recommended
+          ? `${data.msg}（${t('pluginStore.restartRecommendedHint')}）`
+          : data?.msg || t('pluginStore.installSuccess'),
+      );
       setInstallByFileOpen(false);
       setInstallByFile(null);
       clearPluginCache();
       localStorage.removeItem(GIT_MIRROR_CACHE_KEY);
       void fetchPlugins(true);
       void fetchGitMirrorInfo(true);
+
+      if (data?.plugin_name && data.post_discovered_recommendations?.length) {
+        setInstallPlan({
+          target: {
+            id: data.plugin_name,
+            name: data.plugin_name,
+            description: '',
+            author: '',
+            link: '',
+            branch: '',
+            cover: '',
+            kind: 'plugin',
+            provides: null,
+            in_store: false,
+            installed_version: '',
+            status: 'installed',
+          },
+          manifest_source: 'local_toml',
+          manifest_warning: null,
+          can_install: true,
+          blocking_reasons: [],
+          needs_confirmation: true,
+          required: [],
+          recommended: data.post_discovered_recommendations,
+        });
+        setInstallPlanMode('recommendations_only');
+        setInstallPlanOpen(true);
+      }
     } catch (error) {
       toastError(getApiErrorMessage(error, t('pluginStore.installError')));
-      // 插件可能已落盘但热加载失败，刷新列表以便在「已安装」页查看报错或卸载
       clearPluginCache();
       void fetchPlugins(true);
     } finally {
@@ -1353,6 +1464,24 @@ export default function PluginStorePage() {
                               return null;
                             })()}
                           */}
+                          {plugin.kind === 'meta' && (
+                            <Badge
+                              variant="outline"
+                              className="theme-chip theme-chip-tint text-xs font-normal text-indigo-500 border-indigo-500"
+                            >
+                              Meta
+                            </Badge>
+                          )}
+                          {plugin.installed && (plugin.missing_recommended_count ?? 0) > 0 && (
+                            <Badge
+                              variant="outline"
+                              className="theme-chip theme-chip-tint text-xs font-normal text-amber-600 border-amber-500/60 dark:text-amber-300"
+                            >
+                              {t('pluginStore.recommendedCountBadge', {
+                                count: plugin.missing_recommended_count,
+                              })}
+                            </Badge>
+                          )}
                           {plugin.isFun && (
                             <Badge
                               variant="outline"
@@ -1588,6 +1717,25 @@ export default function PluginStorePage() {
         }}
       />
 
+      <PluginInstallPlanDialog
+        open={installPlanOpen}
+        plan={installPlan}
+        mode={installPlanMode}
+        onOpenChange={setInstallPlanOpen}
+        onCompleted={handleBundleCompleted}
+      />
+
+      <PluginUninstallDialog
+        open={uninstallTarget !== null}
+        pluginId={uninstallTarget?.id ?? null}
+        pluginName={uninstallTarget?.name ?? ''}
+        loading={uninstallSubmitting}
+        onOpenChange={(open) => {
+          if (!open && !uninstallSubmitting) setUninstallTarget(null);
+        }}
+        onConfirm={executeUninstall}
+      />
+
       {/* README Dialog */}
       <Dialog open={readmeDialogOpen} onOpenChange={setReadmeDialogOpen}>
         <DialogContent className="w-[90vw] max-w-5xl h-[85dvh] sm:h-[85vh] flex flex-col p-0 overflow-hidden">
@@ -1653,6 +1801,14 @@ export default function PluginStorePage() {
                   </AlertDescription>
                 </Alert>
               )}
+            {selectedPlugin?.installed && (
+              <PluginRecommendationsPanel
+                pluginName={selectedPlugin.local_plugin_name || selectedPlugin.id}
+                isAdmin={isAdmin}
+                defaultOpen={(selectedPlugin.missing_recommended_count ?? 0) > 0}
+                onInstalled={handleBundleCompleted}
+              />
+            )}
             {readmeLoading ? (
               <div className="space-y-3">
                 <Skeleton className="h-4 w-full" />

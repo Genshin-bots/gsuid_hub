@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useAuth } from '@/contexts/AuthContext';
+import { PluginRecommendationsPanel } from '@/components/plugins/PluginRecommendationsPanel';
 import { cn } from '@/lib/utils';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -1335,6 +1336,11 @@ export default function PluginsPage() {
               py-4 垫的是「工具栏 → 分割线」，pt 垫的是「分割线 → 第一行字段」。
               缺了 pt 第一排字段会紧贴分割线（不是双倍间距，是 0 间距）。 */}
           <CardContent className="min-h-0 flex-1 space-y-3 overflow-y-auto pt-3 sm:pt-4 md:space-y-4">
+            <PluginRecommendationsPanel
+              pluginName={selectedPlugin.name}
+              isAdmin={isAdmin}
+              defaultOpen
+            />
             {pluginSection === 'plugin' && (
               <>
                 {/* 汇总所有SV命令Tags - 默认折叠，展开时才渲染 */}

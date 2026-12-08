@@ -1182,6 +1182,11 @@ export interface PluginListItem {
   load_status?: 'loaded' | 'failed' | 'unloaded' | 'disabled';
   last_error?: string | null;
   pages?: PluginPageMeta[];
+  version?: string;
+  kind?: 'plugin' | 'meta';
+  provides?: string | null;
+  missing_recommended_count?: number;
+  unmet_required_count?: number;
 }
 
 // ===================
@@ -1222,6 +1227,117 @@ export interface StorePlugin {
   load_status?: 'loaded' | 'failed' | 'unloaded' | 'disabled' | null;
   last_error?: string | null;
   has_icon?: boolean;
+  kind?: 'plugin' | 'meta';
+  provides?: string | null;
+  installed_version?: string;
+  missing_recommended_count?: number;
+  unmet_required_count?: number;
+}
+
+export type DepResolveStatus =
+  | 'installed'
+  | 'outdated'
+  | 'not_installed'
+  | 'disabled'
+  | 'third_party_blocked'
+  | 'unresolvable';
+
+export interface InstallPlanTarget {
+  id: string;
+  name: string;
+  description: string;
+  author: string;
+  link: string;
+  branch: string;
+  cover: string;
+  kind: 'plugin' | 'meta';
+  provides: string | null;
+  in_store: boolean;
+  installed_version: string;
+  status: DepResolveStatus;
+}
+
+export interface InstallPlanDepItem {
+  id: string;
+  name: string;
+  description: string;
+  author: string;
+  link: string;
+  branch: string;
+  cover: string;
+  kind: 'plugin' | 'meta';
+  provides: string | null;
+  in_store: boolean;
+  is_third_party: boolean;
+  status: DepResolveStatus;
+  installed_version: string;
+  min_version: string;
+  reason: string;
+  required_by: string[];
+  recommended_by: string[];
+  extra_required: InstallPlanDepItem[];
+  depth: number;
+  default_checked: boolean;
+  locked: boolean;
+}
+
+export interface PluginInstallPlan {
+  target: InstallPlanTarget;
+  manifest_source: 'remote_toml' | 'store_index' | 'local_toml' | 'none';
+  manifest_warning: string | null;
+  can_install: boolean;
+  blocking_reasons: string[];
+  needs_confirmation: boolean;
+  required: InstallPlanDepItem[];
+  recommended: InstallPlanDepItem[];
+}
+
+export type BundleInstallMode = 'full' | 'recommendations_only' | 'repair_required';
+
+export interface InstallBundleRequest {
+  plugin_id?: string;
+  url?: string;
+  branch?: string;
+  mode?: BundleInstallMode;
+  selected_recommendations?: string[];
+  approved_third_party_repos?: string[];
+}
+
+export interface BundleInstallItemResult {
+  id: string;
+  role: 'required' | 'target' | 'recommended' | 'extra_required';
+  action: 'install' | 'upgrade' | 'skip';
+  ok: boolean;
+  skipped: boolean;
+  msg: string;
+}
+
+export interface BundleInstallResult {
+  target_id: string;
+  target_ok: boolean;
+  installed_ids: string[];
+  upgraded_ids: string[];
+  items: BundleInstallItemResult[];
+  partial_failure: boolean;
+  restart_recommended: boolean;
+  post_discovered_recommendations: InstallPlanDepItem[];
+}
+
+export interface PluginDependentsInfo {
+  plugin_id: string;
+  is_meta: boolean;
+  provides: string | null;
+  required_by: string[];
+  recommended_by: string[];
+}
+
+export interface PluginDependenciesSnapshot {
+  plugin_name: string;
+  version: string;
+  kind: 'plugin' | 'meta';
+  provides: string | null;
+  required: InstallPlanDepItem[];
+  recommended: InstallPlanDepItem[];
 }
 
 /** 插件商店各页签计数（对全量统计，不随翻页/搜索变化） */
@@ -1323,6 +1439,11 @@ export const pluginsApi = {
   reloadPlugin: (pluginName: string) =>
     api.postRaw<{ plugin_name?: string; ok?: boolean }>(
       `/api/plugins/${encodeURIComponent(pluginName)}/reload`,
+    ),
+
+  getPluginDependencies: (pluginName: string) =>
+    api.get<PluginDependenciesSnapshot>(
+      `/api/plugins/${encodeURIComponent(pluginName)}/dependencies?_t=${Date.now()}`,
     ),
 };
 
@@ -2052,6 +2173,28 @@ export const pluginStoreApi = {
     );
   },
 
+  getInstallPlan: (params: { plugin_id?: string; url?: string; branch?: string }) =>
+    api.post<PluginInstallPlan>('/api/plugin-store/install-plan', {
+      plugin_id: params.plugin_id || '',
+      url: params.url || '',
+      branch: params.branch || '',
+    }),
+
+  installBundle: (payload: InstallBundleRequest) =>
+    api.postRaw<BundleInstallResult>('/api/plugin-store/install-bundle', {
+      plugin_id: payload.plugin_id || '',
+      url: payload.url || '',
+      branch: payload.branch || '',
+      mode: payload.mode || 'full',
+      selected_recommendations: payload.selected_recommendations || [],
+      approved_third_party_repos: payload.approved_third_party_repos || [],
+    }),
+
+  getDependents: (pluginId: string) =>
+    api.get<PluginDependentsInfo>(
+      `/api/plugin-store/dependents/${encodeURIComponent(pluginId)}?_t=${Date.now()}`,
+    ),
+
   installPlugin: (pluginId: string, repoUrl?: string) =>
     api.post<{ status: number; msg: string }>(`/api/plugin-store/install/${pluginId}`, {
       repo_url: repoUrl || '',
@@ -2077,13 +2220,18 @@ export const pluginStoreApi = {
       plugin_name?: string;
       msg: string;
       installed_on_disk?: boolean;
+      installed_dependencies?: string[];
+      post_discovered_recommendations?: InstallPlanDepItem[];
+      restart_recommended?: boolean;
     }>('/api/plugin-store/install-upload', formData),
 
   updatePlugin: (pluginId: string) =>
     api.post<{ status: number; msg: string }>(`/api/plugin-store/update/${pluginId}`),
 
-  uninstallPlugin: (pluginId: string) =>
-    api.delete<{ status: number; msg: string }>(`/api/plugin-store/uninstall/${pluginId}`),
+  uninstallPlugin: (pluginId: string, force = false) =>
+    api.delete<{ status: number; msg: string }>(
+      `/api/plugin-store/uninstall/${encodeURIComponent(pluginId)}${force ? '?force=true' : ''}`,
+    ),
 };
 
 // ===================
