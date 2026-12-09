@@ -62,9 +62,6 @@ import { SecretInput } from './SecretInput';
 import { resolveDividerSubtitle } from './dividerDisplay';
 import { ButtonConfigField } from './ButtonConfigField';
 
-// 分隔标题整行的倾斜角度。MiSans 没有斜体，用 skew 模拟；负值向右倾。
-const DIVIDER_TITLE_SKEW_DEG = -6;
-
 // 根据 title 关键词匹配图标
 const getTitleIcon = (title: string) => {
   const lowerTitle = title.toLowerCase();
@@ -299,10 +296,6 @@ export function ConfigField({
       const dividerHeading = dividerTitle ? (
         <h4
           className="inline-flex max-w-[calc(100%-0.25rem)] min-w-0 items-center rounded-sm bg-primary px-3 py-1 text-base font-bold leading-snug tracking-wide text-background"
-          style={{
-            transform: `skewX(${DIVIDER_TITLE_SKEW_DEG}deg)`,
-            transformOrigin: 'bottom left',
-          }}
           title={dividerTitle}
         >
           <span className="min-w-0 truncate">{dividerTitle}</span>
