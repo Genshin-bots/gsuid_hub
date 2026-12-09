@@ -48,10 +48,12 @@ import {
   FileText,
   Files,
   AlertCircle,
+  RotateCcw,
 } from 'lucide-react';
 import { format } from 'date-fns';
 import { zhCN } from 'date-fns/locale';
 import { cn } from '@/lib/utils';
+import { configValuesEqual } from '@/lib/featureUtils';
 import { assetsApi, type PluginConfigItem } from '@/lib/api';
 import { toast } from 'sonner';
 import { useLanguage } from '@/contexts/LanguageContext';
@@ -157,6 +159,8 @@ export interface ConfigFieldDefinition {
   type: ConfigFieldType;
   label: string;
   value: ConfigValue;
+  /** 后端下发的默认值；与当前值不同时显示「还原默认值」按钮 */
+  default?: ConfigValue;
   options?: string[];
   // strictselect 专用：把枚举原值映射成展示标签（如 zh-cn -> 简体中文），保存仍用原值
   optionLabels?: Record<string, string>;
@@ -893,6 +897,9 @@ export function ConfigField({
     );
   }
 
+  const canResetToDefault =
+    field.default !== undefined && !field.disabled && !configValuesEqual(value, field.default);
+
   return (
     <TooltipProvider delayDuration={100}>
       <div className={cn('flex flex-col', className)}>
@@ -920,6 +927,17 @@ export function ConfigField({
               <span className="shrink-0">
                 <MarkdownTooltip content={displayDescription} side="top" className="max-w-xs" />
               </span>
+            )}
+            {canResetToDefault && (
+              <button
+                type="button"
+                onClick={() => onChange(fieldKey, field.default as ConfigValue)}
+                className="ml-auto inline-flex h-5 w-5 shrink-0 items-center justify-center rounded text-muted-foreground/70 transition-colors hover:bg-primary/10 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                aria-label={t('common.resetToDefault')}
+                title={t('common.resetToDefault')}
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+              </button>
             )}
           </Label>
         )}

@@ -357,9 +357,32 @@ const convertToPlugin = (plugin: Plugin): any => {
         }
       } else if (rawType.includes('image')) type = 'image';
 
+      // 默认值要和控件里的 value 用同一套表示，否则「是否已改动」永远判不出来
+      const normalizeDefault = (): unknown => {
+        if (configItem.default === undefined) return undefined;
+        if (type === 'select') {
+          return configItem.default == null ? '' : String(configItem.default);
+        }
+        if (type === 'multiselect' || type === 'tags') {
+          return Array.isArray(configItem.default) ? configItem.default.map(String) : [];
+        }
+        if (rawType === 'gsdict') {
+          if (typeof configItem.default === 'string') return configItem.default;
+          if (configItem.default && typeof configItem.default === 'object') {
+            try {
+              return JSON.stringify(configItem.default, null, 2);
+            } catch {
+              return '';
+            }
+          }
+          return configItem.default == null ? '' : String(configItem.default);
+        }
+        return configItem.default;
+      };
+
       converted[key] = {
         value: configItem.value as ConfigValue,
-        default: configItem.default,
+        default: normalizeDefault(),
         type,
         label: configItem.title || key,
         placeholder: configItem.desc || '请输入内容',
@@ -1975,6 +1998,11 @@ export default function PluginsPage() {
                                 fieldKey={key}
                                 template={fieldDef.template || {}}
                                 value={groupValue}
+                                defaultValue={
+                                  Array.isArray(fieldDef.default)
+                                    ? (fieldDef.default as unknown as RepeatGroupItem[])
+                                    : undefined
+                                }
                                 onChange={(fieldKey, value) =>
                                   updateConfigValue(selectedPlugin.id, fieldKey, value, groupName)
                                 }

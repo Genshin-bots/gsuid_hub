@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { Plus, Trash2, ChevronRight } from 'lucide-react';
+import { Plus, RotateCcw, Trash2, ChevronRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { cn } from '@/lib/utils';
+import { configValuesEqual } from '@/lib/featureUtils';
 import { useLanguage } from '@/contexts/LanguageContext';
 import type { PluginConfigItem } from '@/lib/api';
 import { ConfigField, type ConfigValue } from './ConfigField';
@@ -18,6 +19,8 @@ interface RepeatGroupFieldProps {
   value: RepeatGroupItem[];
   onChange: (fieldKey: string, value: RepeatGroupItem[]) => void;
   disabled?: boolean;
+  /** 后端下发的默认项列表；与当前项不同时显示「还原默认值」按钮 */
+  defaultValue?: RepeatGroupItem[];
   /** 分区标题(渲染在头部，新增按钮对齐其右侧) */
   title?: string;
   description?: string;
@@ -61,12 +64,15 @@ export function RepeatGroupField({
   value,
   onChange,
   disabled,
+  defaultValue,
   title,
   description,
 }: RepeatGroupFieldProps) {
   const { t } = useLanguage();
   const items = Array.isArray(value) ? value : [];
   const entries = Object.entries(template);
+  const canResetToDefault =
+    defaultValue !== undefined && !disabled && !configValuesEqual(items, defaultValue);
 
   // 标题取首个文本字段(通用：供应商=name，模型=model_real_name)，enable 提到右侧
   const enableKey = entries.find(([k, f]) => k === 'enable' && isBoolField(f))?.[0];
@@ -110,17 +116,32 @@ export function RepeatGroupField({
             <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed">{description}</p>
           )}
         </div>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          className="shrink-0 h-8 gap-1.5 border-dashed"
-          onClick={add}
-          disabled={disabled}
-        >
-          <Plus className="w-4 h-4" />
-          {t('common.repeatGroup.add')}
-        </Button>
+        <div className="flex shrink-0 items-center gap-2">
+          {canResetToDefault && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="h-8 w-8 text-muted-foreground"
+              onClick={() => onChange(fieldKey, defaultValue ?? [])}
+              aria-label={t('common.resetToDefault')}
+              title={t('common.resetToDefault')}
+            >
+              <RotateCcw className="h-4 w-4" />
+            </Button>
+          )}
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="shrink-0 h-8 gap-1.5 border-dashed"
+            onClick={add}
+            disabled={disabled}
+          >
+            <Plus className="w-4 h-4" />
+            {t('common.repeatGroup.add')}
+          </Button>
+        </div>
       </div>
 
       {items.map((item, i) => {

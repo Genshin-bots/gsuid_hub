@@ -49,6 +49,22 @@ describe('pluginConfigItemToFieldDef', () => {
     expect(def.value).toEqual([]);
   });
 
+  it('coerces default with the same representation as the editable value', () => {
+    const item: PluginConfigItem = {
+      type: 'GsInt',
+      title: '最大并发',
+      desc: '',
+      value: 8,
+      default: 4,
+      options: ['4', '8'],
+    };
+
+    const def = pluginConfigItemToFieldDef('max_concurrency', item);
+    expect(def.type).toBe('select');
+    expect(def.value).toBe('8');
+    expect(def.default).toBe('4');
+  });
+
   it('preserves tuple values for gstimer and gstimerange', () => {
     const timeItem: PluginConfigItem = {
       type: 'GsTimeR',

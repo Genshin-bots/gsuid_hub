@@ -1526,3 +1526,30 @@ export function reanchorMemeStorePage(
   const safeNext = Math.max(1, Math.floor(nextPageSize) || 1);
   return Math.floor(((safePage - 1) * safePrevious) / safeNext) + 1;
 }
+
+/**
+ * 配置项当前值是否与后端下发的默认值一致。
+ *
+ * 控件会把数字型（如带 options 的 gsint）读成字符串，所以标量按字符串比较；
+ * 数组（时间点/范围/列表）逐项递归，对象（按钮状态）按键递归。
+ */
+export function configValuesEqual(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (a == null || b == null) return a == null && b == null;
+  if (Array.isArray(a) || Array.isArray(b)) {
+    if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false;
+    return a.every((item, index) => configValuesEqual(item, b[index]));
+  }
+  if (typeof a === 'object' || typeof b === 'object') {
+    if (typeof a !== 'object' || typeof b !== 'object') return false;
+    const left = a as Record<string, unknown>;
+    const right = b as Record<string, unknown>;
+    const leftKeys = Object.keys(left);
+    const rightKeys = Object.keys(right);
+    if (leftKeys.length !== rightKeys.length) return false;
+    return leftKeys.every(
+      (key) => rightKeys.includes(key) && configValuesEqual(left[key], right[key]),
+    );
+  }
+  return String(a) === String(b);
+}

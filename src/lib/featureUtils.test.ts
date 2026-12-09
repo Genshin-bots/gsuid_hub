@@ -12,6 +12,7 @@ import {
   buildBatchPushImageTag,
   collectCommandKeysFromTriggerRows,
   collectImageFilesFromDataTransfer,
+  configValuesEqual,
   expandBatchPushBody,
   formatCompactMetric,
   getCommandColor,
@@ -1098,5 +1099,38 @@ describe('meme store layout', () => {
     expect(reanchorMemeStorePage(2, 24, 28)).toBe(1);
     expect(reanchorMemeStorePage(3, 24, 28)).toBe(2);
     expect(reanchorMemeStorePage(2, 28, 24)).toBe(2);
+  });
+});
+
+describe('configValuesEqual', () => {
+  it('treats numeric strings and numbers as equal', () => {
+    expect(configValuesEqual('2500', 2500)).toBe(true);
+    expect(configValuesEqual('1', 2)).toBe(false);
+    expect(configValuesEqual('', 0)).toBe(false);
+  });
+
+  it('compares time tuples and nested ranges element by element', () => {
+    expect(configValuesEqual([8, 30], [8, 30])).toBe(true);
+    expect(configValuesEqual(['8', '30'], [8, 30])).toBe(true);
+    expect(
+      configValuesEqual(
+        [
+          [8, 0],
+          [20, 0],
+        ],
+        [
+          [8, 0],
+          [21, 0],
+        ],
+      ),
+    ).toBe(false);
+  });
+
+  it('compares lists and objects regardless of key order', () => {
+    expect(configValuesEqual(['a', 'b'], ['a', 'b'])).toBe(true);
+    expect(configValuesEqual(['a'], ['a', 'b'])).toBe(false);
+    expect(configValuesEqual({ phase: 'idle', progress: 0 }, { progress: 0, phase: 'idle' })).toBe(
+      true,
+    );
   });
 });

@@ -24,6 +24,7 @@
   "close": "Close",
   "apply": "Apply",
   "reset": "Reset",
+  "resetToDefault": "Reset to default",
   "refresh": "Refresh",
   "delete": "Delete",
   "edit": "Edit",

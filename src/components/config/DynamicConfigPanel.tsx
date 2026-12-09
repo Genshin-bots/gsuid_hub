@@ -159,11 +159,14 @@ export function pluginConfigItemToFieldDef(
       : undefined;
 
   const value = coerceValue(fieldType, rawType, item.value);
+  const defaultValue =
+    item.default === undefined ? undefined : coerceValue(fieldType, rawType, item.default);
 
   return {
     type: fieldType as ConfigFieldType,
     label: item.title == null ? fieldKey : String(item.title),
     value,
+    default: defaultValue,
     options,
     placeholder: '',
     description: item.desc == null ? '' : String(item.desc),
@@ -272,6 +275,9 @@ export function DynamicConfigPanel({
           fieldKey={fieldKey}
           template={item.template || {}}
           value={groupValue}
+          defaultValue={
+            Array.isArray(item.default) ? (item.default as unknown as RepeatGroupItem[]) : undefined
+          }
           onChange={(k, v) => onChange(configId, k, v as unknown as ConfigValue)}
           title={safeTitle}
           description={safeDesc}
