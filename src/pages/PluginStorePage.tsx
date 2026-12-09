@@ -118,6 +118,8 @@ import rehypeSanitize from 'rehype-sanitize';
 import remarkGfm from 'remark-gfm';
 import type { Components } from 'react-markdown';
 import { pageGapClass, PinnedPage } from '@/components/layout/PinnedPage';
+import { MarkdownAlert } from '@/components/ui/markdown-alert';
+import { parseGithubAlertType, readmeSanitizeSchema, remarkGithubAlerts } from '@/lib/githubAlerts';
 
 // 缓存相关常量
 const PLUGIN_CACHE_KEY = 'pluginStore_cache_v2';
@@ -391,6 +393,16 @@ export default function PluginStorePage() {
         const srcStr = typeof src === 'string' ? src : '';
         const resolved = resolveReadmeAssetUrl(readmeSourceUrlRef.current, srcStr);
         return <img src={resolved} alt={alt || ''} {...props} />;
+      },
+      // remarkGithubAlerts 把 `> [!CAUTION]` 改写成 div.markdown-alert-*，这里还原成 Alert
+      div: ({ className, children, node: _node, ...props }) => {
+        const alertType = parseGithubAlertType(className);
+        if (alertType) return <MarkdownAlert type={alertType}>{children}</MarkdownAlert>;
+        return (
+          <div className={className} {...props}>
+            {children}
+          </div>
+        );
       },
     }),
     [],
@@ -1837,8 +1849,8 @@ export default function PluginStorePage() {
                 prose-table:my-4"
               >
                 <ReactMarkdown
-                  remarkPlugins={[remarkGfm]}
-                  rehypePlugins={[rehypeRaw, rehypeSanitize]}
+                  remarkPlugins={[remarkGfm, remarkGithubAlerts]}
+                  rehypePlugins={[rehypeRaw, [rehypeSanitize, readmeSanitizeSchema]]}
                   components={markdownComponents}
                 >
                   {readmeContent}
