@@ -4,6 +4,8 @@
   "toolbar": {
     "filterRoot": "Filter by root_task_id",
     "filterRootAll": "All",
+    "filterFrom": "Filter by From",
+    "filterFromAll": "All From",
     "includeExpired": "Include expired",
     "refresh": "Refresh"
   },
@@ -23,13 +25,12 @@
     "next": "Next"
   },
   "detail": {
-    "tabOverview": "Overview",
-    "tabPayload": "Payload",
     "payloadTitle": "Payload preview",
     "payloadEmpty": "(no inline / on-disk payload)",
+    "viewRaw": "Raw",
+    "viewRendered": "Rendered",
     "summaryTitle": "Summary",
     "metadataTitle": "Metadata",
-    "expiresAt": "Expires {time}",
     "copied": "Copied",
     "copyFailed": "Copy failed",
     "imageTitle": "Image preview",

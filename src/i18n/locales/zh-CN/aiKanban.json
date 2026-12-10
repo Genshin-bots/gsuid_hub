@@ -44,6 +44,18 @@
     "root": "根任务",
     "subtask": "子任务"
   },
+  "triggerSources": {
+    "chat": "对话触发",
+    "autonomy": "自主行动",
+    "proactive": "主动播报",
+    "scheduled_task": "定时任务",
+    "subagent": "子代理派生",
+    "kanban": "看板派生",
+    "webconsole": "管理端创建",
+    "recurring": "周期实例",
+    "other": "其他来源",
+    "unknown": "未记录"
+  },
   "columns": {
     "target": "目标池",
     "progress": "推进中",
@@ -57,6 +69,7 @@
     "groupId": "群号 group_id",
     "ownerUserId": "发起人 owner_user_id",
     "allStatus": "全部状态",
+    "allTriggerSource": "全部触发源",
     "search": "搜索任务 / 画像 / 原因",
     "includeChildren": "展开子任务",
     "onlyRoot": "只看根任务"
@@ -68,7 +81,10 @@
   "fields": {
     "status": "状态",
     "agent": "代理画像",
-    "workspace": "工作区"
+    "workspace": "工作区",
+    "trigger": "触发来源",
+    "triggerActor": "触发者",
+    "triggerRef": "审计指针"
   },
   "actions": {
     "detail": "详情",

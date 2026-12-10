@@ -105,6 +105,12 @@ import {
   ScheduledTasksPanel,
   type ScheduledTasksActions,
 } from '@/pages/AIKanban/ScheduledTasksPanel';
+import {
+  sourceTriggerDisplay,
+  TRIGGER_SOURCE_VALUES,
+  taskTriggerDisplay,
+  triggerLabelKey,
+} from '@/pages/AIKanban/triggerMeta';
 
 const COLUMN_KEYS: AIKanbanColumnKey[] = ['target', 'progress', 'Done', 'Blocked', 'failed'];
 const ALL_VALUE = '__all__';
@@ -352,6 +358,10 @@ function cardSearchBlob(card: AIKanbanCard): string {
     card.agent_profile,
     card.persona_name,
     card.failure_reason,
+    card.trigger_source,
+    card.trigger_actor,
+    card.trigger_ref,
+    card.recurring_trigger,
   ]
     .join('\n')
     .toLowerCase();
@@ -372,6 +382,7 @@ const KanbanBoardCard = memo(function KanbanBoardCard({
   surface = 'flat',
 }: KanbanBoardCardProps) {
   const { t } = useLanguage();
+  const trigger = taskTriggerDisplay(task);
   return (
     <div
       draggable={CAN_NATIVE_DND}
@@ -409,6 +420,19 @@ const KanbanBoardCard = memo(function KanbanBoardCard({
             <Badge className={cn('px-1.5 py-0 text-[10px]', statusClass(task.status))}>
               {task.status}
             </Badge>
+            {trigger && (
+              <Badge
+                variant="outline"
+                className={cn(
+                  'max-w-full gap-1 px-1.5 py-0 text-[10px]',
+                  trigger.automated && 'border-primary/40 text-primary',
+                )}
+                title={trigger.title}
+              >
+                <trigger.icon className="h-3 w-3 shrink-0" />
+                <span className="truncate">{t(trigger.labelKey)}</span>
+              </Badge>
+            )}
             {task.kind === 'root' && task.subtask_count > 0 && (
               <Badge variant="secondary" className="px-1.5 py-0 text-[10px]">
                 {task.subtask_done_count}/{task.subtask_count}
@@ -713,6 +737,7 @@ export default function AIKanbanPage() {
     group_id: '',
     owner_user_id: '',
     status: ALL_VALUE,
+    trigger_source: ALL_VALUE,
   });
   const [appliedFilters, setAppliedFilters] = useState(filters);
   const [searchQuery, setSearchQuery] = useState('');
@@ -771,6 +796,8 @@ export default function AIKanbanPage() {
         owner_user_id: appliedFilters.owner_user_id.trim() || undefined,
         include_children: includeChildren,
         status: appliedFilters.status === ALL_VALUE ? undefined : appliedFilters.status,
+        trigger_source:
+          appliedFilters.trigger_source === ALL_VALUE ? undefined : appliedFilters.trigger_source,
       });
       if (boardRequestRef.current !== requestId) return;
       setBoard({ columns: { ...emptyColumns, ...data.columns }, summary: data.summary });
@@ -907,8 +934,13 @@ export default function AIKanbanPage() {
       labels.push(`${t('aiKanban.filters.groupId')}: ${filters.group_id.trim()}`);
     if (filters.owner_user_id.trim())
       labels.push(`${t('aiKanban.filters.ownerUserId')}: ${filters.owner_user_id.trim()}`);
+    if (filters.trigger_source !== ALL_VALUE)
+      labels.push(`${t('aiKanban.fields.trigger')}: ${t(triggerLabelKey(filters.trigger_source))}`);
     return labels;
   }, [filters, t]);
+
+  const detailTrigger = detail ? taskTriggerDisplay(detail.task) : null;
+  const detailSourceTrigger = detail ? sourceTriggerDisplay(detail.task) : null;
 
   const openDetail = useCallback((task: AIKanbanCard) => {
     setSelectedTaskId(task.id);
@@ -1266,6 +1298,7 @@ export default function AIKanbanPage() {
         bot_id: filters.bot_id.trim() || undefined,
         group_id: filters.group_id.trim() || undefined,
         owner_user_id: filters.owner_user_id.trim() || undefined,
+        trigger_source: filters.trigger_source === ALL_VALUE ? undefined : filters.trigger_source,
         delete_files: true,
         include_instances: false,
       };
@@ -1531,6 +1564,31 @@ export default function AIKanbanPage() {
                   ))}
                 </SelectContent>
               </Select>
+              <Select
+                value={filters.trigger_source}
+                onValueChange={(value) =>
+                  setFilters((prev) => ({ ...prev, trigger_source: value }))
+                }
+              >
+                <SelectTrigger
+                  className={cn(
+                    tabToolbarControlClass,
+                    'w-[calc(50%-0.35rem)] min-w-[120px] sm:w-36',
+                  )}
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={ALL_VALUE}>
+                    {t('aiKanban.filters.allTriggerSource')}
+                  </SelectItem>
+                  {TRIGGER_SOURCE_VALUES.map((source) => (
+                    <SelectItem key={source} value={source}>
+                      {t(triggerLabelKey(source))}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
               <div className="relative min-w-[180px] flex-1">
                 <Search className="pointer-events-none absolute left-3 top-1/2 z-10 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                 <Input
@@ -1690,6 +1748,65 @@ export default function AIKanbanPage() {
                         <p className="break-all font-mono text-xs">
                           {detail.task.workspace_path || '-'}
                         </p>
+                      </div>
+                      <div className="col-span-2 min-w-0 rounded-lg bg-muted/40 p-3 md:col-span-3">
+                        <Label className="text-muted-foreground">
+                          {t('aiKanban.fields.trigger')}
+                        </Label>
+                        {detailSourceTrigger ? (
+                          <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                            <Badge
+                              variant="outline"
+                              className={cn(
+                                'max-w-full gap-1 px-1.5 py-0 text-[11px]',
+                                detailSourceTrigger.automated && 'border-primary/40 text-primary',
+                              )}
+                              title={detailSourceTrigger.title}
+                            >
+                              <detailSourceTrigger.icon className="h-3 w-3 shrink-0" />
+                              <span className="truncate">{t(detailSourceTrigger.labelKey)}</span>
+                            </Badge>
+                          </div>
+                        ) : detailTrigger ? (
+                          <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                            <Badge
+                              variant="outline"
+                              className="max-w-full gap-1 border-primary/40 px-1.5 py-0 text-[11px] text-primary"
+                              title={detailTrigger.title}
+                            >
+                              <detailTrigger.icon className="h-3 w-3 shrink-0" />
+                              <span className="truncate">{t(detailTrigger.labelKey)}</span>
+                            </Badge>
+                          </div>
+                        ) : (
+                          <p className="text-sm text-muted-foreground">
+                            {t('aiKanban.triggerSources.unknown')}
+                          </p>
+                        )}
+                        {detail.task.trigger_actor && (
+                          <p
+                            className="mt-1 truncate text-xs text-muted-foreground"
+                            title={detail.task.trigger_actor}
+                          >
+                            {t('aiKanban.fields.triggerActor')}: {detail.task.trigger_actor}
+                          </p>
+                        )}
+                        {detail.task.trigger_ref && (
+                          <p
+                            className="mt-0.5 truncate font-mono text-[10px] text-muted-foreground"
+                            title={detail.task.trigger_ref}
+                          >
+                            {detail.task.trigger_ref}
+                          </p>
+                        )}
+                        {detail.task.recurring_trigger && (
+                          <p
+                            className="mt-0.5 truncate font-mono text-[10px] text-muted-foreground"
+                            title={detail.task.recurring_trigger}
+                          >
+                            {detail.task.recurring_trigger}
+                          </p>
+                        )}
                       </div>
                     </CardContent>
                   </Card>

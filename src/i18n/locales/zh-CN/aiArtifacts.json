@@ -4,6 +4,8 @@
   "toolbar": {
     "filterRoot": "按 root_task_id 过滤",
     "filterRootAll": "全部",
+    "filterFrom": "按 From 筛选",
+    "filterFromAll": "全部 From",
     "includeExpired": "含已过期",
     "refresh": "刷新"
   },
@@ -23,15 +25,14 @@
     "next": "下一页"
   },
   "detail": {
-    "tabOverview": "概览",
-    "tabPayload": "Payload",
     "payloadTitle": "Payload 预览",
     "imageTitle": "图片预览",
     "imageLoading": "图片加载中…",
     "payloadEmpty": "(该 artifact 没有 inline / on-disk payload)",
+    "viewRaw": "原文",
+    "viewRendered": "渲染",
     "summaryTitle": "摘要",
     "metadataTitle": "元数据",
-    "expiresAt": "过期 {time}",
     "copied": "已复制",
     "copyFailed": "复制失败"
   },

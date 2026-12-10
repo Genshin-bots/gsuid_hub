@@ -121,6 +121,7 @@ import {
   generateMCPToolsConfigList,
   generateBatchPushTargets,
   generateAllArtifacts,
+  generateArtifactFromProfiles,
   generateAutonomyFeed,
   generateSystemCoreConfig,
   generateSystemCoreConfigOptions,
@@ -1774,6 +1775,11 @@ const routes: Route[] = [
     m: 'GET',
     re: /^\/api\/ai\/kanban\/tasks\/([^/]+)$/,
     h: ({ url }) => generateKanbanTaskDetail(),
+  },
+  {
+    m: 'GET',
+    re: /^\/api\/ai\/artifacts\/from-profiles$/,
+    h: ({ url }) => generateArtifactFromProfiles(url.searchParams),
   },
   {
     m: 'GET',

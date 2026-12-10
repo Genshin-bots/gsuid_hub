@@ -3808,6 +3808,7 @@ export const generateMemeExportName = () => `memes-${new Date().toISOString().sp
 export const generateAllArtifacts = (params: URLSearchParams) => {
   const rootTaskId = params.get('root_task_id') ?? '';
   const taskId = params.get('task_id') ?? '';
+  const fromProfile = params.get('from_profile') ?? '';
   const includeExpired = params.get('include_expired') === 'true';
   const limitRaw = Number.parseInt(params.get('limit') ?? '500', 10);
   const offsetRaw = Number.parseInt(params.get('offset') ?? '0', 10);
@@ -3817,6 +3818,7 @@ export const generateAllArtifacts = (params: URLSearchParams) => {
   let items = [...generateKanbanArtifacts().items];
   if (taskId) items = items.filter((item) => item.task_id === taskId);
   else if (rootTaskId) items = items.filter((item) => item.root_task_id === rootTaskId);
+  if (fromProfile) items = items.filter((item) => item.from_profile === fromProfile);
   if (!includeExpired) {
     items = items.filter((item) => {
       if (!item.expires_at) return true;
@@ -3835,6 +3837,26 @@ export const generateAllArtifacts = (params: URLSearchParams) => {
     offset,
     has_more: offset + page.length < total,
   };
+};
+
+// ---- AI Artifacts From 去重列表（筛选下拉补全）----
+export const generateArtifactFromProfiles = (params: URLSearchParams) => {
+  const includeExpired = params.get('include_expired') === 'true';
+  const now = Date.now();
+  const counts = new Map<string, number>();
+  for (const item of generateKanbanArtifacts().items) {
+    if (!includeExpired && item.expires_at) {
+      const expiresAt = Date.parse(item.expires_at);
+      if (!Number.isNaN(expiresAt) && expiresAt < now) continue;
+    }
+    counts.set(item.from_profile, (counts.get(item.from_profile) ?? 0) + 1);
+  }
+  const items = [...counts.entries()]
+    .sort(([aName, aCount], [bName, bCount]) =>
+      aCount === bCount ? aName.localeCompare(bName) : bCount - aCount,
+    )
+    .map(([from_profile, count]) => ({ from_profile, count }));
+  return { items, count: items.length };
 };
 
 // ---- 自主行动 feed（/ai-artifacts「自主行动」页签）----

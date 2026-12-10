@@ -44,6 +44,18 @@
     "root": "Root",
     "subtask": "Subtask"
   },
+  "triggerSources": {
+    "chat": "Chat",
+    "autonomy": "Autonomy",
+    "proactive": "Proactive",
+    "scheduled_task": "Scheduled task",
+    "subagent": "Subagent",
+    "kanban": "Kanban relay",
+    "webconsole": "Webconsole",
+    "recurring": "Recurring",
+    "other": "Other",
+    "unknown": "Not recorded"
+  },
   "columns": {
     "target": "Target",
     "progress": "In Progress",
@@ -57,6 +69,7 @@
     "groupId": "group_id",
     "ownerUserId": "owner_user_id",
     "allStatus": "All statuses",
+    "allTriggerSource": "All trigger sources",
     "search": "Search tasks / profiles / reasons",
     "includeChildren": "Show subtasks",
     "onlyRoot": "Root tasks only"
@@ -68,7 +81,10 @@
   "fields": {
     "status": "Status",
     "agent": "Agent profile",
-    "workspace": "Workspace"
+    "workspace": "Workspace",
+    "trigger": "Trigger source",
+    "triggerActor": "Triggered by",
+    "triggerRef": "Audit ref"
   },
   "actions": {
     "detail": "Details",

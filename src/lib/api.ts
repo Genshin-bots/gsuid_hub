@@ -6822,6 +6822,12 @@ export interface AIKanbanCard {
   kanban_column: AIKanbanColumnKey;
   agent_profile: string;
   persona_name: string;
+  /** 触发来源审计（历史任务为空） */
+  trigger_source?: string;
+  trigger_actor?: string;
+  trigger_ref?: string;
+  recurring_trigger?: string | null;
+  recurring_status?: string;
   dependency_task_ids: string[];
   not_before: string | null;
   respawn_count: number;
@@ -6968,6 +6974,21 @@ export interface AIArtifactDetail extends AIArtifactItem {
   /** text | image — 图片勿当文本预览 */
   payload_kind?: 'text' | 'image' | string;
   raw_url?: string | null;
+  /** 触发来源审计（历史任务为空） */
+  trigger_source?: string;
+  trigger_actor?: string;
+  trigger_ref?: string;
+  recurring_trigger?: string | null;
+}
+
+export interface AIArtifactFromProfile {
+  from_profile: string;
+  count: number;
+}
+
+export interface AIArtifactFromProfilesResponse {
+  items: AIArtifactFromProfile[];
+  count: number;
 }
 
 export interface AIWorkspaceFile {
@@ -6987,6 +7008,7 @@ export interface AIKanbanBulkDeleteParams {
   group_id?: string;
   owner_user_id?: string;
   status?: string;
+  trigger_source?: string;
   delete_files?: boolean;
   include_instances?: boolean;
 }
@@ -7014,6 +7036,7 @@ export const aiKanbanApi = {
       owner_user_id?: string;
       include_children?: boolean;
       status?: string;
+      trigger_source?: string;
     } = {},
   ) => {
     const query = new URLSearchParams();
@@ -7024,6 +7047,7 @@ export const aiKanbanApi = {
     if (params.include_children !== undefined)
       query.set('include_children', String(params.include_children));
     if (params.status) query.set('status', params.status);
+    if (params.trigger_source) query.set('trigger_source', params.trigger_source);
     const queryStr = query.toString();
     return api.get<AIKanbanBoardResponse>(`/api/ai/kanban/board${queryStr ? `?${queryStr}` : ''}`);
   },
@@ -7072,6 +7096,7 @@ export const aiKanbanApi = {
     if (params.group_id) query.set('group_id', params.group_id);
     if (params.owner_user_id) query.set('owner_user_id', params.owner_user_id);
     if (params.status) query.set('status', params.status);
+    if (params.trigger_source) query.set('trigger_source', params.trigger_source);
     if (params.delete_files !== undefined) query.set('delete_files', String(params.delete_files));
     if (params.include_instances !== undefined)
       query.set('include_instances', String(params.include_instances));
@@ -7297,11 +7322,18 @@ export const autonomyApi = {
 export const aiArtifactsApi = {
   listByRoot: (
     rootTaskId: string,
-    opts?: { includeExpired?: boolean; limit?: number; offset?: number; scope?: string },
+    opts?: {
+      includeExpired?: boolean;
+      limit?: number;
+      offset?: number;
+      scope?: string;
+      fromProfile?: string;
+    },
   ) => {
     const query = new URLSearchParams();
     if (rootTaskId) query.set('root_task_id', rootTaskId);
     if (opts?.scope) query.set('scope', opts.scope);
+    if (opts?.fromProfile) query.set('from_profile', opts.fromProfile);
     if (opts?.includeExpired) query.set('include_expired', 'true');
     if (opts?.limit !== undefined) query.set('limit', String(opts.limit));
     if (opts?.offset !== undefined) query.set('offset', String(opts.offset));
@@ -7318,6 +7350,14 @@ export const aiArtifactsApi = {
     if (opts?.limit !== undefined) query.set('limit', String(opts.limit));
     if (opts?.offset !== undefined) query.set('offset', String(opts.offset));
     return api.get<AIArtifactListResponse>(`/api/ai/artifacts?${query.toString()}`);
+  },
+  fromProfiles: (opts?: { includeExpired?: boolean }) => {
+    const query = new URLSearchParams();
+    if (opts?.includeExpired) query.set('include_expired', 'true');
+    const qs = query.toString();
+    return api.get<AIArtifactFromProfilesResponse>(
+      `/api/ai/artifacts/from-profiles${qs ? `?${qs}` : ''}`,
+    );
   },
   getDetail: (resId: string) =>
     api.get<AIArtifactDetail>(`/api/ai/artifacts/${encodeURIComponent(resId)}`),

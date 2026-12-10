@@ -23,7 +23,7 @@ import {
   type TabButtonOption,
   tabToolbarGroupWrapClass,
 } from '@/components/ui/TabButtonGroup';
-import { aiToolOutputsApi } from '@/lib/api';
+import { aiArtifactsApi, aiToolOutputsApi } from '@/lib/api';
 import {
   ArtifactsFilters,
   ArtifactsPanel,
@@ -70,6 +70,8 @@ export default function AIOutputsPage() {
   // ── 产出物面板的筛选状态（筛选行在常驻区，故提升到这里） ──────────────
   const [rootTaskId, setRootTaskId] = useState('');
   const [useAll, setUseAll] = useState(true);
+  const [fromProfile, setFromProfile] = useState('');
+  const [fromProfiles, setFromProfiles] = useState<string[]>([]);
   const [artifactsExpired, setArtifactsExpired] = useState(false);
   const [artifactsOffset, setArtifactsOffset] = useState(0);
   const [artifactsRefreshKey, setArtifactsRefreshKey] = useState(0);
@@ -116,6 +118,24 @@ export default function AIOutputsPage() {
     })();
   }, []);
 
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await aiArtifactsApi.fromProfiles({ includeExpired: artifactsExpired });
+        if (cancelled) return;
+        setFromProfiles((res.items ?? []).map((item) => item.from_profile).filter(Boolean));
+      } catch (e) {
+        if (cancelled) return;
+        setFromProfiles([]);
+        console.warn('[AIArtifacts] from-profiles unavailable, backend may need upgrade:', e);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [artifactsExpired, artifactsRefreshKey]);
+
   /** 回车 / 「查询」：回到第一页并重新提交关键词（词没变时靠 refreshKey 仍会重查） */
   const submitToolOutputsSearch = useCallback(() => {
     setOutputsOffset(0);
@@ -128,6 +148,12 @@ export default function AIOutputsPage() {
     onRootTaskIdChange: setRootTaskId,
     useAll,
     onUseAllChange: changeUseAll,
+    fromProfile,
+    onFromProfileChange: (value) => {
+      setFromProfile(value);
+      setArtifactsOffset(0);
+    },
+    fromProfiles,
     includeExpired: artifactsExpired,
     onIncludeExpiredChange: (value) => {
       setArtifactsExpired(value);

@@ -10,7 +10,12 @@
  * 回车 / 刷新由合并页递增 refreshKey 触发，不跨组件传函数引用。
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Check, Clock, Copy, Download, Eye, PackageOpen, RefreshCw, Trash2 } from 'lucide-react';
+import { Check, Code2, Copy, Download, Eye, FileText, RefreshCw, Trash2 } from 'lucide-react';
+import ReactMarkdown from 'react-markdown';
+import rehypeRaw from 'rehype-raw';
+import rehypeSanitize from 'rehype-sanitize';
+import remarkBreaks from 'remark-breaks';
+import remarkGfm from 'remark-gfm';
 import { toast } from 'sonner';
 
 import { useLanguage } from '@/contexts/LanguageContext';
@@ -25,12 +30,12 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { InputWithDropdown } from '@/components/ui/input-with-dropdown';
 import { Label } from '@/components/ui/label';
 import { TruncatedText } from '@/components/ui/truncated-text';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Switch } from '@/components/ui/switch';
-import { Tabs, TabsContent } from '@/components/ui/tabs';
-import { TabButtonGroup, tabToolbarControlClass } from '@/components/ui/TabButtonGroup';
+import { tabToolbarControlClass } from '@/components/ui/TabButtonGroup';
 import {
   Table,
   TableBody,
@@ -39,8 +44,15 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { aiArtifactsApi, getApiErrorMessage, type AIArtifactItem } from '@/lib/api';
+import {
+  aiArtifactsApi,
+  getApiErrorMessage,
+  type AIArtifactDetail,
+  type AIArtifactItem,
+} from '@/lib/api';
+import { readmeSanitizeSchema } from '@/lib/githubAlerts';
 import { cn, copyTextToClipboard, formatBytes } from '@/lib/utils';
+import { sourceTriggerDisplay } from '@/pages/AIKanban/triggerMeta';
 import { MetaRow } from './shared';
 
 const PAGE_SIZE = 50;
@@ -51,6 +63,10 @@ export interface ArtifactsPanelProps {
   /** true = 全局浏览；false = 按 root_task_id 过滤 */
   useAll: boolean;
   onUseAllChange: (value: boolean) => void;
+  fromProfile: string;
+  onFromProfileChange: (value: string) => void;
+  /** 已出现过的产出代理，供 From 下拉补全 */
+  fromProfiles: string[];
   includeExpired: boolean;
   onIncludeExpiredChange: (value: boolean) => void;
   offset: number;
@@ -68,15 +84,17 @@ export function ArtifactsFilters(props: ArtifactsPanelProps) {
     onRootTaskIdChange,
     useAll,
     onUseAllChange,
+    fromProfile,
+    onFromProfileChange,
+    fromProfiles,
     includeExpired,
     onIncludeExpiredChange,
     onRefresh,
   } = props;
 
   return (
-    // 一行放完：输入框 + 「全部」切换 + 含已过期开关。
-    // 窄屏整行铺满：输入框 flex-1 吃掉剩余宽度，三个控件同排占满一行；
-    // ≥768 回到原样（输入框固定 280px，行右对齐）。
+    // 一行放完：root 输入框 + From 下拉 + 「全部」切换 + 含已过期开关。
+    // 窄屏整行铺满：两个输入控件 flex-1 吃掉剩余宽度；≥768 固定宽度、行右对齐。
     <div className="flex w-full min-w-0 flex-wrap items-center justify-start gap-2 md:w-auto md:min-w-auto md:justify-end">
       <Input
         className={cn(
@@ -93,6 +111,18 @@ export function ArtifactsFilters(props: ArtifactsPanelProps) {
           if (e.key === 'Enter') onRefresh();
         }}
         disabled={useAll}
+      />
+      <InputWithDropdown
+        value={fromProfile}
+        onChange={onFromProfileChange}
+        options={fromProfiles}
+        placeholder={t('aiArtifacts.toolbar.filterFromAll')}
+        inputPlaceholder={t('aiArtifacts.toolbar.filterFrom')}
+        className={cn(
+          tabToolbarControlClass,
+          'min-w-0 flex-1 font-mono md:w-[200px] md:flex-initial',
+        )}
+        popoverWidth="w-[var(--radix-popover-trigger-width)] min-w-[220px] max-w-[calc(100vw-1.5rem)]"
       />
       <Button
         variant={useAll ? 'default' : 'outline'}
@@ -113,19 +143,18 @@ export function ArtifactsFilters(props: ArtifactsPanelProps) {
 
 export function ArtifactsPanel(props: ArtifactsPanelProps) {
   const { t } = useLanguage();
-  const { useAll, rootTaskId, includeExpired, offset, onOffsetChange, refreshKey } = props;
+  const { useAll, rootTaskId, fromProfile, includeExpired, offset, onOffsetChange, refreshKey } =
+    props;
   const [items, setItems] = useState<AIArtifactItem[]>([]);
   const [total, setTotal] = useState(0);
   // 旧后端不回 total。用本页长度当 total 会忽略 offset，反复拿到同一批。
   const [paging, setPaging] = useState(false);
   const [loading, setLoading] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
-  const [detailTab, setDetailTab] = useState('payload');
+  /** 文本 payload 默认按 Markdown 渲染，可切回原文（pre） */
+  const [showRawPayload, setShowRawPayload] = useState(false);
   const [detail, setDetail] = useState<{
-    item: AIArtifactItem & {
-      payload_kind?: string;
-      raw_url?: string | null;
-    };
+    item: AIArtifactDetail;
     payloadPreview: string | null;
     payloadKind: 'text' | 'image' | string;
   } | null>(null);
@@ -156,11 +185,13 @@ export function ArtifactsPanel(props: ArtifactsPanelProps) {
             limit: PAGE_SIZE,
             offset,
             scope: 'all',
+            fromProfile: fromProfile.trim() || undefined,
           })
         : await aiArtifactsApi.listByRoot(rootTaskId.trim(), {
             includeExpired,
             limit: PAGE_SIZE,
             offset,
+            fromProfile: fromProfile.trim() || undefined,
           });
       const pageItems = res.items ?? [];
       setItems(pageItems);
@@ -184,7 +215,7 @@ export function ArtifactsPanel(props: ArtifactsPanelProps) {
     } finally {
       setLoading(false);
     }
-  }, [useAll, rootTaskId, includeExpired, offset, t]);
+  }, [useAll, rootTaskId, fromProfile, includeExpired, offset, t]);
 
   // load 跟着 rootTaskId 变。自动加载只看筛选、翻页和 refreshKey，
   // 所以用 ref 取最新实现，不把 load 放进 effect 依赖。
@@ -204,7 +235,7 @@ export function ArtifactsPanel(props: ArtifactsPanelProps) {
       return;
     }
     void loadRef.current();
-  }, [useAll, includeExpired, offset, refreshKey]);
+  }, [useAll, fromProfile, includeExpired, offset, refreshKey]);
 
   const openDetail = async (id: string) => {
     setOpenId(id);
@@ -235,9 +266,9 @@ export function ArtifactsPanel(props: ArtifactsPanelProps) {
     }
   };
 
-  // 切换 / 关闭 dialog 时重置 copied 反馈与图片 blob URL
+  // 切换 / 关闭 dialog 时重置视图、copied 反馈与图片 blob URL
   useEffect(() => {
-    setDetailTab('payload');
+    setShowRawPayload(false);
     if (!openId) {
       revokeImageUrl();
       if (payloadCopyTimerRef.current) {
@@ -294,6 +325,8 @@ export function ArtifactsPanel(props: ArtifactsPanelProps) {
       toast.error(getApiErrorMessage(e, t('aiArtifacts.messages.extendedFail')));
     }
   };
+
+  const detailTrigger = detail ? sourceTriggerDisplay(detail.item) : null;
 
   const pageFrom = total === 0 ? 0 : offset + 1;
   const pageTo = Math.min(offset + items.length, total);
@@ -443,87 +476,36 @@ export function ArtifactsPanel(props: ArtifactsPanelProps) {
           }
         }}
       >
-        {/* max-w-4xl + max-h-[95vh]：
-            - 默认 max-w-lg=512px 对长 ID + 代码块太窄
-            - 改 Tabs 后元数据 / 摘要不再抢占 payload 空间，给 max-h 加到 95vh 让 payload 尽可能占满视口
-            - 拆出 fixed header（标题+元信息条）+ tabs body（Payload 默认 / Overview 收纳元数据），
-              payload section 在自己 tab 内 flex-1 吃满 body 高度 */}
-        <DialogContent className="glass-card max-w-4xl max-h-[95vh] flex flex-col gap-0 p-0">
-          <DialogHeader className="px-6 pt-4 pb-3 border-b border-border/40 space-y-2">
-            <DialogTitle className="font-mono text-base break-all pr-8">
-              {openId ?? '—'}
-            </DialogTitle>
+        {/* 双列骨架对齐记忆详情（AIMemoryPage）：左栏摘要 / 元数据，右栏 payload。
+            宽度放开到 76rem，给 Markdown 表格 / 代码块留出可读列宽。 */}
+        <DialogContent className="glass-card flex h-[88dvh] flex-col gap-0 overflow-hidden p-0 md:h-[min(86vh,54rem)] md:max-w-[min(96vw,76rem)]">
+          <DialogHeader className="shrink-0 border-b border-border/40 px-6 py-3 pr-12 space-y-1">
+            <DialogTitle className="font-mono text-base break-all">{openId ?? '—'}</DialogTitle>
             <DialogDescription className="text-xs">
-              {detail?.item.artifact_kind} · {detail?.item.from_profile}
+              {detail
+                ? `${detail.item.artifact_kind} · ${detail.item.from_profile}`
+                : t('common.loading')}
             </DialogDescription>
-            {/* 摘要压缩成 header 末行（最多 2 行截断），既保留上下文又不挤占 payload 空间。
-                line-clamp-2 让超长摘要只显示前 2 行；title= 提供 hover 完整内容。 */}
-            {detail?.item.summary && (
-              <p
-                className="text-xs text-muted-foreground line-clamp-2 whitespace-pre-wrap break-all"
-                title={detail.item.summary}
-              >
-                {detail.item.summary}
-              </p>
-            )}
-            {/* 元信息条：size / mime / expires 三个最常用的字段 inline 一行 */}
-            {detail?.item && (
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-                <span className="inline-flex items-center gap-1">
-                  <PackageOpen className="w-3 h-3" />
-                  {formatBytes(detail.item.size_bytes)}
-                </span>
-                {detail.item.mime && <span className="font-mono">{detail.item.mime}</span>}
-                {detail.item.expires_at && (
-                  <span className="inline-flex items-center gap-1">
-                    <Clock className="w-3 h-3" />
-                    {t('aiArtifacts.detail.expiresAt', { time: detail.item.expires_at })}
-                  </span>
-                )}
-              </div>
-            )}
           </DialogHeader>
 
-          {/* Tabs：默认切到 Payload（用户主诉求），Overview tab 收纳完整元数据 grid。
-              Radix Tabs 内部用 data-state 控制 mount/unmount，所以切回 Overview 时状态保留。
-              TabsContent 默认带 mt-2 间距 + display，需要重置为 mt-0 才能贴合 TabsList。 */}
-          <Tabs
-            value={detailTab}
-            onValueChange={setDetailTab}
-            className="flex-1 min-h-0 flex flex-col"
-          >
-            <div className="mx-6 mt-3 shrink-0 self-start">
-              <TabButtonGroup
-                value={detailTab}
-                onValueChange={setDetailTab}
-                options={[
-                  { value: 'overview', label: t('aiArtifacts.detail.tabOverview') },
-                  { value: 'payload', label: t('aiArtifacts.detail.tabPayload') },
-                ]}
-              />
-            </div>
-
-            {/* Overview tab：摘要全文 + 元数据 grid。
-                overflow-auto 让字段超长时整块滚动（少见，但元数据 7 字段 4 行可能撑爆小视口）。 */}
-            <TabsContent
-              value="overview"
-              className="flex-1 min-h-0 overflow-auto px-6 py-4 mt-0 space-y-3 md:space-y-5 data-[state=inactive]:hidden"
-            >
+          <div className="flex min-h-0 flex-1 flex-col overflow-y-auto md:flex-row md:overflow-hidden">
+            <aside className="min-w-0 border-b border-border/50 bg-muted/20 p-4 md:w-[340px] md:shrink-0 md:overflow-y-auto md:border-b-0 md:border-r lg:w-[360px]">
               {detail ? (
-                <>
-                  <section>
-                    <h4 className="text-xs font-medium text-muted-foreground mb-2">
+                <div className="space-y-4">
+                  <section className="min-w-0">
+                    <h4 className="text-xs font-medium text-muted-foreground">
                       {t('aiArtifacts.detail.summaryTitle')}
                     </h4>
-                    <p className="text-sm leading-relaxed whitespace-pre-wrap break-all">
+                    <p className="mt-2 whitespace-pre-wrap break-words rounded-lg border border-border/50 bg-muted/30 p-2.5 text-sm leading-relaxed">
                       {detail.item.summary || '…'}
                     </p>
                   </section>
-                  <section className="border-t border-border/40 pt-4">
-                    <h4 className="text-xs font-medium text-muted-foreground mb-2">
+
+                  <section className="min-w-0">
+                    <h4 className="text-xs font-medium text-muted-foreground">
                       {t('aiArtifacts.detail.metadataTitle')}
                     </h4>
-                    <dl className="grid grid-cols-2 gap-x-6 gap-y-1.5 text-xs">
+                    <dl className="mt-2 space-y-1.5 text-xs">
                       <MetaRow label="root_task_id" value={detail.item.root_task_id} mono />
                       <MetaRow label="task_id" value={detail.item.task_id} mono />
                       <MetaRow
@@ -532,39 +514,86 @@ export function ArtifactsPanel(props: ArtifactsPanelProps) {
                         mono
                       />
                       <MetaRow label="created_at" value={detail.item.created_at ?? '—'} mono />
+                      <MetaRow label="expires_at" value={detail.item.expires_at ?? '—'} mono />
+                      <MetaRow label="size_bytes" value={formatBytes(detail.item.size_bytes)} />
+                      <MetaRow label="mime" value={detail.item.mime || '—'} mono />
+                      <MetaRow
+                        label={t('aiKanban.fields.trigger')}
+                        value={
+                          detailTrigger
+                            ? t(detailTrigger.labelKey)
+                            : t('aiKanban.triggerSources.unknown')
+                        }
+                      />
+                      {detail.item.trigger_actor && (
+                        <MetaRow
+                          label={t('aiKanban.fields.triggerActor')}
+                          value={detail.item.trigger_actor}
+                        />
+                      )}
+                      {detail.item.trigger_ref && (
+                        <MetaRow
+                          label={t('aiKanban.fields.triggerRef')}
+                          value={detail.item.trigger_ref}
+                          mono
+                        />
+                      )}
+                      {detail.item.recurring_trigger && (
+                        <MetaRow
+                          label="recurring_trigger"
+                          value={detail.item.recurring_trigger}
+                          mono
+                        />
+                      )}
                       <MetaRow label="has_inline" value={detail.item.has_inline ? '✓' : '—'} />
                       <MetaRow
                         label="has_payload_path"
                         value={detail.item.has_payload_path ? '✓' : '—'}
                       />
-                      <MetaRow
-                        label="payload_path"
-                        value={detail.item.payload_path ?? '—'}
-                        mono
-                        className="sm:col-span-2"
-                      />
+                      <MetaRow label="payload_path" value={detail.item.payload_path ?? '—'} mono />
                     </dl>
                   </section>
-                </>
+                </div>
               ) : (
-                <Skeleton className="h-40 w-full rounded-md" />
+                <div className="space-y-3">
+                  <Skeleton className="h-4 w-2/3" />
+                  <Skeleton className="h-20 w-full rounded-md" />
+                  <Skeleton className="h-4 w-1/2" />
+                  <Skeleton className="h-32 w-full rounded-md" />
+                </div>
               )}
-            </TabsContent>
+            </aside>
 
-            {/* Payload tab：flex-1 吃满 Tabs body 高度。
-                没有 max-h 卡顿，没有元数据抢空间——这是用户点开 dialog 的核心诉求。 */}
-            <TabsContent
-              value="payload"
-              className="flex-1 min-h-0 flex flex-col px-6 py-4 mt-0 data-[state=inactive]:hidden"
-            >
-              {detail ? (
-                <section className="flex-1 min-h-0 flex flex-col">
-                  <div className="flex items-center justify-between mb-2 shrink-0">
-                    <h4 className="text-xs font-medium text-muted-foreground">
-                      {detail.payloadKind === 'image'
-                        ? t('aiArtifacts.detail.imageTitle')
-                        : t('aiArtifacts.detail.payloadTitle')}
-                    </h4>
+            <section className="flex min-w-0 flex-col gap-3 bg-muted/20 p-4 md:min-h-0 md:flex-1 md:overflow-y-auto md:p-5">
+              <div className="flex min-w-0 items-center justify-between gap-2">
+                <div className="flex min-w-0 items-center gap-2">
+                  <FileText className="h-4 w-4 shrink-0 text-primary" />
+                  <h4 className="truncate text-sm font-medium">
+                    {detail?.payloadKind === 'image'
+                      ? t('aiArtifacts.detail.imageTitle')
+                      : t('aiArtifacts.detail.payloadTitle')}
+                  </h4>
+                </div>
+                {detail && (
+                  <div className="flex shrink-0 items-center gap-1">
+                    {detail.payloadKind !== 'image' && detail.payloadPreview && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        className="h-7 gap-1 px-2 text-xs text-muted-foreground"
+                        onClick={() => setShowRawPayload((value) => !value)}
+                      >
+                        {showRawPayload ? (
+                          <FileText className="w-3.5 h-3.5" />
+                        ) : (
+                          <Code2 className="w-3.5 h-3.5" />
+                        )}
+                        {showRawPayload
+                          ? t('aiArtifacts.detail.viewRendered')
+                          : t('aiArtifacts.detail.viewRaw')}
+                      </Button>
+                    )}
                     {detail.payloadKind === 'image' ? (
                       <Button
                         type="button"
@@ -606,31 +635,53 @@ export function ArtifactsPanel(props: ArtifactsPanelProps) {
                       </Button>
                     )}
                   </div>
-                  {detail.payloadKind === 'image' ? (
-                    <div className="flex-1 min-h-0 overflow-auto rounded-md bg-muted/40 p-3 flex items-center justify-center">
-                      {imageObjectUrl ? (
-                        <img
-                          src={imageObjectUrl}
-                          alt={detail.item.summary || detail.item.id}
-                          className="max-w-full max-h-[70vh] object-contain rounded-md shadow-sm"
-                        />
+                )}
+              </div>
+
+              {detail ? (
+                <div className="min-w-0 rounded-xl border border-border bg-background shadow-sm">
+                  <div className="p-3">
+                    {detail.payloadKind === 'image' ? (
+                      <div className="flex items-center justify-center rounded-md bg-muted/40 p-3">
+                        {imageObjectUrl ? (
+                          <img
+                            src={imageObjectUrl}
+                            alt={detail.item.summary || detail.item.id}
+                            className="max-w-full max-h-[60vh] object-contain rounded-md shadow-sm"
+                          />
+                        ) : (
+                          <p className="text-sm text-muted-foreground">
+                            {t('aiArtifacts.detail.imageLoading')}
+                          </p>
+                        )}
+                      </div>
+                    ) : detail.payloadPreview ? (
+                      showRawPayload ? (
+                        <pre className="whitespace-pre-wrap break-words font-mono text-xs leading-relaxed">
+                          {detail.payloadPreview}
+                        </pre>
                       ) : (
-                        <p className="text-sm text-muted-foreground">
-                          {t('aiArtifacts.detail.imageLoading')}
-                        </p>
-                      )}
-                    </div>
-                  ) : (
-                    <pre className="flex-1 min-h-0 bg-muted rounded-md p-3 text-sm font-mono overflow-auto whitespace-pre-wrap leading-relaxed">
-                      {detail.payloadPreview ?? t('aiArtifacts.detail.payloadEmpty')}
-                    </pre>
-                  )}
-                </section>
+                        <div className="prose prose-sm dark:prose-invert max-w-none break-words overflow-x-auto prose-headings:text-foreground prose-p:text-foreground/90 prose-strong:text-foreground prose-a:text-primary prose-code:rounded prose-code:bg-muted prose-code:px-1 prose-code:py-0.5 prose-code:text-foreground prose-pre:bg-muted prose-pre:p-3 prose-pre:rounded-lg prose-table:text-xs">
+                          <ReactMarkdown
+                            remarkPlugins={[remarkGfm, remarkBreaks]}
+                            rehypePlugins={[rehypeRaw, [rehypeSanitize, readmeSanitizeSchema]]}
+                          >
+                            {detail.payloadPreview}
+                          </ReactMarkdown>
+                        </div>
+                      )
+                    ) : (
+                      <p className="text-sm text-muted-foreground">
+                        {t('aiArtifacts.detail.payloadEmpty')}
+                      </p>
+                    )}
+                  </div>
+                </div>
               ) : (
-                <Skeleton className="h-full w-full rounded-md" />
+                <Skeleton className="h-64 w-full rounded-md" />
               )}
-            </TabsContent>
-          </Tabs>
+            </section>
+          </div>
         </DialogContent>
       </Dialog>
     </>

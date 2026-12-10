@@ -44,6 +44,18 @@
     "root": "ルート",
     "subtask": "サブタスク"
   },
+  "triggerSources": {
+    "chat": "会話トリガー",
+    "autonomy": "自律行動",
+    "proactive": "自発配信",
+    "scheduled_task": "定時タスク",
+    "subagent": "サブエージェント派生",
+    "kanban": "看板派生",
+    "webconsole": "管理画面作成",
+    "recurring": "周期インスタンス",
+    "other": "その他",
+    "unknown": "未記録"
+  },
   "columns": {
     "target": "目標",
     "progress": "進行中",
@@ -57,6 +69,7 @@
     "groupId": "group_id",
     "ownerUserId": "owner_user_id",
     "allStatus": "すべての状態",
+    "allTriggerSource": "すべてのトリガー元",
     "search": "タスク / プロファイル / 理由を検索",
     "includeChildren": "サブタスクを表示",
     "onlyRoot": "ルートのみ"
@@ -68,7 +81,10 @@
   "fields": {
     "status": "状態",
     "agent": "エージェントプロファイル",
-    "workspace": "ワークスペース"
+    "workspace": "ワークスペース",
+    "trigger": "トリガー元",
+    "triggerActor": "トリガー実行者",
+    "triggerRef": "監査参照"
   },
   "actions": {
     "detail": "詳細",

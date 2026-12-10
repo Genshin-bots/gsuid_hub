@@ -4,6 +4,8 @@
   "toolbar": {
     "filterRoot": "root_task_id でフィルタ",
     "filterRootAll": "全て",
+    "filterFrom": "From で絞込",
+    "filterFromAll": "全ての From",
     "includeExpired": "期限切れを含む",
     "refresh": "再読込"
   },
@@ -23,13 +25,12 @@
     "next": "次へ"
   },
   "detail": {
-    "tabOverview": "概要",
-    "tabPayload": "ペイロード",
     "payloadTitle": "ペイロードプレビュー",
     "payloadEmpty": "(inline / on-disk payload なし)",
+    "viewRaw": "原文",
+    "viewRendered": "レンダリング",
     "summaryTitle": "概要",
     "metadataTitle": "メタデータ",
-    "expiresAt": "有効期限 {time}",
     "copied": "コピーしました",
     "copyFailed": "コピー失敗",
     "imageTitle": "画像プレビュー",
