@@ -53,6 +53,13 @@ import {
 import { readmeSanitizeSchema } from '@/lib/githubAlerts';
 import { cn, copyTextToClipboard, formatBytes } from '@/lib/utils';
 import { sourceTriggerDisplay } from '@/pages/AIKanban/triggerMeta';
+import {
+  detailAsideClass,
+  detailBodyClass,
+  detailDialogClass,
+  detailHeaderClass,
+  detailMainClass,
+} from './detailLayout';
 import { MetaRow } from './shared';
 
 const PAGE_SIZE = 50;
@@ -478,8 +485,8 @@ export function ArtifactsPanel(props: ArtifactsPanelProps) {
       >
         {/* 双列骨架对齐记忆详情（AIMemoryPage）：左栏摘要 / 元数据，右栏 payload。
             宽度放开到 76rem，给 Markdown 表格 / 代码块留出可读列宽。 */}
-        <DialogContent className="glass-card flex h-[88dvh] flex-col gap-0 overflow-hidden p-0 md:h-[min(86vh,54rem)] md:max-w-[min(96vw,76rem)]">
-          <DialogHeader className="shrink-0 border-b border-border/40 px-6 py-3 pr-12 space-y-1">
+        <DialogContent className={detailDialogClass}>
+          <DialogHeader className={detailHeaderClass}>
             <DialogTitle className="font-mono text-base break-all">{openId ?? '—'}</DialogTitle>
             <DialogDescription className="text-xs">
               {detail
@@ -488,8 +495,8 @@ export function ArtifactsPanel(props: ArtifactsPanelProps) {
             </DialogDescription>
           </DialogHeader>
 
-          <div className="flex min-h-0 flex-1 flex-col overflow-y-auto md:flex-row md:overflow-hidden">
-            <aside className="min-w-0 border-b border-border/50 bg-muted/20 p-4 md:w-[340px] md:shrink-0 md:overflow-y-auto md:border-b-0 md:border-r lg:w-[360px]">
+          <div className={detailBodyClass}>
+            <aside className={detailAsideClass}>
               {detail ? (
                 <div className="space-y-4">
                   <section className="min-w-0">
@@ -564,7 +571,7 @@ export function ArtifactsPanel(props: ArtifactsPanelProps) {
               )}
             </aside>
 
-            <section className="flex min-w-0 flex-col gap-3 bg-muted/20 p-4 md:min-h-0 md:flex-1 md:overflow-y-auto md:p-5">
+            <section className={detailMainClass}>
               <div className="flex min-w-0 items-center justify-between gap-2">
                 <div className="flex min-w-0 items-center gap-2">
                   <FileText className="h-4 w-4 shrink-0 text-primary" />

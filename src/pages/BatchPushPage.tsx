@@ -47,6 +47,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { LabelWithHelp } from '@/components/ui/label-with-help';
+import { TargetAvatar } from '@/components/ui/target-avatar';
 import {
   Select,
   SelectContent,
@@ -199,39 +200,6 @@ function kindFromTag(tag: string): 'macro' | 'group' | 'user' {
 function targetNumericId(value: string): string {
   const core = value.split('|')[0]?.slice(2) ?? '';
   return /^\d{5,12}$/.test(core) ? core : '';
-}
-
-/** 群 / 用户目标的小头像：后端头像优先，数字 id 回退 QQ 头像源，再退化为类型图标。 */
-function TargetAvatar({ item }: { item: BatchPushTargetItem }) {
-  const [failed, setFailed] = useState(false);
-  const rawUrl = (item.avatar_url || '').trim();
-  const backendValid =
-    /^https?:\/\//i.test(rawUrl) || rawUrl.startsWith('/api/') || rawUrl.startsWith('data:image/');
-  const numericId = targetNumericId(item.value);
-  const qqFallback = numericId
-    ? item.kind === 'group'
-      ? `https://p.qlogo.cn/gh/${numericId}/${numericId}/100`
-      : `https://q1.qlogo.cn/g?b=qq&nk=${numericId}&s=100`
-    : '';
-  const url = backendValid ? rawUrl : qqFallback;
-  const showImage = Boolean(url) && !failed;
-  const FallbackIcon = item.kind === 'group' ? Users : User;
-  return (
-    <span className="flex h-4 w-4 shrink-0 items-center justify-center overflow-hidden rounded-full bg-primary/10 text-primary">
-      {showImage ? (
-        <img
-          src={url}
-          alt=""
-          referrerPolicy="no-referrer"
-          loading="lazy"
-          className="h-full w-full object-cover"
-          onError={() => setFailed(true)}
-        />
-      ) : (
-        <FallbackIcon className="h-2.5 w-2.5" />
-      )}
-    </span>
-  );
 }
 
 /**
@@ -986,7 +954,13 @@ export default function BatchPushPage() {
                               checked={selectedTargets.has(it.value)}
                               onCheckedChange={(c) => toggle(it.value, !!c)}
                             />
-                            {!isMacro && <TargetAvatar item={it} />}
+                            {!isMacro && (
+                              <TargetAvatar
+                                kind={it.kind === 'group' ? 'group' : 'user'}
+                                id={targetNumericId(it.value)}
+                                avatarUrl={it.avatar_url}
+                              />
+                            )}
                             <Badge
                               variant={isMacro ? 'secondary' : 'outline'}
                               className="shrink-0 text-[10px] px-1.5 py-0"

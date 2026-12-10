@@ -47,8 +47,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { Tabs, TabsContent } from '@/components/ui/tabs';
-import { TabButtonGroup, tabToolbarControlClass } from '@/components/ui/TabButtonGroup';
+import { tabToolbarControlClass } from '@/components/ui/TabButtonGroup';
 import {
   aiToolOutputsApi,
   getApiErrorMessage,
@@ -57,6 +56,14 @@ import {
 } from '@/lib/api';
 import { cn, copyTextToClipboard, formatBytes } from '@/lib/utils';
 import { TOOL_ALL } from './constants';
+import {
+  detailAsideClass,
+  detailBodyClass,
+  detailDialogClass,
+  detailHeaderClass,
+  detailMainClass,
+  detailSectionTitleClass,
+} from './detailLayout';
 import { MetaRow } from './shared';
 
 const PAGE_SIZE = 50;
@@ -141,7 +148,6 @@ export function ToolOutputsPanel(props: ToolOutputsPanelProps) {
   const [loading, setLoading] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [openId, setOpenId] = useState<string | null>(null);
-  const [detailTab, setDetailTab] = useState('payload');
   const [detail, setDetail] = useState<AIToolOutputDetail | null>(null);
   const [payloadCopied, setPayloadCopied] = useState(false);
   const payloadCopyTimerRef = useRef<number | null>(null);
@@ -176,7 +182,6 @@ export function ToolOutputsPanel(props: ToolOutputsPanelProps) {
   }, [keyword, toolName, includeExpired, offset, refreshKey]);
 
   useEffect(() => {
-    setDetailTab('payload');
     if (!openId && payloadCopyTimerRef.current) {
       window.clearTimeout(payloadCopyTimerRef.current);
       payloadCopyTimerRef.current = null;
@@ -486,104 +491,97 @@ export function ToolOutputsPanel(props: ToolOutputsPanelProps) {
       </Card>
 
       <Dialog open={!!openId} onOpenChange={(o) => !o && setOpenId(null)}>
-        <DialogContent className="glass-card max-w-4xl max-h-[95vh] flex flex-col gap-0 p-0">
-          <DialogHeader className="px-6 pt-4 pb-3 border-b border-border/40 space-y-2">
-            <DialogTitle className="font-mono text-base break-all pr-8">
-              {openId ?? '—'}
-            </DialogTitle>
+        <DialogContent className={detailDialogClass}>
+          <DialogHeader className={detailHeaderClass}>
+            <DialogTitle className="font-mono text-base break-all">{openId ?? '—'}</DialogTitle>
             <DialogDescription className="text-xs">
               {detail?.tool_name ?? '…'} · {formatBytes(detail?.size_bytes ?? 0)}
             </DialogDescription>
-            {detail?.summary && (
-              <p
-                className="text-xs text-muted-foreground line-clamp-2 break-all"
-                title={detail.summary}
-              >
-                {detail.summary}
-              </p>
-            )}
           </DialogHeader>
 
-          <Tabs
-            value={detailTab}
-            onValueChange={setDetailTab}
-            className="flex-1 min-h-0 flex flex-col"
-          >
-            <div className="mx-6 mt-3 shrink-0 self-start">
-              <TabButtonGroup
-                value={detailTab}
-                onValueChange={setDetailTab}
-                options={[
-                  { value: 'overview', label: t('aiToolOutputs.detail.tabOverview') },
-                  { value: 'payload', label: t('aiToolOutputs.detail.tabPayload') },
-                ]}
-              />
-            </div>
-
-            <TabsContent
-              value="overview"
-              className="flex-1 min-h-0 overflow-auto px-6 py-4 mt-0 space-y-3 md:space-y-4 data-[state=inactive]:hidden"
-            >
+          <div className={detailBodyClass}>
+            <aside className={detailAsideClass}>
               {detail ? (
-                <dl className="grid grid-cols-2 gap-x-6 gap-y-1.5 text-xs">
-                  <MetaRow label="id" value={detail.id} mono />
-                  <MetaRow label="tool_name" value={detail.tool_name || '—'} mono />
-                  <MetaRow label="owner_user_id" value={detail.owner_user_id || '—'} mono />
-                  <MetaRow label="scope_key" value={detail.scope_key || '—'} mono />
-                  <MetaRow label="session_id" value={detail.session_id || '—'} mono />
-                  <MetaRow label="task_id" value={detail.task_id || '—'} mono />
-                  <MetaRow label="root_task_id" value={detail.root_task_id || '—'} mono />
-                  <MetaRow label="created_at" value={detail.created_at ?? '—'} mono />
-                  <MetaRow label="expires_at" value={detail.expires_at ?? '—'} mono />
-                  <MetaRow
-                    label="storage"
-                    value={detail.has_payload_path ? 'disk' : detail.has_inline ? 'inline' : '—'}
-                  />
-                </dl>
-              ) : (
-                <Skeleton className="h-40 w-full rounded-md" />
-              )}
-            </TabsContent>
+                <div className="space-y-4">
+                  <section className="min-w-0">
+                    <h4 className={detailSectionTitleClass}>{t('aiToolOutputs.table.summary')}</h4>
+                    <p className="mt-2 whitespace-pre-wrap break-words rounded-lg border border-border/50 bg-muted/30 p-2.5 text-sm leading-relaxed">
+                      {detail.summary || '…'}
+                    </p>
+                  </section>
 
-            <TabsContent
-              value="payload"
-              className="flex-1 min-h-0 flex flex-col px-6 py-4 mt-0 data-[state=inactive]:hidden"
-            >
-              {detail ? (
-                <section className="flex-1 min-h-0 flex flex-col">
-                  <div className="flex items-center justify-between mb-2 shrink-0">
-                    <h4 className="text-xs font-medium text-muted-foreground">
-                      {detail.payload_truncated
-                        ? t('aiToolOutputs.detail.payloadTruncated', {
-                            chars: detail.payload_full_chars,
-                          })
-                        : t('aiToolOutputs.detail.payloadTitle')}
+                  <section className="min-w-0">
+                    <h4 className={detailSectionTitleClass}>
+                      {t('aiToolOutputs.detail.metadataTitle')}
                     </h4>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="ghost"
-                      className="h-7 text-xs"
-                      onClick={handleCopyPayload}
-                      disabled={!detail.payload_preview}
-                    >
-                      {payloadCopied ? (
-                        <Check className="w-3.5 h-3.5 text-green-500" />
-                      ) : (
-                        <Copy className="w-3.5 h-3.5" />
-                      )}
-                      {payloadCopied ? t('aiToolOutputs.detail.copied') : t('common.copy')}
-                    </Button>
-                  </div>
-                  <pre className="flex-1 min-h-0 overflow-auto rounded-md bg-muted/40 p-3 text-xs whitespace-pre-wrap break-words">
-                    {detail.payload_preview || t('aiToolOutputs.detail.payloadEmpty')}
-                  </pre>
-                </section>
+                    <dl className="mt-2 space-y-1.5 text-xs">
+                      <MetaRow label="id" value={detail.id} mono />
+                      <MetaRow label="tool_name" value={detail.tool_name || '—'} mono />
+                      <MetaRow label="owner_user_id" value={detail.owner_user_id || '—'} mono />
+                      <MetaRow label="scope_key" value={detail.scope_key || '—'} mono />
+                      <MetaRow label="session_id" value={detail.session_id || '—'} mono />
+                      <MetaRow label="task_id" value={detail.task_id || '—'} mono />
+                      <MetaRow label="root_task_id" value={detail.root_task_id || '—'} mono />
+                      <MetaRow label="created_at" value={detail.created_at ?? '—'} mono />
+                      <MetaRow label="expires_at" value={detail.expires_at ?? '—'} mono />
+                      <MetaRow
+                        label="storage"
+                        value={
+                          detail.has_payload_path ? 'disk' : detail.has_inline ? 'inline' : '—'
+                        }
+                      />
+                    </dl>
+                  </section>
+                </div>
               ) : (
-                <Skeleton className="h-40 w-full rounded-md" />
+                <div className="space-y-3">
+                  <Skeleton className="h-4 w-2/3" />
+                  <Skeleton className="h-20 w-full rounded-md" />
+                  <Skeleton className="h-4 w-1/2" />
+                  <Skeleton className="h-32 w-full rounded-md" />
+                </div>
               )}
-            </TabsContent>
-          </Tabs>
+            </aside>
+
+            <section className={detailMainClass}>
+              <div className="flex min-w-0 items-center justify-between gap-2">
+                <h4 className="min-w-0 truncate text-sm font-medium">
+                  {detail?.payload_truncated
+                    ? t('aiToolOutputs.detail.payloadTruncated', {
+                        chars: detail.payload_full_chars,
+                      })
+                    : t('aiToolOutputs.detail.payloadTitle')}
+                </h4>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  className="h-7 shrink-0 text-xs"
+                  onClick={handleCopyPayload}
+                  disabled={!detail?.payload_preview}
+                >
+                  {payloadCopied ? (
+                    <Check className="w-3.5 h-3.5 text-green-500" />
+                  ) : (
+                    <Copy className="w-3.5 h-3.5" />
+                  )}
+                  {payloadCopied ? t('aiToolOutputs.detail.copied') : t('common.copy')}
+                </Button>
+              </div>
+
+              {detail ? (
+                <div className="min-w-0 rounded-xl border border-border bg-background shadow-sm">
+                  <div className="p-3">
+                    <pre className="whitespace-pre-wrap break-words font-mono text-xs leading-relaxed [overflow-wrap:anywhere]">
+                      {detail.payload_preview || t('aiToolOutputs.detail.payloadEmpty')}
+                    </pre>
+                  </div>
+                </div>
+              ) : (
+                <Skeleton className="h-64 w-full rounded-md" />
+              )}
+            </section>
+          </div>
         </DialogContent>
       </Dialog>
     </>

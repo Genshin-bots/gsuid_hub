@@ -21,8 +21,7 @@
     "noData": "落盤レコードがありません"
   },
   "detail": {
-    "tabOverview": "概要",
-    "tabPayload": "本文",
+    "metadataTitle": "メタデータ",
     "payloadTitle": "本文プレビュー",
     "payloadTruncated": "本文プレビュー（全文約 {chars} 文字・切り詰め）",
     "payloadEmpty": "（本文なし）",

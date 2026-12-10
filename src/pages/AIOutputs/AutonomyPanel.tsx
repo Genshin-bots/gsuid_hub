@@ -3,7 +3,7 @@
  * 筛选行挂在合并页 toolbar；列表和详情留在这里。
  */
 import { useEffect, useRef, useState } from 'react';
-import { Compass, RefreshCw, User, Users } from 'lucide-react';
+import { Compass, RefreshCw } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
 
@@ -34,12 +34,22 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import { PersonaAvatar } from '@/components/ui/persona-avatar';
 import { tabToolbarControlClass } from '@/components/ui/TabButtonGroup';
+import { TargetAvatar } from '@/components/ui/target-avatar';
 import { TruncatedText } from '@/components/ui/truncated-text';
 import { autonomyApi, getApiErrorMessage, type AutonomyActivity } from '@/lib/api';
 import { pageGapClass, pageStackClass } from '@/components/layout/PinnedPage';
 import { cn } from '@/lib/utils';
 import { AUTONOMY_PERSONA_ALL } from './constants';
+import {
+  detailAsideClass,
+  detailBodyClass,
+  detailDialogClass,
+  detailHeaderClass,
+  detailMainClass,
+  detailSectionTitleClass,
+} from './detailLayout';
 
 const PAGE_SIZE = 20;
 
@@ -118,10 +128,9 @@ function TargetBadge({
 }) {
   const parsed = parseAutonomyTarget(row);
   if (parsed.kind === 'none') return null;
-  const Icon = parsed.kind === 'private' ? User : Users;
   return (
     <Badge variant="outline" className="gap-1 font-mono text-[11px] font-normal">
-      <Icon className="h-3 w-3 shrink-0" />
+      <TargetAvatar kind={parsed.kind === 'private' ? 'user' : 'group'} id={parsed.targetId} />
       <span className="truncate max-w-[160px]">{label}</span>
     </Badge>
   );
@@ -242,7 +251,10 @@ export function AutonomyPanel(props: AutonomyPanelProps) {
                 className="glass-card min-w-0 w-full rounded-lg border p-3.5 text-left transition-colors hover:bg-accent/40"
               >
                 <div className="flex items-center justify-between gap-2 min-w-0">
-                  <span className="truncate min-w-0 font-medium">{row.persona_name}</span>
+                  <div className="flex min-w-0 items-center gap-2">
+                    <PersonaAvatar name={row.persona_name} className="h-6 w-6" />
+                    <span className="truncate min-w-0 font-medium">{row.persona_name}</span>
+                  </div>
                   <span className="shrink-0 text-xs text-muted-foreground">
                     {formatWhen(row.created_at)}
                   </span>
@@ -306,7 +318,10 @@ export function AutonomyPanel(props: AutonomyPanelProps) {
                             {formatWhen(row.created_at)}
                           </TableCell>
                           <TableCell>
-                            <TruncatedText text={row.persona_name} className="max-w-[20ch]" />
+                            <div className="flex min-w-0 items-center gap-2">
+                              <PersonaAvatar name={row.persona_name} className="h-6 w-6" />
+                              <TruncatedText text={row.persona_name} className="max-w-[20ch]" />
+                            </div>
                           </TableCell>
                           <TableCell>{driveLabel(row.drive_kind)}</TableCell>
                           <TableCell>{deliveryLabel(row.delivery_mode)}</TableCell>
@@ -348,7 +363,10 @@ export function AutonomyPanel(props: AutonomyPanelProps) {
                       className="w-full min-w-0 rounded-xl border border-border/50 bg-muted/30 p-3 text-left transition-colors hover:bg-accent/40"
                     >
                       <div className="flex items-center justify-between gap-2 min-w-0">
-                        <span className="truncate min-w-0 font-medium">{row.persona_name}</span>
+                        <div className="flex min-w-0 items-center gap-2">
+                          <PersonaAvatar name={row.persona_name} className="h-6 w-6" />
+                          <span className="truncate min-w-0 font-medium">{row.persona_name}</span>
+                        </div>
                         <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
                           {formatWhen(row.created_at)}
                         </span>
@@ -432,111 +450,169 @@ function ActivityDialog({
 
   return (
     <Dialog open={row !== null} onOpenChange={onOpenChange}>
-      <DialogContent className="glass-card max-h-[85vh] min-w-0 overflow-y-auto sm:max-w-2xl">
+      <DialogContent className={detailDialogClass}>
         {row ? (
           <>
-            <DialogHeader className="min-w-0">
-              <DialogTitle className="break-all pr-6">
-                {row.persona_name} · {t('aiAutonomy.detail.title')}
+            <DialogHeader className={detailHeaderClass}>
+              <DialogTitle className="flex min-w-0 items-center gap-2 text-base">
+                <PersonaAvatar name={row.persona_name} className="h-7 w-7" />
+                <span className="min-w-0 break-all">
+                  {row.persona_name} · {t('aiAutonomy.detail.title')}
+                </span>
               </DialogTitle>
-              <DialogDescription className="break-all">
+              <DialogDescription className="break-all text-xs">
                 {formatWhen(row.created_at)}
               </DialogDescription>
             </DialogHeader>
-            <div className="flex min-w-0 flex-wrap gap-1.5">
-              <Badge variant="secondary">{driveLabel(row.drive_kind)}</Badge>
-              <Badge variant="outline">{deliveryLabel(row.delivery_mode)}</Badge>
-              <TargetBadge row={row} label={targetLabel(row)} />
-              {row.duration_ms > 0 ? (
-                <Badge variant="outline">
-                  {t('aiAutonomy.detail.duration', { seconds: formatSeconds(row.duration_ms) })}
-                </Badge>
-              ) : null}
-            </div>
-            {parsedTarget && parsedTarget.kind !== 'none' ? (
-              <div className="min-w-0 space-y-1 text-sm">
-                <p className="min-w-0 break-all">
-                  <span className="text-muted-foreground">{t('aiAutonomy.detail.target')}</span>{' '}
-                  {targetLabel(row)}
-                </p>
-                {parsedTarget.kind === 'group' && parsedTarget.userId ? (
-                  <p className="min-w-0 break-all">
-                    <span className="text-muted-foreground">
-                      {t('aiAutonomy.detail.mentionUser')}
-                    </span>{' '}
-                    {parsedTarget.userId}
-                  </p>
-                ) : null}
-              </div>
-            ) : null}
-            <div className="min-w-0">
-              <h3 className="mb-1 text-sm font-medium">{t('aiAutonomy.detail.summary')}</h3>
-              <p className="whitespace-pre-wrap break-all text-sm">
-                {row.summary || t('aiAutonomy.noSummary')}
-              </p>
-            </div>
-            {observations.length > 0 ? (
-              <div className="min-w-0">
-                <h3 className="mb-1 text-sm font-medium">{t('aiAutonomy.detail.observations')}</h3>
-                <ul className="list-disc space-y-1 pl-4 text-sm min-w-0">
-                  {observations.map((line, index) => (
-                    <li key={`${line}-${index}`} className="break-all">
-                      {line}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ) : null}
-            {trails.length > 0 ? (
-              <div className="min-w-0">
-                <h3 className="mb-1 text-sm font-medium">{t('aiAutonomy.detail.trails')}</h3>
-                <ul className="list-disc space-y-1 pl-4 text-sm min-w-0">
-                  {trails.map((line, index) => (
-                    <li key={`${line}-${index}`} className="break-all">
-                      {line}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ) : null}
-            <div className="min-w-0">
-              <h3 className="mb-1 text-sm font-medium">{t('aiAutonomy.detail.steps')}</h3>
-              {steps.length === 0 ? (
-                <p className="text-sm text-muted-foreground">{t('aiAutonomy.detail.noSteps')}</p>
-              ) : (
-                <ul className="space-y-2 min-w-0">
-                  {steps.map((step) => (
-                    <li
-                      key={`${step.step_index}-${step.tool_name}`}
-                      className="min-w-0 rounded-md border p-2"
-                    >
-                      <div className="flex min-w-0 items-center gap-2 text-sm font-medium">
-                        <span className="min-w-0 truncate font-mono">{step.tool_name || '—'}</span>
-                        {step.is_error ? (
-                          <Badge variant="destructive" className="shrink-0">
-                            {t('aiAutonomy.detail.stepError')}
-                          </Badge>
+
+            <div className={detailBodyClass}>
+              <aside className={detailAsideClass}>
+                <div className="space-y-4">
+                  <div className="flex min-w-0 flex-wrap gap-1.5">
+                    <Badge variant="secondary">{driveLabel(row.drive_kind)}</Badge>
+                    <Badge variant="outline">{deliveryLabel(row.delivery_mode)}</Badge>
+                    <TargetBadge row={row} label={targetLabel(row)} />
+                    {row.duration_ms > 0 ? (
+                      <Badge variant="outline">
+                        {t('aiAutonomy.detail.duration', {
+                          seconds: formatSeconds(row.duration_ms),
+                        })}
+                      </Badge>
+                    ) : null}
+                  </div>
+
+                  <section className="min-w-0">
+                    <h4 className={detailSectionTitleClass}>{t('aiAutonomy.detail.summary')}</h4>
+                    <p className="mt-2 whitespace-pre-wrap break-words rounded-lg border border-border/50 bg-muted/30 p-2.5 text-sm leading-relaxed">
+                      {row.summary || t('aiAutonomy.noSummary')}
+                    </p>
+                  </section>
+
+                  {parsedTarget && parsedTarget.kind !== 'none' ? (
+                    <section className="min-w-0">
+                      <h4 className={detailSectionTitleClass}>{t('aiAutonomy.detail.target')}</h4>
+                      <div className="mt-2 space-y-1.5 text-sm">
+                        <p className="flex items-start gap-2 break-all">
+                          <TargetAvatar
+                            kind={parsedTarget.kind === 'private' ? 'user' : 'group'}
+                            id={parsedTarget.targetId}
+                            className="mt-0.5 h-5 w-5"
+                            iconClassName="h-3 w-3"
+                          />
+                          <span>{targetLabel(row)}</span>
+                        </p>
+                        {parsedTarget.kind === 'group' && parsedTarget.userId ? (
+                          <p className="flex items-start gap-2 break-all">
+                            <TargetAvatar
+                              kind="user"
+                              id={parsedTarget.userId}
+                              className="mt-0.5 h-5 w-5"
+                              iconClassName="h-3 w-3"
+                            />
+                            <span>
+                              <span className="text-muted-foreground">
+                                {t('aiAutonomy.detail.mentionUser')}
+                              </span>{' '}
+                              {parsedTarget.userId}
+                            </span>
+                          </p>
                         ) : null}
                       </div>
-                      {step.output_text ? (
-                        <p className="mt-1 line-clamp-4 whitespace-pre-wrap break-all text-xs text-muted-foreground">
-                          {step.output_text}
-                        </p>
-                      ) : null}
-                    </li>
-                  ))}
-                </ul>
-              )}
+                    </section>
+                  ) : null}
+
+                  {row.session_id ? (
+                    <Button asChild variant="outline" className="w-full">
+                      <Link
+                        to={`/ai-history?task_kind=autonomy&q=${encodeURIComponent(row.session_id)}`}
+                      >
+                        {t('aiAutonomy.detail.sessionLog')}
+                      </Link>
+                    </Button>
+                  ) : (
+                    <p className="text-xs text-muted-foreground">
+                      {t('aiAutonomy.detail.noSessionLog')}
+                    </p>
+                  )}
+                </div>
+              </aside>
+
+              <section className={detailMainClass}>
+                {observations.length > 0 ? (
+                  <section className="min-w-0">
+                    <h4 className={detailSectionTitleClass}>
+                      {t('aiAutonomy.detail.observations')}
+                    </h4>
+                    <ul className="mt-2 list-disc space-y-2 pl-4 text-sm leading-relaxed [overflow-wrap:anywhere]">
+                      {observations.map((line, index) => (
+                        <li key={`${line}-${index}`}>{line}</li>
+                      ))}
+                    </ul>
+                  </section>
+                ) : null}
+
+                {trails.length > 0 ? (
+                  <section className="min-w-0">
+                    <h4 className={detailSectionTitleClass}>{t('aiAutonomy.detail.trails')}</h4>
+                    <ul className="mt-2 list-disc space-y-2 pl-4 text-sm leading-relaxed [overflow-wrap:anywhere]">
+                      {trails.map((line, index) => (
+                        <li key={`${line}-${index}`}>{line}</li>
+                      ))}
+                    </ul>
+                  </section>
+                ) : null}
+
+                <section className="min-w-0">
+                  <h4 className={detailSectionTitleClass}>{t('aiAutonomy.detail.steps')}</h4>
+                  {steps.length === 0 ? (
+                    <p className="mt-2 text-sm text-muted-foreground">
+                      {t('aiAutonomy.detail.noSteps')}
+                    </p>
+                  ) : (
+                    <ul className="mt-2 space-y-2">
+                      {steps.map((step) => (
+                        <li
+                          key={`${step.step_index}-${step.tool_name}`}
+                          className="min-w-0 rounded-lg border border-border/50 bg-background/60 p-3"
+                        >
+                          <div className="flex min-w-0 items-center gap-2">
+                            <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
+                              #{step.step_index}
+                            </span>
+                            <span className="min-w-0 flex-1 truncate font-mono text-sm font-medium">
+                              {step.tool_name || '—'}
+                            </span>
+                            {step.duration_ms > 0 ? (
+                              <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">
+                                {formatSeconds(step.duration_ms)}s
+                              </span>
+                            ) : null}
+                            {step.is_error ? (
+                              <Badge variant="destructive" className="shrink-0">
+                                {t('aiAutonomy.detail.stepError')}
+                              </Badge>
+                            ) : null}
+                          </div>
+                          {step.args_summary ? (
+                            <p
+                              className="mt-1 break-all font-mono text-[11px] text-muted-foreground"
+                              title={step.args_summary}
+                            >
+                              {step.args_summary}
+                            </p>
+                          ) : null}
+                          {step.output_text ? (
+                            <pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap break-words rounded-md bg-muted/40 p-2 font-mono text-xs leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">
+                              {step.output_text}
+                            </pre>
+                          ) : null}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </section>
+              </section>
             </div>
-            {row.session_id ? (
-              <Button asChild variant="outline" className="w-fit">
-                <Link to={`/ai-history?task_kind=autonomy&q=${encodeURIComponent(row.session_id)}`}>
-                  {t('aiAutonomy.detail.sessionLog')}
-                </Link>
-              </Button>
-            ) : (
-              <p className="text-sm text-muted-foreground">{t('aiAutonomy.detail.noSessionLog')}</p>
-            )}
           </>
         ) : null}
       </DialogContent>

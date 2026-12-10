@@ -21,8 +21,7 @@
     "noData": "暂无落盘记录"
   },
   "detail": {
-    "tabOverview": "概览",
-    "tabPayload": "正文",
+    "metadataTitle": "元数据",
     "payloadTitle": "正文预览",
     "payloadTruncated": "正文预览（全文约 {chars} 字，已截断）",
     "payloadEmpty": "（无正文）",

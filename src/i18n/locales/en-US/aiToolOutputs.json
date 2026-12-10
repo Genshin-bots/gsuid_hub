@@ -21,8 +21,7 @@
     "noData": "No archived tool outputs"
   },
   "detail": {
-    "tabOverview": "Overview",
-    "tabPayload": "Payload",
+    "metadataTitle": "Metadata",
     "payloadTitle": "Payload preview",
     "payloadTruncated": "Payload preview (~{chars} chars, truncated)",
     "payloadEmpty": "(empty)",
