@@ -50,6 +50,7 @@ import {
   resolveMemeStoreColumns,
   resolveMemeStorePageSize,
   resolvePluginStoreGroups,
+  resolvePluginStoreSearchView,
   resolvePluginStoreView,
   resolveSchedulerJobsView,
   resolveToolsListView,
@@ -922,6 +923,59 @@ describe('plugin store view', () => {
     const view = resolvePluginStoreView(
       { plugins: broken },
       { tab: 'all', search: '甲' },
+      1,
+      10,
+      deprecatedText,
+    );
+    expect(view.items.map((p) => p.id)).toEqual(['a']);
+  });
+
+  it('matches plugins by author with a fuzzy substring in the search view', () => {
+    const withAuthors = [
+      { ...all[0], author: 'KimigaiiWuyi' },
+      { ...all[1], author: 'x151258' },
+      { ...all[0], id: 'c', author: '151_lab' },
+    ];
+    const view = resolvePluginStoreSearchView(
+      { plugins: withAuthors },
+      { tab: 'all', search: '151' },
+      1,
+      10,
+      deprecatedText,
+    );
+    expect(view.items.map((p) => p.id)).toEqual(['b', 'c']);
+    expect(view.total).toBe(2);
+  });
+
+  it('keeps server counts and paginates author results on the search view', () => {
+    const withAuthors = Array.from({ length: 5 }, (_, index) => ({
+      ...all[0],
+      id: `p${index}`,
+      author: '151',
+    }));
+    const payload = {
+      plugins: withAuthors,
+      counts: { all: 9, installed: 2, updates: 0, fun: 0, tool: 0, adapter: 1 },
+    };
+    const first = resolvePluginStoreSearchView(
+      payload,
+      { tab: 'all', search: '151' },
+      1,
+      2,
+      deprecatedText,
+    );
+    expect(first.items.map((p) => p.id)).toEqual(['p0', 'p1']);
+    expect(first.total).toBe(5);
+    expect(first.totalPages).toBe(3);
+    expect(first.counts.all).toBe(9);
+    expect(first.counts.adapter).toBe(1);
+  });
+
+  it('matches plugin aliases in the search view', () => {
+    const payload = { plugins: [{ ...all[0], alias: ['ShuiJing'] }] };
+    const view = resolvePluginStoreSearchView(
+      payload,
+      { tab: 'all', search: 'shuij' },
       1,
       10,
       deprecatedText,

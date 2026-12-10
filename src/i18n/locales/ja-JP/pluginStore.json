@@ -1,7 +1,7 @@
 {
   "title": "プラグイン商城",
   "description": "システムプラグインの閲覧、インストール、管理",
-  "searchPlugin": "名前、説明またはタグで検索...",
+  "searchPlugin": "名前、説明、タグまたは作者で検索...",
   "allPlugins": "すべて",
   "installed": "インストール済み",
   "updates": "可更新",

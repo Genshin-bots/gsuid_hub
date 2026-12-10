@@ -1,7 +1,7 @@
 {
   "title": "插件商城",
   "description": "浏览、安装和管理系统插件",
-  "searchPlugin": "搜索名称、描述或标签...",
+  "searchPlugin": "搜索名称、描述、标签或作者...",
   "allPlugins": "全部",
   "installed": "已安装",
   "updates": "可更新",

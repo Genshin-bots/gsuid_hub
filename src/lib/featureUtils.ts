@@ -1063,8 +1063,11 @@ export function entityIndexPageRange(
 /** 插件商店条目（只取列表视图需要的字段）。 */
 export interface PluginStoreItem {
   id: string;
+  name?: string;
   description: string;
+  author?: string;
   tags: string[];
+  alias?: string[];
   installed: boolean;
   hasUpdate: boolean;
   type?: string;
@@ -1167,6 +1170,56 @@ const EMPTY_PLUGIN_STORE_COUNTS: PluginStoreCounts = {
   adapter: 0,
 };
 
+/** 关键词是否命中插件：名称 / 描述 / 标签 / 别名 / 作者，全部模糊子串匹配（忽略大小写）。 */
+export function matchesPluginStoreSearch(plugin: PluginStoreItem, keyword: string): boolean {
+  if (!keyword) return true;
+  const fields: unknown[] = [plugin.id, plugin.name, plugin.description, plugin.author];
+  if (Array.isArray(plugin.tags)) fields.push(...plugin.tags);
+  if (Array.isArray(plugin.alias)) fields.push(...plugin.alias);
+  return fields.some((field) =>
+    String(field ?? '')
+      .toLowerCase()
+      .includes(keyword),
+  );
+}
+
+/** 按已提交的页签与关键词（小写）过滤条目，并把停止维护的排到最后（与服务端同语义）。 */
+function filterPluginStoreItems<T extends PluginStoreItem>(
+  items: T[],
+  tab: string,
+  keyword: string,
+  deprecatedText: string,
+): T[] {
+  let filtered = items;
+  if (tab === 'installed') {
+    filtered = filtered.filter((p) => p.installed);
+  } else if (tab === 'updates') {
+    filtered = filtered.filter((p) => p.hasUpdate);
+  } else if (tab === 'fun') {
+    filtered = filtered.filter((p) => p.isFun);
+  } else if (tab === 'tool') {
+    filtered = filtered.filter((p) => p.isTool);
+  } else if (tab === 'adapter') {
+    filtered = filtered.filter((p) => p.isAdapter);
+  }
+  if (keyword) {
+    filtered = filtered.filter((p) => matchesPluginStoreSearch(p, keyword));
+  }
+  const isDeprecated = (p: PluginStoreItem) => p.type === 'danger' && p.content === deprecatedText;
+  return [...filtered].sort((a, b) => Number(isDeprecated(a)) - Number(isDeprecated(b)));
+}
+
+function computePluginStoreCounts<T extends PluginStoreItem>(all: T[]): PluginStoreCounts {
+  return {
+    all: all.length,
+    installed: all.filter((p) => p.installed).length,
+    updates: all.filter((p) => p.hasUpdate).length,
+    fun: all.filter((p) => p.isFun).length,
+    tool: all.filter((p) => p.isTool).length,
+    adapter: all.filter((p) => p.isAdapter).length,
+  };
+}
+
 /**
  * 插件商店列表视图。筛选与分页**必须**同时生效，所以筛选交给后端做，前端不再二次过滤。
  *
@@ -1217,51 +1270,67 @@ export function resolvePluginStoreView<T extends PluginStoreItem>(
 
   // plugins 不是数组（如旧后端透传原始 JSON 的 dict）时降级为空列表，绝不在渲染期抛错
   const all = Array.isArray(payload.plugins) ? payload.plugins : [];
-  const keyword = filter.search.trim().toLowerCase();
-  let filtered = all;
-  if (filter.tab === 'installed') {
-    filtered = filtered.filter((p) => p.installed);
-  } else if (filter.tab === 'updates') {
-    filtered = filtered.filter((p) => p.hasUpdate);
-  } else if (filter.tab === 'fun') {
-    filtered = filtered.filter((p) => p.isFun);
-  } else if (filter.tab === 'tool') {
-    filtered = filtered.filter((p) => p.isTool);
-  } else if (filter.tab === 'adapter') {
-    filtered = filtered.filter((p) => p.isAdapter);
-  }
-  if (keyword) {
-    // 条目字段可能缺失（远端 JSON 不受控），检索一律先 String 归一
-    filtered = filtered.filter(
-      (p) =>
-        String(p.id ?? '')
-          .toLowerCase()
-          .includes(keyword) ||
-        String(p.description ?? '')
-          .toLowerCase()
-          .includes(keyword) ||
-        (Array.isArray(p.tags) ? p.tags : []).some((tag) =>
-          String(tag).toLowerCase().includes(keyword),
-        ),
-    );
-  }
-  // 停止维护的排最后（与服务端同语义）
-  const isDeprecated = (p: PluginStoreItem) => p.type === 'danger' && p.content === deprecatedText;
-  filtered = [...filtered].sort((a, b) => Number(isDeprecated(a)) - Number(isDeprecated(b)));
+  const filtered = filterPluginStoreItems(
+    all,
+    filter.tab,
+    filter.search.trim().toLowerCase(),
+    deprecatedText,
+  );
 
   const start = (page - 1) * pageSize;
   return {
     items: filtered.slice(start, start + pageSize),
     total: filtered.length,
     totalPages: Math.max(1, Math.ceil(filtered.length / pageSize)),
-    counts: {
-      all: all.length,
-      installed: all.filter((p) => p.installed).length,
-      updates: all.filter((p) => p.hasUpdate).length,
-      fun: all.filter((p) => p.isFun).length,
-      tool: all.filter((p) => p.isTool).length,
-      adapter: all.filter((p) => p.isAdapter).length,
-    },
+    counts: computePluginStoreCounts(all),
+  };
+}
+
+/**
+ * 搜索态视图：请求的是**不分页的全量列表**（服务端只按页签过滤），
+ * 关键词（含作者）由前端模糊匹配后再按页切片，因此不依赖后端是否支持作者检索。
+ * 页签计数仍取服务端的全量统计，缺失时按全量列表自行计算。
+ */
+export function resolvePluginStoreSearchView<T extends PluginStoreItem>(
+  payload: {
+    plugins?: T[];
+    counts?: Partial<PluginStoreCounts>;
+  } | null,
+  filter: { tab: string; search: string },
+  page: number,
+  pageSize: number,
+  deprecatedText: string,
+): PluginStoreView<T> {
+  if (!payload) {
+    return {
+      items: [],
+      total: 0,
+      totalPages: 1,
+      counts: EMPTY_PLUGIN_STORE_COUNTS,
+    };
+  }
+
+  // plugins 不是数组时降级为空列表，绝不在渲染期抛错
+  const all = Array.isArray(payload.plugins) ? payload.plugins : [];
+  const filtered = filterPluginStoreItems(
+    all,
+    filter.tab,
+    filter.search.trim().toLowerCase(),
+    deprecatedText,
+  );
+  const start = (page - 1) * pageSize;
+  return {
+    items: filtered.slice(start, start + pageSize),
+    total: filtered.length,
+    totalPages: Math.max(1, Math.ceil(filtered.length / pageSize)),
+    counts: payload.counts
+      ? // adapter 由后端新增，旧响应里可能缺省或为 undefined，必须归一成数字
+        {
+          ...EMPTY_PLUGIN_STORE_COUNTS,
+          ...payload.counts,
+          adapter: payload.counts.adapter ?? 0,
+        }
+      : computePluginStoreCounts(all),
   };
 }
 

@@ -59,6 +59,7 @@ import {
   formatStarCount,
   parseGitHubRepo,
   resolvePluginStoreGroups,
+  resolvePluginStoreSearchView,
   resolvePluginStoreView,
 } from '@/lib/featureUtils';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -296,6 +297,8 @@ export default function PluginStorePage() {
   const [pluginOrderSeed] = useState(createPluginOrderSeed);
   // 服务端返回的原始分页结果（页 + 计数），视图由 resolvePluginStoreView 推导
   const [storePayload, setStorePayload] = useState<PluginStoreListResponse | null>(null);
+  // 当前 payload 是否为搜索态的全量列表（需前端分页）
+  const [storePayloadIsFull, setStorePayloadIsFull] = useState(false);
   const [page, setPage] = useState(1);
   const [isLoading, setIsLoading] = useState(true);
   // `${pluginId}:${action}`：同卡多按钮（安装/更新/卸载）各自转圈、互不误转
@@ -408,8 +411,8 @@ export default function PluginStorePage() {
     [],
   );
 
-  /** 把接口返回的一页数据落到 state：标记娱乐/工具/适配器分类，保留原始分页结果供视图推导。 */
-  const applyPluginPayload = (data: PluginStoreListResponse) => {
+  /** 把接口返回的数据落到 state：标记娱乐/工具/适配器分类，保留原始分页结果供视图推导。 */
+  const applyPluginPayload = (data: PluginStoreListResponse, isFull = false) => {
     // 远端 JSON 不受控：plugins 可能不是数组、条目可能缺字段、分组键随时可能新增，
     // 全部在这里归一化——下游渲染路径拿到的必须是合法结构，畸形数据绝不抛错。
     const groups = resolvePluginStoreGroups(data);
@@ -428,18 +431,24 @@ export default function PluginStorePage() {
       };
     });
     setStorePayload({ ...data, plugins: pluginsWithCategory });
+    setStorePayloadIsFull(isFull);
   };
 
-  // Fetch plugin list（服务端按页签/搜索过滤与排序并分页，支持缓存）
+  // Fetch plugin list（服务端按页签过滤与排序并分页，支持缓存）
   const fetchPlugins = async (forceRefresh = false) => {
+    // 搜索态拉全量：作者等字段不在后端 search 范围内，由前端模糊匹配后再分页。
+    // 全量缓存只随页签/排序变化，切换关键词不会重复请求。
+    const isSearching = appliedSearch.length > 0;
     // 缓存键要带页签/页码/搜索词/排序，否则切条件会命中旧缓存
-    const cacheKey = `${PLUGIN_CACHE_KEY}:${activeTab}:${page}:${appliedSearch}:${sortBy}`;
+    const cacheKey = isSearching
+      ? `${PLUGIN_CACHE_KEY}:full:${activeTab}:${sortBy}`
+      : `${PLUGIN_CACHE_KEY}:${activeTab}:${page}:${appliedSearch}:${sortBy}`;
     // 尝试从缓存加载（要求种子和排序模式均匹配，避免旧后端无 sort 字段时误命中）
     if (!forceRefresh) {
       const cached = getCachedData<PluginStoreListResponse>(cacheKey);
       const sortMatched = sortBy === 'default' || cached?.sort === sortBy;
       if (cached?.order_seed === pluginOrderSeed && sortMatched) {
-        applyPluginPayload(cached);
+        applyPluginPayload(cached, isSearching);
         setIsLoading(false);
         return;
       }
@@ -449,13 +458,13 @@ export default function PluginStorePage() {
       setIsLoading(true);
       const data = await pluginStoreApi.getPluginList({
         tab: activeTab,
-        search: appliedSearch || undefined,
+        // 搜索态不传 limit → 后端返回全量（offset 保持 0）
+        limit: isSearching ? undefined : PLUGIN_PAGE_SIZE,
+        offset: isSearching ? 0 : (page - 1) * PLUGIN_PAGE_SIZE,
         sort: sortBy === 'default' ? undefined : sortBy,
-        limit: PLUGIN_PAGE_SIZE,
-        offset: (page - 1) * PLUGIN_PAGE_SIZE,
         order_seed: pluginOrderSeed,
       });
-      applyPluginPayload(data);
+      applyPluginPayload(data, isSearching);
       // 断网降级快照不写入 24h 缓存，避免网络恢复后仍停留在离线态
       if (!data.store_offline && (sortBy === 'default' || data.sort === sortBy)) {
         setCachedData(cacheKey, data);
@@ -941,18 +950,26 @@ export default function PluginStorePage() {
     }
   };
 
-  // 列表视图：服务端已按页签/搜索过滤并分页（旧后端走前端兜底）
-  const storeView = useMemo(
-    () =>
-      resolvePluginStoreView(
+  // 列表视图：搜索态（或当前仍持有全量列表）由前端在全量列表上匹配（含作者）并分页；
+  // 非搜索态服务端已按页签过滤并切页（旧后端走前端兜底）
+  const storeView = useMemo(() => {
+    if (appliedSearch.length > 0 || storePayloadIsFull) {
+      return resolvePluginStoreSearchView(
         storePayload,
         { tab: activeTab, search: appliedSearch },
         page,
         PLUGIN_PAGE_SIZE,
         t('pluginStore.deprecated'),
-      ),
-    [storePayload, activeTab, appliedSearch, page, t],
-  );
+      );
+    }
+    return resolvePluginStoreView(
+      storePayload,
+      { tab: activeTab, search: appliedSearch },
+      page,
+      PLUGIN_PAGE_SIZE,
+      t('pluginStore.deprecated'),
+    );
+  }, [storePayload, storePayloadIsFull, activeTab, appliedSearch, page, t]);
 
   const visiblePlugins = storeView.items;
 
