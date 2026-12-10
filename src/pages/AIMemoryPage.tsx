@@ -4,6 +4,7 @@ import {
   useRef,
   useCallback,
   useMemo,
+  Fragment,
   type MouseEvent as ReactMouseEvent,
 } from 'react';
 import { useTheme } from '@/contexts/ThemeContext';
@@ -81,15 +82,14 @@ import {
   Pencil,
   Save,
   Power,
+  ArrowLeft,
   X,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import {
   agentDebugApi,
   cognitionApi,
-  getAuthToken,
   memoryApi,
-  resolveApiAssetUrl,
   type AgentDebugMemoryConflict,
   type AgentDebugMemoryEdge,
   type CognitionAttachment,
@@ -119,58 +119,46 @@ import {
 } from '@/lib/cognition';
 import MemorySettingsDialog from '@/components/memory/MemorySettingsDialog';
 import { EntityCurationDrawer } from '@/components/memory/EntityCurationDrawer';
+import { EpisodeDetailView } from '@/components/memory/EpisodeDetailView';
+import { ThreadDetailView } from '@/components/memory/ThreadDetailView';
+import type { SpeakerHint } from '@/components/memory/conversation';
+import { ParticipantAvatar } from '@/components/memory/memoryIdentity';
+import {
+  formatMemoryDate as formatDate,
+  formatScopeType,
+  isValidScopeAvatarUrl,
+  resolveMemoryAssetUrl,
+  SCOPE_TYPE_LABEL_KEYS,
+  scopeFallbackAvatarUrl,
+} from '@/components/memory/memoryUtils';
 import Graph from 'graphology';
 import Sigma from 'sigma';
 import forceAtlas2 from 'graphology-layout-forceatlas2';
 import FA2Layout from 'graphology-layout-forceatlas2/worker';
 
+type DetailKind = 'episode' | 'entity' | 'edge' | 'thread' | 'world';
+type EpisodeDetailData = Episode & { mentioned_entities: Entity[] };
+type EdgeDetailData = { source_entity: Entity | null; target_entity: Entity | null } & Edge;
+
+/** 详情层级栈：下钻压栈，关闭只弹一层（回到父级），栈空才关弹窗。 */
+type DetailFrame =
+  | { uid: number; kind: 'episode'; id: string; data: EpisodeDetailData | null; loading: boolean }
+  | { uid: number; kind: 'entity'; id: string; data: EntityDetailData | null; loading: boolean }
+  | { uid: number; kind: 'edge'; id: string; data: EdgeDetailData | null; loading: boolean }
+  | { uid: number; kind: 'thread'; id: string; data: ThreadDetail | null; loading: boolean }
+  | { uid: number; kind: 'world'; id: string; data: CognitionNode | null; loading: boolean };
+
+const DETAIL_TITLE_KEYS: Record<DetailKind, string> = {
+  episode: 'aiMemory.episodeDetail',
+  entity: 'aiMemory.entityDetail',
+  edge: 'aiMemory.edgeDetail',
+  thread: 'aiMemory.threadDetail',
+  world: 'aiMemory.worldHubDetail',
+};
+
 // ============================================================================
 // Utility
 // ============================================================================
-
-function formatScopeType(scopeKey: string): { type: string; id: string } {
-  if (scopeKey.startsWith('group:')) return { type: 'group', id: scopeKey.replace('group:', '') };
-  if (scopeKey.startsWith('user_global:'))
-    return { type: 'user_global', id: scopeKey.replace('user_global:', '') };
-  if (scopeKey.startsWith('user_in_group:')) {
-    const parts = scopeKey.replace('user_in_group:', '').split('@');
-    return { type: 'user_in_group', id: parts[0] };
-  }
-  if (scopeKey.startsWith('self:')) return { type: 'self', id: scopeKey.replace('self:', '') };
-  return { type: 'unknown', id: scopeKey };
-}
-
-const SCOPE_TYPE_LABEL_KEYS: Record<string, string> = {
-  group: 'aiMemory.scopeTypeGroup',
-  user_global: 'aiMemory.scopeTypeUserGlobal',
-  user_in_group: 'aiMemory.scopeTypeUserInGroup',
-  self: 'aiMemory.scopeTypeSelf',
-  unknown: 'aiMemory.scopeTypeUnknown',
-};
-
-function resolveMemoryAssetUrl(rawUrl: string): string {
-  const raw = rawUrl.trim();
-  if (!raw) return '';
-  const resolved = resolveApiAssetUrl(raw);
-  if (!raw.startsWith('/api/')) return resolved;
-  const token = getAuthToken();
-  if (!token || resolved.includes('token=')) return resolved;
-  return `${resolved}${resolved.includes('?') ? '&' : '?'}token=${encodeURIComponent(token)}`;
-}
-
-function isValidScopeAvatarUrl(rawUrl: string | undefined): rawUrl is string {
-  const raw = (rawUrl || '').trim();
-  return /^https?:\/\//i.test(raw) || raw.startsWith('/api/') || raw.startsWith('data:image/');
-}
-
-function scopeFallbackAvatarUrl(type: string, id: string): string {
-  if (!/^\d{5,12}$/.test(id)) return '';
-  if (type === 'group') return `https://p.qlogo.cn/gh/${id}/${id}/100`;
-  if (type === 'user_global' || type === 'user_in_group') {
-    return `https://q1.qlogo.cn/g?b=qq&nk=${id}&s=100`;
-  }
-  return '';
-}
 
 function scopeAvatarUrl(scope: MemoryScope, type: string, id: string): string {
   const direct = (scope.avatar_url || '').trim();
@@ -260,15 +248,6 @@ function sanitizeScopes(rawScopes: MemoryScope[] | null | undefined): MemoryScop
       !knownGroupIds.has(id)
     );
   });
-}
-
-function formatDate(dateStr: string | null | undefined): string {
-  if (!dateStr) return '-';
-  try {
-    return new Date(dateStr).toLocaleString();
-  } catch {
-    return dateStr;
-  }
 }
 
 function truncateText(text: string, maxLength: number): string {
@@ -1445,44 +1424,6 @@ function EdgeItem({
   );
 }
 
-function ParticipantAvatar({
-  name,
-  avatarUrl,
-  className,
-  fallbackIcon: FallbackIcon,
-}: {
-  name: string;
-  avatarUrl?: string;
-  className?: string;
-  fallbackIcon?: React.ElementType;
-}) {
-  const [failed, setFailed] = useState(false);
-  const valid = Boolean(avatarUrl && isValidScopeAvatarUrl(avatarUrl) && !failed);
-  const resolvedUrl = valid && avatarUrl ? resolveMemoryAssetUrl(avatarUrl) : '';
-  return (
-    <span
-      className={cn(
-        'w-5 h-5 rounded-full overflow-hidden bg-primary/15 text-primary flex items-center justify-center text-[10px] font-semibold shrink-0',
-        className,
-      )}
-    >
-      {valid ? (
-        <img
-          src={resolvedUrl}
-          alt={name}
-          referrerPolicy="no-referrer"
-          className="w-full h-full object-cover"
-          onError={() => setFailed(true)}
-        />
-      ) : FallbackIcon ? (
-        <FallbackIcon className="w-3 h-3" />
-      ) : (
-        (name || '?').slice(0, 1).toUpperCase()
-      )}
-    </span>
-  );
-}
-
 function ScopeSelector({
   value,
   onChange,
@@ -1636,14 +1577,70 @@ export default function AIMemoryPage() {
   const [selectedScope, setSelectedScope] = useState<string>('all');
   const [entitySearch, setEntitySearch] = useState('');
   const [entityFilterSpeaker, setEntityFilterSpeaker] = useState<boolean | undefined>(undefined);
-  const [selectedEpisode, setSelectedEpisode] = useState<
-    (Episode & { mentioned_entities: Entity[] }) | null
-  >(null);
-  const [selectedEntity, setSelectedEntity] = useState<EntityDetailData | null>(null);
-  const [selectedEdge, setSelectedEdge] = useState<
-    ({ source_entity: Entity | null; target_entity: Entity | null } & Edge) | null
-  >(null);
-  const [selectedThreadDetail, setSelectedThreadDetail] = useState<ThreadDetail | null>(null);
+  const [detailStack, setDetailStack] = useState<DetailFrame[]>([]);
+  const detailUidRef = useRef(0);
+
+  const updateFrame = <K extends DetailKind>(
+    uid: number,
+    kind: K,
+    patch: { data?: Extract<DetailFrame, { kind: K }>['data']; id?: string; loading?: boolean },
+  ) => {
+    setDetailStack((prev) =>
+      prev.map((frame) =>
+        frame.uid === uid && frame.kind === kind ? ({ ...frame, ...patch } as DetailFrame) : frame,
+      ),
+    );
+  };
+
+  const dropFrame = (uid: number) => {
+    setDetailStack((prev) => prev.filter((frame) => frame.uid !== uid));
+  };
+
+  // 关闭：有多层时只弹掉当前层回到父级，根层才真正关弹窗
+  const closeDetailView = () => {
+    setDetailStack((prev) => (prev.length > 1 ? prev.slice(0, -1) : []));
+  };
+
+  const jumpToFrame = (uid: number) => {
+    setDetailStack((prev) => {
+      const index = prev.findIndex((frame) => frame.uid === uid);
+      return index >= 0 ? prev.slice(0, index + 1) : prev;
+    });
+  };
+
+  const topEntityFrameUid = () => {
+    const frame = detailStack[detailStack.length - 1];
+    return frame?.kind === 'entity' ? frame.uid : null;
+  };
+
+  const topFrame = detailStack[detailStack.length - 1] ?? null;
+  const detailTitle = (frame: DetailFrame | null) =>
+    frame ? t(DETAIL_TITLE_KEYS[frame.kind]) : '';
+  const edgeDetail = topFrame?.kind === 'edge' ? topFrame.data : null;
+  const worldHubDetail = topFrame?.kind === 'world' ? topFrame.data : null;
+
+  const scopeByKey = useMemo(
+    () => new Map(scopes.map((scope) => [scope.scope_key, scope])),
+    [scopes],
+  );
+  const speakerHints = useMemo<SpeakerHint[]>(() => {
+    const hints: SpeakerHint[] = [];
+    for (const scope of scopes) {
+      for (const preview of scope.speaker_previews ?? []) {
+        hints.push({
+          userId: preview.user_id,
+          name: preview.name,
+          avatarUrl: preview.avatar_url,
+        });
+      }
+    }
+    for (const entity of entities) {
+      if (entity.user_id) {
+        hints.push({ userId: entity.user_id, name: entity.name, avatarUrl: entity.avatar_url });
+      }
+    }
+    return hints;
+  }, [scopes, entities]);
   const [activeTab, setActiveTab] = useState('graph');
   const [debugEdges, setDebugEdges] = useState<AgentDebugMemoryEdge[]>([]);
   const [debugConflicts, setDebugConflicts] = useState<AgentDebugMemoryConflict[]>([]);
@@ -1657,7 +1654,6 @@ export default function AIMemoryPage() {
   const [selectedParticipantName, setSelectedParticipantName] = useState('');
   const [isLoadingThreads, setIsLoadingThreads] = useState(false);
   const [isLoadingDebug, setIsLoadingDebug] = useState(false);
-  const [dialogOpen, setDialogOpen] = useState(false);
   const [pendingInvalidateEdge, setPendingInvalidateEdge] = useState<Pick<
     Edge,
     'id' | 'fact' | 'source_entity_id' | 'target_entity_id'
@@ -1665,11 +1661,7 @@ export default function AIMemoryPage() {
   const [invalidateEdgeLoading, setInvalidateEdgeLoading] = useState(false);
   const [clearMemoryDialogOpen, setClearMemoryDialogOpen] = useState(false);
   const [clearMemoryLoading, setClearMemoryLoading] = useState(false);
-  const [dialogType, setDialogType] = useState<'episode' | 'entity' | 'edge' | 'thread' | 'world'>(
-    'episode',
-  );
   const [cognitionNodes, setCognitionNodes] = useState<CognitionNode[]>([]);
-  const [selectedWorldHub, setSelectedWorldHub] = useState<CognitionNode | null>(null);
   const [previewArticle, setPreviewArticle] = useState<CognitionAttachment | null>(null);
 
   // Preferences state
@@ -1957,12 +1949,15 @@ export default function AIMemoryPage() {
       setPendingInvalidateEdge(null);
       await fetchEdges(edgePage);
       if (selectedScope !== 'all') await fetchDebugMemory();
-      if (dialogType === 'edge' && selectedEdge?.id === pendingInvalidateEdge.id) {
-        setSelectedEdge({ ...selectedEdge, invalid_at: new Date().toISOString() });
+      const top = detailStack[detailStack.length - 1];
+      if (top?.kind === 'edge' && top.data && top.id === pendingInvalidateEdge.id) {
+        updateFrame(top.uid, 'edge', {
+          data: { ...top.data, invalid_at: new Date().toISOString() },
+        });
       }
-      if (dialogType === 'entity' && selectedEntity) {
-        const refreshed = await memoryApi.getEntityDetail(selectedEntity.id).catch(() => null);
-        if (refreshed) setSelectedEntity(refreshed);
+      if (top?.kind === 'entity' && top.data) {
+        const refreshed = await memoryApi.getEntityDetail(top.id).catch(() => null);
+        if (refreshed) updateFrame(top.uid, 'entity', { data: refreshed });
       }
     } catch (error) {
       const errorMsg = error instanceof Error ? error.message : '';
@@ -1997,7 +1992,8 @@ export default function AIMemoryPage() {
   ): Promise<EntityDetailData | null> => {
     try {
       const updated = await memoryApi.patchEntity(entityId, payload);
-      setSelectedEntity(updated);
+      const uid = topEntityFrameUid();
+      if (uid !== null) updateFrame(uid, 'entity', { data: updated, id: updated.id });
       void refreshAfterEntityMutation();
       return updated;
     } catch (error) {
@@ -2013,7 +2009,8 @@ export default function AIMemoryPage() {
   ): Promise<EntityDetailData | null> => {
     try {
       const merged = await memoryApi.mergeEntity(sourceId, targetId);
-      setSelectedEntity(merged);
+      const uid = topEntityFrameUid();
+      if (uid !== null) updateFrame(uid, 'entity', { data: merged, id: merged.id });
       void refreshAfterEntityMutation();
       return merged;
     } catch (error) {
@@ -2030,7 +2027,8 @@ export default function AIMemoryPage() {
     try {
       const result = await memoryApi.splitEntity(sourceId, payload);
       const refreshed = await memoryApi.getEntityDetail(sourceId).catch(() => null);
-      if (refreshed) setSelectedEntity(refreshed);
+      const uid = topEntityFrameUid();
+      if (refreshed && uid !== null) updateFrame(uid, 'entity', { data: refreshed });
       void refreshAfterEntityMutation();
       return result;
     } catch (error) {
@@ -2315,20 +2313,6 @@ export default function AIMemoryPage() {
     }
   };
 
-  const hydrateWorldHub = async (hub: CognitionNode) => {
-    setSelectedWorldHub(hub);
-    if (hub.id == null) return;
-    if ((hub.attachments?.length ?? 0) > 0) return;
-    try {
-      const detail = await cognitionApi.getNode(hub.id, {
-        scope_key: selectedScope !== 'all' ? selectedScope : undefined,
-      });
-      setSelectedWorldHub(detail);
-    } catch {
-      // keep the list payload
-    }
-  };
-
   const handleReconcileIndex = async () => {
     if (!selectedScope || selectedScope === 'all') {
       toast.error(t('aiMemory.reconcileFailed'));
@@ -2357,33 +2341,47 @@ export default function AIMemoryPage() {
     }
   };
 
-  const openDetailDialog = async (
-    type: 'episode' | 'entity' | 'edge' | 'thread' | 'world',
-    id: string,
-  ) => {
-    setDialogType(type);
-    setDialogOpen(true);
+  const openDetailDialog = async (type: DetailKind, id: string) => {
+    const current = detailStack[detailStack.length - 1];
+    if (current && current.kind === type && current.id === id) return;
+    detailUidRef.current += 1;
+    const uid = detailUidRef.current;
+    setDetailStack((prev) => [
+      ...prev,
+      { uid, kind: type, id, data: null, loading: true } as DetailFrame,
+    ]);
+
     if (type === 'world') {
       const hub =
         worldHubs.find((h) => worldGraphId(h) === id) ??
         cognitionNodes.find((n) => worldGraphId(n) === id);
       if (!hub) {
-        setDialogOpen(false);
+        dropFrame(uid);
         return;
       }
-      await hydrateWorldHub(hub);
+      updateFrame(uid, 'world', { data: hub, loading: false });
+      if (hub.id == null || (hub.attachments?.length ?? 0) > 0) return;
+      try {
+        const detail = await cognitionApi.getNode(hub.id, {
+          scope_key: selectedScope !== 'all' ? selectedScope : undefined,
+        });
+        updateFrame(uid, 'world', { data: detail });
+      } catch {
+        // keep the list payload
+      }
       return;
     }
+
     try {
       switch (type) {
         case 'episode': {
           const data = await memoryApi.getEpisodeDetail(id);
-          setSelectedEpisode(data);
+          updateFrame(uid, 'episode', { data, loading: false });
           break;
         }
         case 'entity': {
           const data = await memoryApi.getEntityDetail(id);
-          setSelectedEntity(data);
+          updateFrame(uid, 'entity', { data, loading: false });
           if (!entities.some((e) => e.scope_key === data.scope_key)) {
             void fetchEntities(1, data.scope_key, { search: '', isSpeaker: null });
           }
@@ -2391,12 +2389,12 @@ export default function AIMemoryPage() {
         }
         case 'edge': {
           const data = await memoryApi.getEdgeDetail(id);
-          setSelectedEdge(data);
+          updateFrame(uid, 'edge', { data, loading: false });
           break;
         }
         case 'thread': {
           const data = await memoryApi.getThreadDetail(id);
-          setSelectedThreadDetail(data);
+          updateFrame(uid, 'thread', { data, loading: false });
           break;
         }
       }
@@ -2405,14 +2403,18 @@ export default function AIMemoryPage() {
       switch (type) {
         case 'episode': {
           const ep = episodes.find((e) => e.id === id);
-          if (ep) setSelectedEpisode({ ...ep, mentioned_entities: [] });
-          else setDialogOpen(false);
+          if (ep) {
+            updateFrame(uid, 'episode', {
+              data: { ...ep, mentioned_entities: [] },
+              loading: false,
+            });
+          } else dropFrame(uid);
           break;
         }
         case 'entity': {
           const en = entities.find((e) => e.id === id);
-          if (en) setSelectedEntity(en);
-          else setDialogOpen(false);
+          if (en) updateFrame(uid, 'entity', { data: en, loading: false });
+          else dropFrame(uid);
           break;
         }
         case 'edge': {
@@ -2420,44 +2422,45 @@ export default function AIMemoryPage() {
           if (ed) {
             const sourceEntity = entities.find((e) => e.id === ed.source_entity_id);
             const targetEntity = entities.find((e) => e.id === ed.target_entity_id);
-            setSelectedEdge({
-              ...ed,
-              source_entity: sourceEntity || {
-                id: ed.source_entity_id,
-                scope_key: ed.scope_key,
-                name: ed.source_entity_id,
-                summary: '',
-                tag: [],
-                is_speaker: false,
-                user_id: null,
-                created_at: '',
-                updated_at: '',
+            updateFrame(uid, 'edge', {
+              data: {
+                ...ed,
+                source_entity: sourceEntity || {
+                  id: ed.source_entity_id,
+                  scope_key: ed.scope_key,
+                  name: ed.source_entity_id,
+                  summary: '',
+                  tag: [],
+                  is_speaker: false,
+                  user_id: null,
+                  created_at: '',
+                  updated_at: '',
+                },
+                target_entity: targetEntity || {
+                  id: ed.target_entity_id,
+                  scope_key: ed.scope_key,
+                  name: ed.target_entity_id,
+                  summary: '',
+                  tag: [],
+                  is_speaker: false,
+                  user_id: null,
+                  created_at: '',
+                  updated_at: '',
+                },
               },
-              target_entity: targetEntity || {
-                id: ed.target_entity_id,
-                scope_key: ed.scope_key,
-                name: ed.target_entity_id,
-                summary: '',
-                tag: [],
-                is_speaker: false,
-                user_id: null,
-                created_at: '',
-                updated_at: '',
-              },
+              loading: false,
             });
-          } else setDialogOpen(false);
+          } else dropFrame(uid);
           break;
         }
         case 'thread': {
           const th = threads.find((t) => t.id === id);
-          if (th)
-            setSelectedThreadDetail({
-              ...th,
-              milestones: [],
-              episodes: [],
-              entities: [],
+          if (th) {
+            updateFrame(uid, 'thread', {
+              data: { ...th, milestones: [], episodes: [], entities: [] },
+              loading: false,
             });
-          else setDialogOpen(false);
+          } else dropFrame(uid);
           break;
         }
       }
@@ -4257,351 +4260,232 @@ export default function AIMemoryPage() {
       <CognitionArticlePreview article={previewArticle} onClose={() => setPreviewArticle(null)} />
 
       {/* Detail Dialog */}
-      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+      <Dialog
+        open={detailStack.length > 0}
+        onOpenChange={(open) => {
+          if (!open) closeDetailView();
+        }}
+      >
         <DialogContent
           className={cn(
-            'flex flex-col p-6',
-            dialogType === 'entity' ? 'max-w-3xl max-h-[88vh]' : 'max-w-2xl max-h-[85vh]',
+            'flex h-[88dvh] flex-col gap-0 overflow-hidden p-0 md:h-[min(86vh,54rem)]',
+            topFrame?.kind === 'episode' || topFrame?.kind === 'thread'
+              ? 'md:max-w-[min(96vw,76rem)]'
+              : topFrame?.kind === 'entity'
+                ? 'md:max-w-4xl'
+                : 'md:max-w-2xl',
           )}
         >
-          <DialogHeader className="shrink-0 pb-1">
-            <DialogTitle>
-              {dialogType === 'episode' && t('aiMemory.episodeDetail')}
-              {dialogType === 'entity' && t('aiMemory.entityDetail')}
-              {dialogType === 'edge' && t('aiMemory.edgeDetail')}
-              {dialogType === 'thread' && t('aiMemory.threadDetail')}
-              {dialogType === 'world' && t('aiMemory.worldHubDetail')}
-            </DialogTitle>
-            <DialogDescription className="sr-only">
-              {t('aiMemory.detailAriaDesc')}
-            </DialogDescription>
-          </DialogHeader>
-          <div className="flex-1 min-h-0 overflow-y-auto pr-1 py-1 space-y-3 md:space-y-4">
-            {dialogType === 'episode' && selectedEpisode && (
-              <div className="space-y-3 md:space-y-4">
-                <div>
-                  <Label className="text-muted-foreground">{t('aiMemory.scopeKey')}</Label>
-                  <p className="font-mono text-sm">{selectedEpisode.scope_key}</p>
-                </div>
-                <div>
-                  <Label className="text-muted-foreground">{t('aiMemory.content')}</Label>
-                  <p className="mt-1 p-2 bg-muted/50 rounded text-sm whitespace-pre-wrap">
-                    {selectedEpisode.content}
-                  </p>
-                </div>
-                <div>
-                  <Label className="text-muted-foreground">{t('aiMemory.speakers')}</Label>
-                  <div className="flex flex-wrap gap-2 mt-2">
-                    {selectedEpisode.speaker_ids.map((id) => (
-                      <Badge key={id} variant="outline">
-                        {id}
-                      </Badge>
-                    ))}
-                  </div>
-                </div>
-                <div className="grid grid-cols-2 gap-3 md:gap-4 text-sm">
-                  <div>
-                    <Label className="text-muted-foreground">{t('aiMemory.validAt')}</Label>
-                    <p>{formatDate(selectedEpisode.valid_at)}</p>
-                  </div>
-                  <div>
-                    <Label className="text-muted-foreground">{t('aiMemory.createdAt')}</Label>
-                    <p>{formatDate(selectedEpisode.created_at)}</p>
-                  </div>
-                </div>
-                {selectedEpisode.mentioned_entities.length > 0 && (
-                  <div>
-                    <Label className="text-muted-foreground">
-                      {t('aiMemory.mentionedEntities')}
-                    </Label>
-                    <div className="flex flex-wrap gap-2 mt-2">
-                      {selectedEpisode.mentioned_entities.map((e) => (
-                        <Badge
-                          key={e.id}
-                          variant="secondary"
-                          className="cursor-pointer hover:bg-accent"
-                          onClick={() => openDetailDialog('entity', e.id)}
-                        >
-                          {e.name}
-                        </Badge>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </div>
+          <DialogHeader className="shrink-0 flex-row items-center gap-2 space-y-0 border-b border-border/50 px-4 py-3 pr-12 text-left sm:px-6">
+            {detailStack.length > 1 && (
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-8 w-8 shrink-0"
+                onClick={closeDetailView}
+                aria-label={t('aiMemory.detailBack')}
+                title={t('aiMemory.detailBack')}
+              >
+                <ArrowLeft className="h-4 w-4" />
+              </Button>
             )}
-            {dialogType === 'entity' && selectedEntity && (
-              <EntityCurationDrawer
-                entity={selectedEntity}
-                sameScopeEntities={entities}
-                worldHub={hubForEntity(selectedEntity.id, selectedEntity.name, cognitionNodes)}
-                formatDate={formatDate}
-                onOpenEntity={(entityId) => openDetailDialog('entity', entityId)}
-                onOpenWorldHub={(hub) => openDetailDialog('world', worldGraphId(hub))}
-                onInvalidateEdge={(edge) => requestInvalidateEdge(edge)}
-                onPatchEntity={handlePatchEntity}
-                onMergeEntity={handleMergeEntity}
-                onSplitEntity={handleSplitEntity}
-              />
-            )}
-            {dialogType === 'edge' && selectedEdge && (
-              <div className="space-y-3 md:space-y-4">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <Badge
-                    variant={
-                      selectedEdge.resolution_state === 'contradicted'
-                        ? 'destructive'
-                        : (selectedEdge.resolution_state ?? 'active') === 'active'
-                          ? 'default'
-                          : 'outline'
-                    }
-                    className="text-xs"
-                  >
-                    {t(`aiMemory.edgeState_${selectedEdge.resolution_state || 'active'}`)}
-                  </Badge>
-                  {selectedEdge.edge_kind && (
-                    <Badge variant="outline" className="text-xs">
-                      {t(`aiMemory.edgeKind_${selectedEdge.edge_kind}`)}
-                    </Badge>
-                  )}
-                  {selectedEdge.slot_key && (
-                    <Badge variant="secondary" className="font-mono text-xs">
-                      {selectedEdge.slot_key}
-                    </Badge>
-                  )}
-                </div>
-                <div>
-                  <Label className="text-muted-foreground">{t('aiMemory.scopeKey')}</Label>
-                  <p className="font-mono text-sm">{selectedEdge.scope_key}</p>
-                </div>
-                <div>
-                  <Label className="text-muted-foreground">{t('aiMemory.fact')}</Label>
-                  <p className="mt-1 p-2 bg-muted/50 rounded text-sm whitespace-pre-wrap">
-                    {selectedEdge.fact}
-                  </p>
-                </div>
-                <div className="grid grid-cols-2 gap-3 md:gap-4">
-                  <div>
-                    <Label className="text-muted-foreground">{t('aiMemory.sourceEntity')}</Label>
-                    <p className="font-medium">
-                      {selectedEdge.source_entity?.name ?? selectedEdge.source_entity_id}
-                    </p>
-                    {selectedEdge.source_entity?.summary && (
-                      <p className="text-sm text-muted-foreground mt-1">
-                        {truncateText(selectedEdge.source_entity.summary, 100)}
-                      </p>
-                    )}
-                  </div>
-                  <div>
-                    <Label className="text-muted-foreground">{t('aiMemory.targetEntity')}</Label>
-                    <p className="font-medium">
-                      {selectedEdge.target_entity?.name ?? selectedEdge.target_entity_id}
-                    </p>
-                    {selectedEdge.target_entity?.summary && (
-                      <p className="text-sm text-muted-foreground mt-1">
-                        {truncateText(selectedEdge.target_entity.summary, 100)}
-                      </p>
-                    )}
-                  </div>
-                </div>
-                <div className="grid grid-cols-2 gap-3 md:gap-4 text-sm">
-                  <div>
-                    <Label className="text-muted-foreground">{t('aiMemory.validAt')}</Label>
-                    <p>{formatDate(selectedEdge.event_at || selectedEdge.valid_at)}</p>
-                  </div>
-                  {selectedEdge.invalid_at && (
-                    <div>
-                      <Label className="text-muted-foreground">{t('aiMemory.invalidAt')}</Label>
-                      <p className="text-destructive">{formatDate(selectedEdge.invalid_at)}</p>
-                    </div>
-                  )}
-                </div>
-              </div>
-            )}
-            {dialogType === 'world' && selectedWorldHub && (
-              <div className="space-y-3 md:space-y-4">
-                <div className="flex flex-wrap items-center gap-2">
-                  <Badge className="gap-1">
-                    <Globe className="w-3 h-3" />
-                    {t('aiMemory.legendWorld')}
-                  </Badge>
-                  {selectedWorldHub.source && (
-                    <Badge variant="outline">{selectedWorldHub.source}</Badge>
-                  )}
-                  {pluginFromWorldRef(selectedWorldHub.ref) && (
-                    <Badge variant="secondary">{pluginFromWorldRef(selectedWorldHub.ref)}</Badge>
-                  )}
-                </div>
-                <div>
-                  <Label className="text-muted-foreground">{t('aiMemory.name')}</Label>
-                  <p className="font-medium">{selectedWorldHub.title || selectedWorldHub.ref}</p>
-                </div>
-                <div>
-                  <Label className="text-muted-foreground">ref</Label>
-                  <p className="font-mono text-sm break-all">{selectedWorldHub.ref}</p>
-                </div>
-                {selectedWorldHub.summary && (
-                  <div>
-                    <Label className="text-muted-foreground">{t('aiMemory.summary')}</Label>
-                    <p className="mt-1 p-2 bg-muted/50 rounded text-sm whitespace-pre-wrap">
-                      {selectedWorldHub.summary}
-                    </p>
-                  </div>
-                )}
-                <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-                  <span>
-                    {t('aiMemory.scopeKey')}:{' '}
-                    {selectedWorldHub.scope_key || t('aiMemory.publicWorldScope')}
+            <div className="min-w-0 flex-1">
+              <DialogTitle className="truncate">{detailTitle(topFrame)}</DialogTitle>
+              {detailStack.length > 1 && (
+                <nav className="mt-1 flex min-w-0 items-center gap-1 overflow-hidden text-xs text-muted-foreground">
+                  {detailStack.slice(0, -1).map((frame) => (
+                    <Fragment key={frame.uid}>
+                      <button
+                        type="button"
+                        onClick={() => jumpToFrame(frame.uid)}
+                        title={detailTitle(frame)}
+                        className="max-w-[9rem] truncate rounded px-1 py-0.5 transition-colors hover:bg-accent hover:text-foreground"
+                      >
+                        {detailTitle(frame)}
+                      </button>
+                      <ChevronRight className="h-3 w-3 shrink-0 opacity-60" />
+                    </Fragment>
+                  ))}
+                  <span className="min-w-0 truncate text-foreground/80">
+                    {detailTitle(topFrame)}
                   </span>
-                  {selectedWorldHub.as_of && <span>as_of={selectedWorldHub.as_of}</span>}
-                </div>
-                <div className="space-y-2">
-                  <Label className="text-muted-foreground">{t('aiMemory.attachedArticles')}</Label>
-                  <CognitionAttachments
-                    attachments={selectedWorldHub.attachments ?? []}
-                    emptyText={t('aiMemory.noAttachments')}
-                    openLabel={t('aiMemory.openArticle')}
-                    writableLabel={t('aiMemory.articleWritable')}
-                    readonlyLabel={t('aiMemory.articleReadonly')}
+                </nav>
+              )}
+            </div>
+          </DialogHeader>
+          <DialogDescription className="sr-only">{t('aiMemory.detailAriaDesc')}</DialogDescription>
+          <div className="flex min-h-0 flex-1 flex-col overflow-y-auto md:flex-row md:overflow-hidden">
+            {topFrame?.loading && !topFrame.data ? (
+              <div className="flex flex-1 items-center justify-center gap-2 p-8 text-sm text-muted-foreground">
+                <Loader2 className="h-4 w-4 animate-spin" />
+                {t('common.loading')}
+              </div>
+            ) : (
+              <>
+                {topFrame?.kind === 'episode' && topFrame.data && (
+                  <EpisodeDetailView
+                    episode={topFrame.data}
+                    scope={scopeByKey.get(topFrame.data.scope_key)}
+                    hints={speakerHints}
+                    onOpenEntity={(entityId) => void openDetailDialog('entity', entityId)}
                   />
-                </div>
-              </div>
-            )}
-            {dialogType === 'thread' && selectedThreadDetail && (
-              <div className="space-y-3 md:space-y-4">
-                <div>
-                  <Label className="text-muted-foreground">{t('aiMemory.scopeKey')}</Label>
-                  <p className="font-mono text-sm">{selectedThreadDetail.scope_key}</p>
-                </div>
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <Label className="text-muted-foreground">{t('aiMemory.title')}</Label>
-                    <p className="font-medium text-base">
-                      {selectedThreadDetail.title || selectedThreadDetail.id}
-                    </p>
+                )}
+                {topFrame?.kind === 'thread' && topFrame.data && (
+                  <ThreadDetailView
+                    thread={topFrame.data}
+                    scope={scopeByKey.get(topFrame.data.scope_key)}
+                    hints={speakerHints}
+                    onOpenEpisode={(episodeId) => void openDetailDialog('episode', episodeId)}
+                    onOpenEntity={(entityId) => void openDetailDialog('entity', entityId)}
+                  />
+                )}
+                {topFrame?.kind === 'entity' && topFrame.data && (
+                  <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6">
+                    <EntityCurationDrawer
+                      entity={topFrame.data}
+                      sameScopeEntities={entities}
+                      worldHub={hubForEntity(topFrame.data.id, topFrame.data.name, cognitionNodes)}
+                      formatDate={formatDate}
+                      onOpenEntity={(entityId) => void openDetailDialog('entity', entityId)}
+                      onOpenWorldHub={(hub) => void openDetailDialog('world', worldGraphId(hub))}
+                      onOpenEpisode={(episodeId) => void openDetailDialog('episode', episodeId)}
+                      onInvalidateEdge={(edge) => requestInvalidateEdge(edge)}
+                      onPatchEntity={handlePatchEntity}
+                      onMergeEntity={handleMergeEntity}
+                      onSplitEntity={handleSplitEntity}
+                    />
                   </div>
-                  <div className="flex items-center gap-2">
-                    <Badge variant="outline" className="text-xs">
-                      {t('aiMemory.milestones')}{' '}
-                      {selectedThreadDetail.milestones?.length ??
-                        selectedThreadDetail.milestone_count}
-                    </Badge>
-                    <Badge
-                      variant={selectedThreadDetail.status === 'active' ? 'default' : 'secondary'}
-                      className="text-xs"
-                    >
-                      {selectedThreadDetail.status === 'active' ||
-                      selectedThreadDetail.status === 'dormant' ||
-                      selectedThreadDetail.status === 'archived'
-                        ? t(`aiMemory.threadStatus_${selectedThreadDetail.status}`)
-                        : selectedThreadDetail.status}
-                    </Badge>
-                  </div>
-                </div>
-                {selectedThreadDetail.participants &&
-                  selectedThreadDetail.participants.length > 0 && (
+                )}
+                {topFrame?.kind === 'edge' && topFrame.data && (
+                  <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4 sm:p-6 md:space-y-4">
                     <div className="flex flex-wrap items-center gap-1.5">
-                      {selectedThreadDetail.participants.map((p) => (
-                        <span
-                          key={p.user_id}
-                          title={`${p.name} (${p.user_id})`}
-                          className="inline-flex items-center gap-1.5 rounded-full border border-border/50 bg-muted/30 pl-0.5 pr-2 py-0.5 text-xs text-muted-foreground"
-                        >
-                          <ParticipantAvatar name={p.name || p.user_id} avatarUrl={p.avatar_url} />
-                          <span className="max-w-[110px] truncate">{p.name}</span>
-                        </span>
-                      ))}
-                    </div>
-                  )}
-                {selectedThreadDetail.summary && (
-                  <div>
-                    <Label className="text-muted-foreground">{t('aiMemory.summary')}</Label>
-                    <p className="mt-1 p-2.5 bg-muted/50 rounded-md text-sm whitespace-pre-wrap">
-                      {selectedThreadDetail.summary}
-                    </p>
-                  </div>
-                )}
-                {selectedThreadDetail.aliases && selectedThreadDetail.aliases.length > 0 && (
-                  <div>
-                    <Label className="text-muted-foreground">{t('aiMemory.aliases')}</Label>
-                    <div className="flex flex-wrap gap-1.5 mt-1">
-                      {selectedThreadDetail.aliases.map((alias) => (
-                        <Badge key={alias} variant="outline" className="text-xs">
-                          {alias}
+                      <Badge
+                        variant={
+                          edgeDetail.resolution_state === 'contradicted'
+                            ? 'destructive'
+                            : (edgeDetail.resolution_state ?? 'active') === 'active'
+                              ? 'default'
+                              : 'outline'
+                        }
+                        className="text-xs"
+                      >
+                        {t(`aiMemory.edgeState_${edgeDetail.resolution_state || 'active'}`)}
+                      </Badge>
+                      {edgeDetail.edge_kind && (
+                        <Badge variant="outline" className="text-xs">
+                          {t(`aiMemory.edgeKind_${edgeDetail.edge_kind}`)}
                         </Badge>
-                      ))}
-                    </div>
-                  </div>
-                )}
-                <div className="grid grid-cols-2 gap-3 text-sm">
-                  <div>
-                    <Label className="text-muted-foreground">{t('aiMemory.firstAt')}</Label>
-                    <p className="font-mono text-xs">{formatDate(selectedThreadDetail.first_at)}</p>
-                  </div>
-                  <div>
-                    <Label className="text-muted-foreground">{t('aiMemory.lastAt')}</Label>
-                    <p className="font-mono text-xs">{formatDate(selectedThreadDetail.last_at)}</p>
-                  </div>
-                </div>
-                {selectedThreadDetail.milestones && selectedThreadDetail.milestones.length > 0 && (
-                  <div>
-                    <Label className="text-muted-foreground">
-                      {t('aiMemory.threadMilestones')}
-                    </Label>
-                    <div className="space-y-1.5 mt-1.5 max-h-56 overflow-y-auto">
-                      {selectedThreadDetail.milestones.map((m) => (
-                        <div
-                          key={m.id}
-                          className="rounded-md border border-border/40 p-2 text-sm flex items-start gap-2"
-                        >
-                          <span className="text-[11px] font-mono text-muted-foreground whitespace-nowrap mt-0.5">
-                            {formatDate(m.event_at || m.valid_at)}
-                          </span>
-                          <span className="min-w-0 flex-1">{m.fact}</span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-                {selectedThreadDetail.entities && selectedThreadDetail.entities.length > 0 && (
-                  <div>
-                    <Label className="text-muted-foreground">{t('aiMemory.threadEntities')}</Label>
-                    <div className="flex flex-wrap gap-1.5 mt-1.5">
-                      {selectedThreadDetail.entities.map((ent) => (
-                        <Badge
-                          key={ent.id}
-                          variant="outline"
-                          className="text-xs cursor-pointer hover:bg-muted"
-                          onClick={() => openDetailDialog('entity', ent.id)}
-                        >
-                          {ent.name}
+                      )}
+                      {edgeDetail.slot_key && (
+                        <Badge variant="secondary" className="font-mono text-xs">
+                          {edgeDetail.slot_key}
                         </Badge>
-                      ))}
+                      )}
                     </div>
-                  </div>
-                )}
-                {selectedThreadDetail.episodes && selectedThreadDetail.episodes.length > 0 && (
-                  <div>
-                    <Label className="text-muted-foreground">{t('aiMemory.threadEpisodes')}</Label>
-                    <div className="space-y-1.5 mt-1.5 max-h-48 overflow-y-auto">
-                      {selectedThreadDetail.episodes.map((ep) => (
-                        <div
-                          key={ep.id}
-                          className="rounded-md border border-border/40 p-2 text-sm cursor-pointer hover:bg-muted/40 transition-colors"
-                          onClick={() => openDetailDialog('episode', ep.id)}
-                        >
-                          <p className="text-[11px] font-mono text-muted-foreground mb-0.5">
-                            {formatDate(ep.valid_at)}
+                    <div>
+                      <Label className="text-muted-foreground">{t('aiMemory.scopeKey')}</Label>
+                      <p className="font-mono text-sm">{edgeDetail.scope_key}</p>
+                    </div>
+                    <div>
+                      <Label className="text-muted-foreground">{t('aiMemory.fact')}</Label>
+                      <p className="mt-1 p-2 bg-muted/50 rounded text-sm whitespace-pre-wrap">
+                        {edgeDetail.fact}
+                      </p>
+                    </div>
+                    <div className="grid grid-cols-2 gap-3 md:gap-4">
+                      <div>
+                        <Label className="text-muted-foreground">
+                          {t('aiMemory.sourceEntity')}
+                        </Label>
+                        <p className="font-medium">
+                          {edgeDetail.source_entity?.name ?? edgeDetail.source_entity_id}
+                        </p>
+                        {edgeDetail.source_entity?.summary && (
+                          <p className="text-sm text-muted-foreground mt-1">
+                            {truncateText(edgeDetail.source_entity.summary, 100)}
                           </p>
-                          <p className="whitespace-pre-wrap break-words">
-                            {truncateText(ep.content, 200)}
+                        )}
+                      </div>
+                      <div>
+                        <Label className="text-muted-foreground">
+                          {t('aiMemory.targetEntity')}
+                        </Label>
+                        <p className="font-medium">
+                          {edgeDetail.target_entity?.name ?? edgeDetail.target_entity_id}
+                        </p>
+                        {edgeDetail.target_entity?.summary && (
+                          <p className="text-sm text-muted-foreground mt-1">
+                            {truncateText(edgeDetail.target_entity.summary, 100)}
                           </p>
+                        )}
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-2 gap-3 md:gap-4 text-sm">
+                      <div>
+                        <Label className="text-muted-foreground">{t('aiMemory.validAt')}</Label>
+                        <p>{formatDate(edgeDetail.event_at || edgeDetail.valid_at)}</p>
+                      </div>
+                      {edgeDetail.invalid_at && (
+                        <div>
+                          <Label className="text-muted-foreground">{t('aiMemory.invalidAt')}</Label>
+                          <p className="text-destructive">{formatDate(edgeDetail.invalid_at)}</p>
                         </div>
-                      ))}
+                      )}
                     </div>
                   </div>
                 )}
-              </div>
+                {topFrame?.kind === 'world' && topFrame.data && (
+                  <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4 sm:p-6 md:space-y-4">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Badge className="gap-1">
+                        <Globe className="w-3 h-3" />
+                        {t('aiMemory.legendWorld')}
+                      </Badge>
+                      {worldHubDetail.source && (
+                        <Badge variant="outline">{worldHubDetail.source}</Badge>
+                      )}
+                      {pluginFromWorldRef(worldHubDetail.ref) && (
+                        <Badge variant="secondary">{pluginFromWorldRef(worldHubDetail.ref)}</Badge>
+                      )}
+                    </div>
+                    <div>
+                      <Label className="text-muted-foreground">{t('aiMemory.name')}</Label>
+                      <p className="font-medium">{worldHubDetail.title || worldHubDetail.ref}</p>
+                    </div>
+                    <div>
+                      <Label className="text-muted-foreground">ref</Label>
+                      <p className="font-mono text-sm break-all">{worldHubDetail.ref}</p>
+                    </div>
+                    {worldHubDetail.summary && (
+                      <div>
+                        <Label className="text-muted-foreground">{t('aiMemory.summary')}</Label>
+                        <p className="mt-1 p-2 bg-muted/50 rounded text-sm whitespace-pre-wrap">
+                          {worldHubDetail.summary}
+                        </p>
+                      </div>
+                    )}
+                    <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+                      <span>
+                        {t('aiMemory.scopeKey')}:{' '}
+                        {worldHubDetail.scope_key || t('aiMemory.publicWorldScope')}
+                      </span>
+                      {worldHubDetail.as_of && <span>as_of={worldHubDetail.as_of}</span>}
+                    </div>
+                    <div className="space-y-2">
+                      <Label className="text-muted-foreground">
+                        {t('aiMemory.attachedArticles')}
+                      </Label>
+                      <CognitionAttachments
+                        attachments={worldHubDetail.attachments ?? []}
+                        emptyText={t('aiMemory.noAttachments')}
+                        openLabel={t('aiMemory.openArticle')}
+                        writableLabel={t('aiMemory.articleWritable')}
+                        readonlyLabel={t('aiMemory.articleReadonly')}
+                      />
+                    </div>
+                  </div>
+                )}
+              </>
             )}
           </div>
         </DialogContent>

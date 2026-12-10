@@ -32,6 +32,7 @@ import { Switch } from '@/components/ui/switch';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
 import { CognitionAttachments } from '@/components/cognition/CognitionAttachments';
+import { ConversationView } from '@/components/memory/ConversationView';
 import type {
   CognitionNode,
   MemoryEntity,
@@ -49,6 +50,7 @@ interface EntityCurationDrawerProps {
   formatDate: (s: string | null | undefined) => string;
   onOpenEntity: (entityId: string) => void;
   onOpenWorldHub: (hub: CognitionNode) => void;
+  onOpenEpisode?: (episodeId: string) => void;
   onInvalidateEdge: (edge: MemoryEntityEdge) => void;
   onPatchEntity: (
     entityId: string,
@@ -79,6 +81,7 @@ export function EntityCurationDrawer({
   formatDate,
   onOpenEntity,
   onOpenWorldHub,
+  onOpenEpisode,
   onInvalidateEdge,
   onPatchEntity,
   onMergeEntity,
@@ -137,6 +140,13 @@ export function EntityCurationDrawer({
   const aliases = entity.aliases ?? [];
   const pendingAliases = entity.pending_aliases ?? [];
   const entityEpisodes = entity.episodes ?? [];
+  const episodeHints = useMemo(
+    () =>
+      entity.user_id
+        ? [{ userId: entity.user_id, name: entity.name, avatarUrl: entity.avatar_url }]
+        : [],
+    [entity.user_id, entity.name, entity.avatar_url],
+  );
 
   const hasMergePeers = useMemo(
     () =>
@@ -791,9 +801,24 @@ export function EntityCurationDrawer({
             </p>
           ) : (
             entityEpisodes.map((ep) => (
-              <div key={ep.id} className="rounded-lg border border-border/50 p-3 space-y-1.5">
-                <p className="text-sm whitespace-pre-wrap break-words">{ep.content}</p>
-                <p className="text-[11px] text-muted-foreground">{formatDate(ep.valid_at)}</p>
+              <div key={ep.id} className="rounded-lg border border-border/50 p-3 space-y-2">
+                <div className="flex min-w-0 items-center gap-2">
+                  <span className="min-w-0 flex-1 truncate text-[11px] text-muted-foreground">
+                    {formatDate(ep.valid_at)}
+                  </span>
+                  {onOpenEpisode && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="h-7 shrink-0 gap-1 px-2 text-xs"
+                      onClick={() => onOpenEpisode(ep.id)}
+                    >
+                      {t('aiMemory.openEpisodeDetail')}
+                      <ChevronRight className="h-3.5 w-3.5" />
+                    </Button>
+                  )}
+                </div>
+                <ConversationView content={ep.content} hints={episodeHints} collapsedCount={4} />
               </div>
             ))
           )}
