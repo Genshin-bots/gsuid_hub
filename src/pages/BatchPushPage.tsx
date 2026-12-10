@@ -130,7 +130,9 @@ const TYPE_USER = 'user';
 const SEARCH_DEBOUNCE_MS = 200;
 // 后端单页大小：与 backend message_api.py 默认 limit 对齐；想再大可调到 1000。
 const PAGE_SIZE = 200;
-// 单行估算高度（含 padding/border）。h-9 checkbox + Badge + 文字行 ≈ 36px。
+// 首屏估算高度：与行内 `min-h-9`（2.25rem = 36px）对齐。
+// 真实高度由 measureElement 测量；测量值只用于定位，绝不回写到 style.height，
+// 否则高度自增会形成 measure → notify → re-render → measure 的死循环（React #185）。
 const ROW_ESTIMATE_PX = 36;
 const VIRTUAL_LIST_HEIGHT_PX = 360; // h-90
 
@@ -653,10 +655,6 @@ export default function BatchPushPage() {
     // value 是后端拼接的稳定字符串（g:<id>|<bot_id> / u:<id>|<bot_id> / ALLGROUP），
     // 跨分页/筛选切换时也不会变，可作为稳定 key 让 React 复用节点。
     getItemKey: (i) => items[i]?.value ?? `__missing_${i}`,
-    measureElement:
-      typeof window !== 'undefined' && 'ResizeObserver' in window
-        ? (el) => el.getBoundingClientRect().height
-        : undefined,
   });
 
   const submit = async () => {
@@ -974,16 +972,15 @@ export default function BatchPushPage() {
                           <label
                             key={it.value}
                             data-index={vi.index}
-                            ref={(node) => rowVirtualizer.measureElement(node)}
+                            ref={rowVirtualizer.measureElement}
                             style={{
                               position: 'absolute',
                               top: 0,
                               left: 0,
                               right: 0,
-                              height: vi.size,
                               transform: `translateY(${vi.start}px)`,
                             }}
-                            className="flex items-center gap-2 px-3 cursor-pointer text-sm hover:bg-accent/40 border-b border-border/20"
+                            className="flex min-h-9 items-center gap-2 px-3 cursor-pointer text-sm hover:bg-accent/40 border-b border-border/20"
                           >
                             <Checkbox
                               checked={selectedTargets.has(it.value)}
