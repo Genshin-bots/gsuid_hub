@@ -25,9 +25,9 @@ function detectChromium(): boolean {
 const GLASS_SELECTOR =
   '.glass-card, .floating-sidebar, .glass-sidebar, .tab-segment-row, .glass-float, .searchable-menu-panel';
 const ANCESTOR_GLASS_SELECTOR = `${GLASS_SELECTOR}, .glass-card-flat, [role="dialog"], [role="alertdialog"]`;
-/* 仅页头等独立玻璃按钮：位于卡片/侧栏内部的按钮不再二次重采样 */
+/* 仅页头等独立玻璃按钮：位于卡片/侧栏内部或已走 WebGL2 玻璃层的按钮不再二次重采样 */
 const BUTTON_SELECTOR =
-  'button.bg-primary:not(.button-solid):not([role="tab"]):not([data-sidebar="menu-button"]):not(.tab-segment-row *):not(.select-tile), :is(button, a, .header-outline-control)[class~="bg-background"]:not([role="combobox"], .ui-field-trigger, .ui-input, .ui-select-trigger):not([data-sidebar="menu-button"]):not(.tab-segment-row *):not(.select-tile)';
+  'button.bg-primary:not(.button-solid):not([data-glass-host]):not([role="tab"]):not([data-sidebar="menu-button"]):not(.tab-segment-row *):not(.select-tile), :is(button, a, .header-outline-control)[class~="bg-background"]:not([data-glass-host]):not([role="combobox"], .ui-field-trigger, .ui-input, .ui-select-trigger):not([data-sidebar="menu-button"]):not(.tab-segment-row *):not(.select-tile)';
 const TARGET_SELECTOR = `${GLASS_SELECTOR}, ${BUTTON_SELECTOR}`;
 /* 视口内折射目标上限：配合 IntersectionObserver 剔除离屏卡片，控制在低 GPU 负载 */
 const MAX_TARGETS = 20;

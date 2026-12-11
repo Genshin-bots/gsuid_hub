@@ -126,17 +126,20 @@ function LayoutContent() {
       {/* 壁纸。光感/液态的模糊画在这层静态 filter 上，结果可被缓存。 */}
       <div className="pointer-events-none fixed inset-0 z-[-10] overflow-hidden" aria-hidden="true">
         {isImage && isVideoBackgroundUrl(backgroundImage) ? (
-          <BgMedia
-            url={backgroundImage}
-            className="absolute inset-0 h-full w-full"
-            style={{
-              filter: `blur(calc(var(--background-blur, ${backgroundBlur}px) + ${frostBlur}px))`,
-              transform: 'scale(1.08)',
-              transition: 'filter 0.15s ease-out',
-            }}
-          />
+          <div data-app-wallpaper="" className="absolute inset-0 h-full w-full">
+            <BgMedia
+              url={backgroundImage}
+              className="h-full w-full"
+              style={{
+                filter: `blur(calc(var(--background-blur, ${backgroundBlur}px) + ${frostBlur}px))`,
+                transform: 'scale(1.08)',
+                transition: 'filter 0.15s ease-out',
+              }}
+            />
+          </div>
         ) : (
           <div
+            data-app-wallpaper=""
             style={{
               ...getBackgroundStyle(),
               position: 'absolute',

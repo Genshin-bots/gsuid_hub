@@ -1,4 +1,7 @@
-import { useEffect, useRef } from 'react';
+import { lazy, Suspense, useEffect, useRef, type RefObject } from 'react';
+import { useOptionalThemeStyle } from '@/contexts/ThemeContext';
+
+const LazyLiquidSegmentGlassLens = lazy(() => import('@/lib/liquidGlass/LiquidSegmentGlassLens'));
 
 type Box = { x: number; y: number; w: number; h: number };
 
@@ -133,16 +136,11 @@ function writeSpringMove(el: HTMLElement, fromBox: Box, toBox: Box) {
   animation.addEventListener('cancel', clearLift);
 }
 
-/**
- * 分段选中高亮胶囊：
- * - 组内直接点击切换：左右滑动
- * - 切换外部页签/页面呈现：原地轻快弹动
- */
-export function LiquidSegmentThumb({
+function ClassicSegmentThumb({
   containerRef,
   activeSelector,
 }: {
-  containerRef: React.RefObject<HTMLElement | null>;
+  containerRef: RefObject<HTMLElement | null>;
   activeSelector: string;
 }) {
   const thumbRef = useRef<HTMLSpanElement>(null);
@@ -282,4 +280,34 @@ export function LiquidSegmentThumb({
   return (
     <span ref={thumbRef} aria-hidden className="liquid-segment-thumb" style={{ opacity: 0 }} />
   );
+}
+
+/**
+ * 分段选中高亮胶囊：
+ * - 非液态主题（纯色 / 毛玻璃 / 光感）或 `lens={false}`（如大尺寸主题切换瓷砖）：
+ *   使用轻量 GPU transform 滑动半透明玻璃底板，60fps 零卡顿、实时跟随全站主题切换
+ * - 液态玻璃主题紧凑分段器（TabButtonGroup / MobileTabBar）：
+ *   按需懒加载 WebGL2 弹簧色散放大镜透镜（支持长按膨胀与拖拽切换）
+ */
+export function LiquidSegmentThumb({
+  containerRef,
+  activeSelector,
+  lens = true,
+}: {
+  containerRef: RefObject<HTMLElement | null>;
+  activeSelector: string;
+  /** 是否在液态主题下启用 WebGL2 放大镜透镜（大尺寸主题切换瓷砖传 false，避免与整页重排冲突） */
+  lens?: boolean;
+}) {
+  const themeStyle = useOptionalThemeStyle();
+  if (lens && themeStyle?.style === 'liquid') {
+    return (
+      <Suspense
+        fallback={<span aria-hidden className="liquid-segment-thumb" style={{ opacity: 0 }} />}
+      >
+        <LazyLiquidSegmentGlassLens containerRef={containerRef} activeSelector={activeSelector} />
+      </Suspense>
+    );
+  }
+  return <ClassicSegmentThumb containerRef={containerRef} activeSelector={activeSelector} />;
 }

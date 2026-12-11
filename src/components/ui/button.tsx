@@ -3,11 +3,14 @@ import { Slot } from '@radix-ui/react-slot';
 import { cva, type VariantProps } from 'class-variance-authority';
 
 import { cn } from '@/lib/utils';
+import { useOptionalThemeStyle } from '@/contexts/ThemeContext';
 import {
   asHoverIcon,
   hoverIconGroupClass,
   SidebarHoverIcon,
 } from '@/components/layout/SidebarHoverIcon';
+
+const LazyLiquidButtonGlass = React.lazy(() => import('@/lib/liquidGlass/LiquidButtonGlass'));
 
 const buttonVariants = cva(
   'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0',
@@ -90,7 +93,12 @@ function hasContinuousAnimation(className?: string): boolean {
 
 const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
   ({ className, variant, size, asChild = false, iconMotion = true, children, ...props }, ref) => {
-    const Comp = asChild ? Slot : 'button';
+    const themeStyle = useOptionalThemeStyle();
+    const enableLiquidGlass =
+      themeStyle?.style === 'liquid' &&
+      !asChild &&
+      (variant === undefined || variant === 'default' || variant === 'destructive') &&
+      !/\b(button-solid|overflow-hidden)\b/.test(className ?? '');
 
     /**
      * 处理单个 React 元素（图标动效 / 递归进 DOM·Fragment 子树）。
@@ -159,9 +167,26 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
       content = processChildren(children);
     }
 
+    if (asChild) {
+      return (
+        <Slot
+          data-slot="button"
+          className={cn(
+            buttonVariants({ variant, size, className }),
+            iconMotion && hoverIconGroupClass,
+          )}
+          ref={ref}
+          {...props}
+        >
+          {content}
+        </Slot>
+      );
+    }
+
     return (
-      <Comp
+      <button
         data-slot="button"
+        data-glass-host={enableLiquidGlass ? '' : undefined}
         className={cn(
           buttonVariants({ variant, size, className }),
           iconMotion && hoverIconGroupClass,
@@ -169,8 +194,17 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
         ref={ref}
         {...props}
       >
+        {enableLiquidGlass && (
+          <React.Suspense fallback={null}>
+            <LazyLiquidButtonGlass
+              material="tinted"
+              swell={!props.disabled}
+              pull={!props.disabled && size !== 'sm' && size !== 'icon'}
+            />
+          </React.Suspense>
+        )}
         {content}
-      </Comp>
+      </button>
     );
   },
 );

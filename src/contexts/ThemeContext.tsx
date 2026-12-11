@@ -1214,12 +1214,22 @@ export function useThemeStyle() {
   return context;
 }
 
+/** 供基础 UI 控件安全读取主题风格：脱离 ThemeProvider（如单元测试）时返回 null 而不抛错 */
+export function useOptionalThemeStyle() {
+  return useContext(ThemeStyleContext) ?? null;
+}
+
 export function useThemeColor() {
   const context = useContext(ThemeColorContext);
   if (context === undefined) {
     throw new Error('useThemeColor must be used within a ThemeProvider');
   }
   return context;
+}
+
+/** 供基础 UI 控件安全读取主题色：脱离 ThemeProvider 时返回 null 而不抛错 */
+export function useOptionalThemeColor() {
+  return useContext(ThemeColorContext) ?? null;
 }
 
 export function useThemeBackground() {

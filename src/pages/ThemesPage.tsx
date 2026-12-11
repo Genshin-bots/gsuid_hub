@@ -127,6 +127,13 @@ const imagePresets: WallpaperPreset[] = [
 // 渐变预设背景
 const gradientPresets: WallpaperPreset[] = [
   {
+    id: 'crimsonGrid',
+    name: 'themes.gradientCrimsonGrid',
+    // iOS 暗黑光影风格：大面积纯正曜石黑基底 + 局部克制的立体绯红光团（亮心→饱和正红→迅速融黑）+ 冷静精密双层光学网格，极致衬托液态玻璃折射与高光
+    value:
+      'linear-gradient(180deg, rgba(0, 0, 0, 0.14) 0%, transparent 26%, transparent 74%, rgba(0, 0, 0, 0.32) 100%), radial-gradient(ellipse 30% 34% at 74% 28%, rgba(255, 130, 118, 0.48) 0%, rgba(242, 22, 54, 0.38) 24%, rgba(140, 8, 28, 0.14) 52%, transparent 74%), radial-gradient(ellipse 26% 30% at 24% 78%, rgba(235, 24, 58, 0.42) 0%, rgba(125, 8, 28, 0.15) 45%, transparent 70%), radial-gradient(ellipse 16% 18% at 12% 16%, rgba(255, 48, 78, 0.22) 0%, transparent 68%), radial-gradient(circle 1.2px at 0 0, rgba(255, 255, 255, 0.22) 0%, transparent 100%) 0 0 / 48px 48px, linear-gradient(to right, rgba(255, 255, 255, 0.085) 1px, transparent 1px) 0 0 / 192px 192px, linear-gradient(to bottom, rgba(255, 255, 255, 0.085) 1px, transparent 1px) 0 0 / 192px 192px, linear-gradient(to right, rgba(255, 255, 255, 0.048) 1px, transparent 1px) 0 0 / 48px 48px, linear-gradient(to bottom, rgba(255, 255, 255, 0.048) 1px, transparent 1px) 0 0 / 48px 48px, linear-gradient(160deg, #040406 0%, #08080b 52%, #030305 100%)',
+  },
+  {
     id: 'gradient1',
     name: 'themes.auroraPurple',
     value: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
@@ -603,8 +610,14 @@ export default function ThemesPage() {
     }
   };
 
+  // 黑红光影网格置顶便于一键展示液态玻璃，其后为实景/渐变/动漫预设
   const allBgPresets = useMemo(
-    () => [...imagePresets, ...gradientPresets, ...animeWallpaperPresets],
+    () => [
+      gradientPresets[0],
+      ...imagePresets,
+      ...gradientPresets.slice(1),
+      ...animeWallpaperPresets,
+    ],
     [],
   );
   const allPresetValues = useMemo(() => allBgPresets.map((p) => p.value), [allBgPresets]);

@@ -1894,9 +1894,9 @@ html:not([data-lg-refraction="on"])
  * 主色钮是染色玻璃：半透明主色渐变 + 顶部内光 + 主色软影，无白描边、不跳动。
  * ============================================================================ */
 [data-style="liquid"]
-button.bg-primary:not(.button-solid):not([role="tab"]):not([data-sidebar="menu-button"]):not(
-  .tab-segment-row *
-):not(.select-tile) {
+button.bg-primary:not(.button-solid):not([data-glass-host]):not([role="tab"]):not(
+  [data-sidebar="menu-button"]
+):not(.tab-segment-row *):not(.select-tile) {
   background: linear-gradient(
     180deg,
     hsl(var(--primary) / 0.92),
@@ -1916,14 +1916,14 @@ button.bg-primary:not(.button-solid):not([role="tab"]):not([data-sidebar="menu-b
 }
 
 [data-preset="shadcn"][data-style="liquid"]
-  button.bg-primary:not(.button-solid):not([role="tab"]):not([data-sidebar="menu-button"]):not(
-    .tab-segment-row *
-  ):not(.select-tile),
+  button.bg-primary:not(.button-solid):not([data-glass-host]):not([role="tab"]):not(
+    [data-sidebar="menu-button"]
+  ):not(.tab-segment-row *):not(.select-tile),
 [data-preset="shadcn"]
   [data-style="liquid"]
-  button.bg-primary:not(.button-solid):not([role="tab"]):not([data-sidebar="menu-button"]):not(
-    .tab-segment-row *
-  ):not(.select-tile) {
+  button.bg-primary:not(.button-solid):not([data-glass-host]):not([role="tab"]):not(
+    [data-sidebar="menu-button"]
+  ):not(.tab-segment-row *):not(.select-tile) {
   background: linear-gradient(
     180deg,
     hsl(var(--primary) / 0.92),
@@ -1940,9 +1940,9 @@ button.bg-primary:not(.button-solid):not([role="tab"]):not([data-sidebar="menu-b
 }
 
 [data-style="liquid"]
-  button.bg-primary:not(.button-solid):not([role="tab"]):not([data-sidebar="menu-button"]):not(
-    .tab-segment-row *
-  ):not(.select-tile):hover {
+  button.bg-primary:not(.button-solid):not([data-glass-host]):not([role="tab"]):not(
+    [data-sidebar="menu-button"]
+  ):not(.tab-segment-row *):not(.select-tile):hover {
   filter: brightness(1.06);
   box-shadow:
     inset 0 1px 0 0 rgba(255, 255, 255, 0.45),
@@ -1951,9 +1951,9 @@ button.bg-primary:not(.button-solid):not([role="tab"]):not([data-sidebar="menu-b
 
 /* 按压：整体提亮 + 内光晕，像被点亮，不做位移动画 */
 [data-style="liquid"]
-button.bg-primary:not(.button-solid):not([role="tab"]):not([data-sidebar="menu-button"]):not(
-  .tab-segment-row *
-):not(.select-tile):active {
+button.bg-primary:not(.button-solid):not([data-glass-host]):not([role="tab"]):not(
+  [data-sidebar="menu-button"]
+):not(.tab-segment-row *):not(.select-tile):active {
   filter: brightness(1.1);
   box-shadow:
     inset 0 1px 0 0 rgba(255, 255, 255, 0.5),
@@ -1962,14 +1962,14 @@ button.bg-primary:not(.button-solid):not([role="tab"]):not([data-sidebar="menu-b
 }
 
 .dark[data-style="liquid"]
-  button.bg-primary:not(.button-solid):not([role="tab"]):not([data-sidebar="menu-button"]):not(
-    .tab-segment-row *
-  ):not(.select-tile),
+  button.bg-primary:not(.button-solid):not([data-glass-host]):not([role="tab"]):not(
+    [data-sidebar="menu-button"]
+  ):not(.tab-segment-row *):not(.select-tile),
 .dark
   [data-style="liquid"]
-  button.bg-primary:not(.button-solid):not([role="tab"]):not([data-sidebar="menu-button"]):not(
-    .tab-segment-row *
-  ):not(.select-tile) {
+  button.bg-primary:not(.button-solid):not([data-glass-host]):not([role="tab"]):not(
+    [data-sidebar="menu-button"]
+  ):not(.tab-segment-row *):not(.select-tile) {
   background: linear-gradient(
     180deg,
     hsl(var(--primary) / 0.95),
@@ -3316,8 +3316,10 @@ html[data-style] [role="tab"][data-state="active"] * {
 /* 2. 界面上方操作区的按钮（Toolbar / Header 按钮 / 与分段同高的控件） */
 /* 2.1 主色按钮（如 [保存为预设]） */
 :is(.page-pinned-toolbar, .page-pinned-header, .header-action-row)
-button.bg-primary:not(.tab-segment-row *):not(.select-tile),
-button.bg-primary.toolbar-control:not(.tab-segment-row *):not(.select-tile) {
+button.bg-primary:not(.tab-segment-row *):not(.select-tile):not([data-glass-ready]),
+button.bg-primary.toolbar-control:not(.tab-segment-row *):not(.select-tile):not(
+  [data-glass-ready]
+) {
   box-shadow:
     var(--tw-ring-offset-shadow, 0 0 #0000),
     var(--tw-ring-shadow, 0 0 #0000),
@@ -3327,8 +3329,11 @@ button.bg-primary.toolbar-control:not(.tab-segment-row *):not(.select-tile) {
 
 .dark
   :is(.page-pinned-toolbar, .page-pinned-header, .header-action-row)
-  button.bg-primary:not(.tab-segment-row *):not(.select-tile),
-.dark button.bg-primary.toolbar-control:not(.tab-segment-row *):not(.select-tile) {
+  button.bg-primary:not(.tab-segment-row *):not(.select-tile):not([data-glass-ready]),
+.dark
+  button.bg-primary.toolbar-control:not(.tab-segment-row *):not(.select-tile):not(
+    [data-glass-ready]
+  ) {
   box-shadow:
     var(--tw-ring-offset-shadow, 0 0 #0000),
     var(--tw-ring-shadow, 0 0 #0000),
@@ -3339,15 +3344,20 @@ button.bg-primary.toolbar-control:not(.tab-segment-row *):not(.select-tile) {
 }
 
 :is(.page-pinned-toolbar, .page-pinned-header, .header-action-row)
-  button.bg-primary:not(.tab-segment-row *):not(.select-tile):hover,
-button.bg-primary.toolbar-control:not(.tab-segment-row *):not(.select-tile):hover {
+  button.bg-primary:not(.tab-segment-row *):not(.select-tile):not([data-glass-ready]):hover,
+button.bg-primary.toolbar-control:not(.tab-segment-row *):not(.select-tile):not(
+  [data-glass-ready]
+):hover {
   filter: brightness(1.06);
 }
 
 .dark
   :is(.page-pinned-toolbar, .page-pinned-header, .header-action-row)
-  button.bg-primary:not(.tab-segment-row *):not(.select-tile):hover,
-.dark button.bg-primary.toolbar-control:not(.tab-segment-row *):not(.select-tile):hover {
+  button.bg-primary:not(.tab-segment-row *):not(.select-tile):not([data-glass-ready]):hover,
+.dark
+  button.bg-primary.toolbar-control:not(.tab-segment-row *):not(.select-tile):not(
+    [data-glass-ready]
+  ):hover {
   box-shadow:
     var(--tw-ring-offset-shadow, 0 0 #0000),
     var(--tw-ring-shadow, 0 0 #0000),
@@ -6045,4 +6055,160 @@ html[data-style="liquid"]
 .seg-md hr {
   margin: 0.6em 0;
   border-color: hsl(var(--border));
+}
+
+/* ============================================================================
+ * Liquid Glass WebGL2 交互层（仅 data-style="liquid" 生效，零影响其他三套主题）
+ * - 分段器 / 底部导航 / 瓷砖选择：静止态 DOM 玻璃胶囊 + 滑行/按压/拖拽态 WebGL2 色散透镜
+ * - Switch / Checkbox：WebGL2 画布接管后隐去原 DOM 底色与圆点，加载前/无 WebGL2 自动回退
+ * - Button（主色 / 危险色）：WebGL2 染色玻璃接管后去除旧 CSS 渐变与双层阴影
+ * ============================================================================ */
+html[data-style="liquid"]
+:is(.tab-segment-row, .select-tile-row, .mobile-floating-tabbar)[data-glass-lens-host] {
+  overflow: visible !important;
+  isolation: isolate;
+}
+
+/* 单一直接子元素包装层：不占布局、不拦截事件、不建独立层叠上下文，保持 :nth-child(5) 计数一致 */
+html[data-style="liquid"]
+  :is(.tab-segment-row, .select-tile-row, .mobile-floating-tabbar)
+  > .liquid-segment-thumb.liquid-glass-lens-layer,
+html.dark[data-style="liquid"]
+  :is(.tab-segment-row, .select-tile-row, .mobile-floating-tabbar)
+  > .liquid-segment-thumb.liquid-glass-lens-layer {
+  inset: 0 !important;
+  width: auto !important;
+  height: auto !important;
+  z-index: auto !important;
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  pointer-events: none !important;
+}
+
+html[data-style="liquid"]
+  :is(.tab-segment-row, .select-tile-row, .mobile-floating-tabbar)
+  > .liquid-segment-thumb.liquid-glass-lens-layer::after {
+  display: none !important;
+}
+
+/* 静止态玻璃胶囊：初始由 CSS 置透明，测量与交接透明度完全由 JS 弹簧循环连续控制（不加 transition 防滞后） */
+html[data-style="liquid"] .liquid-segment-thumb-pill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 0;
+  opacity: 0;
+  pointer-events: none;
+  border-radius: calc(var(--radius) - 2px);
+  background: rgba(255, 255, 255, 0.55);
+  border: 1px solid transparent;
+  box-shadow:
+    var(--lg-edge),
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.5),
+    0 1px 3px rgba(0, 0, 0, 0.06),
+    0 4px 12px -4px rgba(0, 0, 0, 0.1);
+}
+
+html[data-style="liquid"] .liquid-segment-thumb-pill::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  z-index: -1;
+  padding: 1px;
+  border-radius: inherit;
+  background: var(--lg-fringe), var(--lg-rim);
+  pointer-events: none;
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask-composite: exclude;
+}
+
+html.dark[data-style="liquid"] .liquid-segment-thumb-pill {
+  background: rgba(255, 255, 255, 0.16);
+  box-shadow:
+    var(--lg-edge),
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.28),
+    0 1px 3px rgba(0, 0, 0, 0.25),
+    0 4px 14px -4px rgba(0, 0, 0, 0.4);
+}
+
+/* 透镜滑行途中将底层新选中项文字柔化为未选中色，避免透出双层文字（选中色仅在透镜边界内显现） */
+html[data-style="liquid"]
+  :is(.tab-segment-row, .select-tile-row, .mobile-floating-tabbar)[data-glass-traveling]
+  :is(.select-tile, button, div):is([data-segment-active="true"], [data-active="true"]),
+html[data-style="liquid"]
+  :is(.tab-segment-row, .select-tile-row, .mobile-floating-tabbar)[data-glass-traveling]
+  :is(.select-tile, button, div):is([data-segment-active="true"], [data-active="true"])
+  *:not(.text-white):not([class*="text-white"]),
+html.dark[data-style="liquid"]
+  :is(.tab-segment-row, .select-tile-row, .mobile-floating-tabbar)[data-glass-traveling]
+  :is(.select-tile, button, div):is([data-segment-active="true"], [data-active="true"]),
+html.dark[data-style="liquid"]
+  :is(.tab-segment-row, .select-tile-row, .mobile-floating-tabbar)[data-glass-traveling]
+  :is(.select-tile, button, div):is([data-segment-active="true"], [data-active="true"])
+  *:not(.text-white):not([class*="text-white"]) {
+  color: hsl(var(--muted-foreground)) !important;
+  text-shadow: none !important;
+  transition: none !important;
+}
+
+/* 液态 WebGL2 Switch：接管后隐藏原 DOM 背景和滑块 */
+html[data-style="liquid"] button[role="switch"][data-liquid-webgl="true"],
+html.dark[data-style="liquid"] button[role="switch"][data-liquid-webgl="true"] {
+  background-color: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+
+html[data-style="liquid"] button[role="switch"][data-liquid-webgl="true"] span,
+html.dark[data-style="liquid"] button[role="switch"][data-liquid-webgl="true"] span {
+  opacity: 0 !important;
+  background-color: transparent !important;
+}
+
+/* 液态 WebGL2 主色/危险按钮：首帧前给纯底色供 GlassLayer 采样，就绪后完全交由 WebGL2 绘制 */
+html[data-style="liquid"]
+button.bg-primary[data-glass-host]:not([data-glass-ready]):not(.button-solid),
+html.dark[data-style="liquid"]
+  button.bg-primary[data-glass-host]:not([data-glass-ready]):not(.button-solid) {
+  background: hsl(var(--primary)) !important;
+  background-image: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+html[data-style="liquid"] button[data-glass-host][data-glass-ready],
+html[data-style="liquid"] button[data-glass-host][data-glass-ready]:hover,
+html[data-style="liquid"] button[data-glass-host][data-glass-ready]:active,
+html.dark[data-style="liquid"] button[data-glass-host][data-glass-ready],
+html.dark[data-style="liquid"] button[data-glass-host][data-glass-ready]:hover,
+html.dark[data-style="liquid"] button[data-glass-host][data-glass-ready]:active,
+html[data-style="liquid"]
+  :is(.page-pinned-toolbar, .page-pinned-header, .header-action-row)
+  button[data-glass-host][data-glass-ready],
+html[data-style="liquid"]
+  :is(.page-pinned-toolbar, .page-pinned-header, .header-action-row)
+  button[data-glass-host][data-glass-ready]:hover,
+html.dark[data-style="liquid"]
+  :is(.page-pinned-toolbar, .page-pinned-header, .header-action-row)
+  button[data-glass-host][data-glass-ready],
+html.dark[data-style="liquid"]
+  :is(.page-pinned-toolbar, .page-pinned-header, .header-action-row)
+  button[data-glass-host][data-glass-ready]:hover {
+  background: transparent !important;
+  background-color: transparent !important;
+  background-image: none !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  filter: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
 }
