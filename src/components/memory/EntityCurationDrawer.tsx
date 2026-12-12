@@ -74,6 +74,9 @@ const ENTITY_KINDS = [
   'event',
 ] as const;
 
+// 撑满弹窗剩余高度，内部滚动；min-h 防矮屏被挤没，交给外层滚动
+const tabPanelClass = 'mt-3 min-h-60 flex-1 basis-0 overflow-y-auto pr-1';
+
 export function EntityCurationDrawer({
   entity,
   sameScopeEntities,
@@ -377,9 +380,9 @@ export function EntityCurationDrawer({
   const showAvatarImg = !!entity.avatar_url && !avatarFailed;
 
   return (
-    <div className="space-y-4">
+    <div className="flex flex-1 flex-col gap-4">
       {/* Header Profile Card */}
-      <div className="rounded-lg p-4 glass-card space-y-3">
+      <div className="shrink-0 rounded-lg p-4 glass-card space-y-3">
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <div className="relative h-12 w-12 shrink-0 rounded-full overflow-hidden border border-primary/40 bg-primary/15 flex items-center justify-center font-semibold text-sm text-primary">
@@ -579,7 +582,7 @@ export function EntityCurationDrawer({
 
       {/* Lossless Split Action Bar (visible when >= 1 edge checked) */}
       {selectedEdgeIds.size > 0 && (
-        <div className="rounded-lg border border-primary/40 bg-primary/5 p-3 space-y-2.5">
+        <div className="shrink-0 rounded-lg border border-primary/40 bg-primary/5 p-3 space-y-2.5">
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-medium flex items-center gap-1.5 text-primary">
               <Scissors className="w-3.5 h-3.5" />
@@ -640,8 +643,8 @@ export function EntityCurationDrawer({
       )}
 
       {/* 5-Panel Curation Tabs */}
-      <Tabs defaultValue="aliases" className="w-full">
-        <TabsList className="grid w-full grid-cols-5 h-9">
+      <Tabs defaultValue="aliases" className="flex w-full flex-1 flex-col">
+        <TabsList className="grid h-9 w-full shrink-0 grid-cols-5">
           <TabsTrigger value="aliases" className="text-xs px-1.5">
             {t('aiMemory.entityTabAliases')} ({aliases.length + pendingAliases.length})
           </TabsTrigger>
@@ -660,7 +663,7 @@ export function EntityCurationDrawer({
         </TabsList>
 
         {/* Panel 1: Aliases & Pending Aliases */}
-        <TabsContent value="aliases" className="space-y-3 mt-3">
+        <TabsContent value="aliases" className={cn(tabPanelClass, 'space-y-3')}>
           <div className="flex items-center gap-2">
             <Input
               value={newAlias}
@@ -749,7 +752,7 @@ export function EntityCurationDrawer({
         </TabsContent>
 
         {/* Panel 2: Self-Loop Attributes (recovers 54% self-loop edges) */}
-        <TabsContent value="self" className="space-y-2 mt-3 max-h-[340px] overflow-y-auto pr-1">
+        <TabsContent value="self" className={cn(tabPanelClass, 'space-y-2')}>
           {selfAttrs.length === 0 ? (
             <p className="py-6 text-center text-xs text-muted-foreground">
               {t('aiMemory.noEdges')}
@@ -760,10 +763,7 @@ export function EntityCurationDrawer({
         </TabsContent>
 
         {/* Panel 3: Cross-Entity Relations */}
-        <TabsContent
-          value="relations"
-          className="space-y-2 mt-3 max-h-[340px] overflow-y-auto pr-1"
-        >
+        <TabsContent value="relations" className={cn(tabPanelClass, 'space-y-2')}>
           {relations.length === 0 ? (
             <p className="py-6 text-center text-xs text-muted-foreground">
               {t('aiMemory.noEdges')}
@@ -774,7 +774,7 @@ export function EntityCurationDrawer({
         </TabsContent>
 
         {/* Panel 4: Staging Rumors, Conflicts & History */}
-        <TabsContent value="rumors" className="space-y-2.5 mt-3 max-h-[340px] overflow-y-auto pr-1">
+        <TabsContent value="rumors" className={cn(tabPanelClass, 'space-y-2.5')}>
           <div className="flex items-center justify-between text-xs text-muted-foreground">
             <span>
               {t('aiMemory.entityTabHistory')} ({historyEdges.length})
@@ -794,7 +794,7 @@ export function EntityCurationDrawer({
         </TabsContent>
 
         {/* Panel 5: Mentioning episode excerpts (truncated to 240 chars by backend) */}
-        <TabsContent value="episodes" className="space-y-2 mt-3 max-h-[340px] overflow-y-auto pr-1">
+        <TabsContent value="episodes" className={cn(tabPanelClass, 'space-y-2')}>
           {entityEpisodes.length === 0 ? (
             <p className="py-6 text-center text-xs text-muted-foreground">
               {t('aiMemory.noEpisodes')}

@@ -4268,7 +4268,11 @@ export default function AIMemoryPage() {
       >
         <DialogContent
           className={cn(
-            'flex h-[88dvh] flex-col gap-0 overflow-hidden p-0 md:h-[min(86vh,54rem)]',
+            'flex flex-col gap-0 overflow-hidden p-0',
+            // 短内容的边/世界详情按内容收高，避免固定高度在底部留白
+            topFrame?.kind === 'edge' || topFrame?.kind === 'world'
+              ? 'max-h-[88dvh] md:max-h-[min(86vh,54rem)]'
+              : 'h-[88dvh] md:h-[min(86vh,54rem)]',
             topFrame?.kind === 'episode' || topFrame?.kind === 'thread'
               ? 'md:max-w-[min(96vw,76rem)]'
               : topFrame?.kind === 'entity'
@@ -4340,7 +4344,7 @@ export default function AIMemoryPage() {
                   />
                 )}
                 {topFrame?.kind === 'entity' && topFrame.data && (
-                  <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6">
+                  <div className="flex min-h-0 flex-1 flex-col overflow-y-auto p-4 sm:p-6">
                     <EntityCurationDrawer
                       entity={topFrame.data}
                       sameScopeEntities={entities}
