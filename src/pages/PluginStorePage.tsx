@@ -54,6 +54,7 @@ import { isEndpointNotFoundError } from '@/lib/pluginSource';
 import { PluginInstallPlanDialog } from '@/components/plugins/PluginInstallPlanDialog';
 import { PluginRecommendationsPanel } from '@/components/plugins/PluginRecommendationsPanel';
 import { PluginUninstallDialog } from '@/components/plugins/PluginUninstallDialog';
+import { summarizeStoreCardDeps } from '@/components/plugins/installPlanUtils';
 import {
   isPluginAiContent,
   formatStarCount,
@@ -425,6 +426,10 @@ export default function PluginStorePage() {
         description: typeof plugin?.description === 'string' ? plugin.description : '',
         tags: Array.isArray(plugin?.tags) ? plugin.tags : [],
         alias: Array.isArray(plugin?.alias) ? plugin.alias : [],
+        required_plugins: Array.isArray(plugin?.required_plugins) ? plugin.required_plugins : [],
+        recommended_plugins: Array.isArray(plugin?.recommended_plugins)
+          ? plugin.recommended_plugins
+          : [],
         isFun: groups.fun.includes(id),
         isTool: groups.tool.includes(id),
         isAdapter: groups.adapter.includes(id),
@@ -689,6 +694,43 @@ export default function PluginStorePage() {
     }
   };
 
+  const finishFastBundleInstall = (
+    plan: PluginInstallPlan,
+    res: { status: number; msg?: string; data?: BundleInstallResult },
+    fallbackIds: string[],
+  ): boolean => {
+    if (res.status !== 0 && !res.data?.target_ok) {
+      toast.error(getApiErrorMessage(res, t('pluginStore.installError')));
+      return false;
+    }
+    const baseMsg = res.msg || t('pluginStore.installSuccess');
+    toast.success(
+      res.data?.restart_recommended
+        ? `${baseMsg}（${t('pluginStore.restartRecommendedHint')}）`
+        : baseMsg,
+    );
+    if (res.data) {
+      handleBundleCompleted(res.data);
+    } else if (fallbackIds.length > 0) {
+      applyInstalledPluginIds(fallbackIds);
+    } else {
+      clearPluginCache();
+      localStorage.removeItem(GIT_MIRROR_CACHE_KEY);
+      void fetchPlugins(true);
+      void fetchGitMirrorInfo(true);
+    }
+    if (res.data?.post_discovered_recommendations?.length) {
+      setInstallPlan({
+        ...plan,
+        recommended: res.data.post_discovered_recommendations,
+        needs_confirmation: true,
+      });
+      setInstallPlanMode('recommendations_only');
+      setInstallPlanOpen(true);
+    }
+    return true;
+  };
+
   // Handle install plugin - 先拉取安装计划，无额外依赖/推荐时走快速路径直装，否则弹确认窗
   const handleInstall = async (pluginId: string) => {
     try {
@@ -714,25 +756,7 @@ export default function PluginStorePage() {
           plugin_id: pluginId,
           mode: 'full',
         });
-        if (res.status !== 0 && !res.data?.target_ok) {
-          toast.error(getApiErrorMessage(res, t('pluginStore.installError')));
-          return;
-        }
-        toast.success(res.msg || t('pluginStore.installSuccess'));
-        if (res.data) {
-          handleBundleCompleted(res.data);
-        } else {
-          applyInstalledPluginIds([pluginId]);
-        }
-        if (res.data?.post_discovered_recommendations?.length) {
-          setInstallPlan({
-            ...plan,
-            recommended: res.data.post_discovered_recommendations,
-            needs_confirmation: true,
-          });
-          setInstallPlanMode('recommendations_only');
-          setInstallPlanOpen(true);
-        }
+        finishFastBundleInstall(plan, res, [pluginId]);
         return;
       }
 
@@ -860,6 +884,20 @@ export default function PluginStorePage() {
         setInstallPlan(plan);
         setInstallPlanMode('full');
         setInstallPlanOpen(true);
+        return;
+      }
+
+      if (plan) {
+        const res = await pluginStoreApi.installBundle({
+          url,
+          branch,
+          mode: 'full',
+        });
+        if (finishFastBundleInstall(plan, res, [])) {
+          setInstallByUrlOpen(false);
+          setInstallByUrlUrl('');
+          setInstallByUrlBranch('');
+        }
         return;
       }
 
@@ -1300,6 +1338,7 @@ export default function PluginStorePage() {
               isStorePlugin && plugin.installed && plugin.local_source_kind === 'fork';
             const isLoadFailed = plugin.load_status === 'failed';
             const isLoadDisabled = plugin.load_status === 'disabled';
+            const cardDeps = summarizeStoreCardDeps(plugin);
 
             const coverVisual = plugin.cover ? (
               <div className="w-14 h-14 rounded-full overflow-hidden border-2 border-border shadow-md bg-background">
@@ -1501,13 +1540,60 @@ export default function PluginStorePage() {
                               Meta
                             </Badge>
                           )}
-                          {plugin.installed && (plugin.missing_recommended_count ?? 0) > 0 && (
+                          {cardDeps.installedUnmetRequiredCount > 0 && (
+                            <Badge
+                              variant="destructive"
+                              className="text-xs font-normal"
+                              title={
+                                plugin.required_plugins?.length
+                                  ? t('pluginStore.storeDepsRequiredLine', {
+                                      list: plugin.required_plugins.join('、'),
+                                    })
+                                  : undefined
+                              }
+                            >
+                              {t('pluginStore.unmetRequiredBadge', {
+                                count: cardDeps.installedUnmetRequiredCount,
+                              })}
+                            </Badge>
+                          )}
+                          {cardDeps.installedMissingRecommendedCount > 0 && (
                             <Badge
                               variant="outline"
                               className="theme-chip theme-chip-tint text-xs font-normal text-amber-600 border-amber-500/60 dark:text-amber-300"
                             >
                               {t('pluginStore.recommendedCountBadge', {
-                                count: plugin.missing_recommended_count,
+                                count: cardDeps.installedMissingRecommendedCount,
+                              })}
+                            </Badge>
+                          )}
+                          {cardDeps.previewRequiredIds.length > 0 && (
+                            <Badge
+                              variant="outline"
+                              title={t('pluginStore.storeDepsRequiredLine', {
+                                list: cardDeps.previewRequiredIds.join('、'),
+                              })}
+                              className="theme-chip theme-chip-tint text-xs font-normal text-sky-600 border-sky-500/60 dark:text-sky-300"
+                            >
+                              {cardDeps.previewRequiredIds.length === 1
+                                ? t('pluginStore.requiresSingleBadge', {
+                                    name: cardDeps.previewRequiredIds[0],
+                                  })
+                                : t('pluginStore.requiresCountBadge', {
+                                    count: cardDeps.previewRequiredIds.length,
+                                  })}
+                            </Badge>
+                          )}
+                          {cardDeps.previewRecommendedIds.length > 0 && (
+                            <Badge
+                              variant="outline"
+                              title={t('pluginStore.storeDepsRecommendedLine', {
+                                list: cardDeps.previewRecommendedIds.join('、'),
+                              })}
+                              className="theme-chip theme-chip-tint text-xs font-normal text-amber-600 border-amber-500/60 dark:text-amber-300"
+                            >
+                              {t('pluginStore.recommendedCountBadge', {
+                                count: cardDeps.previewRecommendedIds.length,
                               })}
                             </Badge>
                           )}
@@ -1830,13 +1916,44 @@ export default function PluginStorePage() {
                   </AlertDescription>
                 </Alert>
               )}
-            {selectedPlugin?.installed && (
+            {selectedPlugin?.installed ? (
               <PluginRecommendationsPanel
                 pluginName={selectedPlugin.local_plugin_name || selectedPlugin.id}
                 isAdmin={isAdmin}
-                defaultOpen={(selectedPlugin.missing_recommended_count ?? 0) > 0}
+                defaultOpen={
+                  (selectedPlugin.unmet_required_count ?? 0) > 0 ||
+                  (selectedPlugin.missing_recommended_count ?? 0) > 0
+                }
                 onInstalled={handleBundleCompleted}
               />
+            ) : (
+              selectedPlugin &&
+              ((selectedPlugin.required_plugins?.length ?? 0) > 0 ||
+                (selectedPlugin.recommended_plugins?.length ?? 0) > 0) && (
+                <Alert className="mb-4 border-sky-500/30 bg-sky-500/5">
+                  <Package className="h-4 w-4 text-sky-600 dark:text-sky-400" />
+                  <AlertTitle>{t('pluginStore.storeDepsPreviewTitle')}</AlertTitle>
+                  <AlertDescription className="space-y-1 text-xs mt-1">
+                    {(selectedPlugin.required_plugins?.length ?? 0) > 0 && (
+                      <p>
+                        {t('pluginStore.storeDepsRequiredLine', {
+                          list: selectedPlugin.required_plugins?.join('、'),
+                        })}
+                      </p>
+                    )}
+                    {(selectedPlugin.recommended_plugins?.length ?? 0) > 0 && (
+                      <p>
+                        {t('pluginStore.storeDepsRecommendedLine', {
+                          list: selectedPlugin.recommended_plugins?.join('、'),
+                        })}
+                      </p>
+                    )}
+                    <p className="text-muted-foreground">
+                      {t('pluginStore.storeDepsAutoInstallHint')}
+                    </p>
+                  </AlertDescription>
+                </Alert>
+              )
             )}
             {readmeLoading ? (
               <div className="space-y-3">

@@ -3,7 +3,52 @@ import type {
   BundleInstallResult,
   InstallPlanDepItem,
   PluginInstallPlan,
+  StorePlugin,
 } from '@/lib/api';
+
+export interface StoreCardDepSummary {
+  installedUnmetRequiredCount: number;
+  installedMissingRecommendedCount: number;
+  previewRequiredIds: string[];
+  previewRecommendedIds: string[];
+}
+
+/** 计算商店卡片应展示的依赖/推荐徽标状态：已装展示缺失计数，未装展示商店预声明清单。 */
+export function summarizeStoreCardDeps(
+  plugin: Pick<
+    StorePlugin,
+    | 'installed'
+    | 'unmet_required_count'
+    | 'missing_recommended_count'
+    | 'required_plugins'
+    | 'recommended_plugins'
+  >,
+): StoreCardDepSummary {
+  const requiredIds = Array.isArray(plugin.required_plugins)
+    ? plugin.required_plugins.filter(
+        (id): id is string => typeof id === 'string' && id.trim() !== '',
+      )
+    : [];
+  const recommendedIds = Array.isArray(plugin.recommended_plugins)
+    ? plugin.recommended_plugins.filter(
+        (id): id is string => typeof id === 'string' && id.trim() !== '',
+      )
+    : [];
+  if (plugin.installed) {
+    return {
+      installedUnmetRequiredCount: Math.max(0, plugin.unmet_required_count ?? 0),
+      installedMissingRecommendedCount: Math.max(0, plugin.missing_recommended_count ?? 0),
+      previewRequiredIds: [],
+      previewRecommendedIds: [],
+    };
+  }
+  return {
+    installedUnmetRequiredCount: 0,
+    installedMissingRecommendedCount: 0,
+    previewRequiredIds: requiredIds,
+    previewRecommendedIds: recommendedIds,
+  };
+}
 
 /** 判断单个推荐插件当前是否可参与勾选安装或升级。 */
 export function isSelectableRecommendation(dep: InstallPlanDepItem): boolean {

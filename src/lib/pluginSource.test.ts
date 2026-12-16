@@ -385,6 +385,17 @@ describe('pluginSource helpers', () => {
     ).toBe(
       'https://ghproxy.mihomo.me/https://raw.githubusercontent.com/Genshin-bots/DemoUID/master/README.md',
     );
+    expect(
+      buildPluginReadmeUrls(
+        {
+          id: 'DemoV4',
+          in_store: true,
+          branch: 'v4',
+          link: 'https://github.com/Genshin-bots/DemoV4',
+        },
+        null,
+      )[0],
+    ).toBe('https://raw.githubusercontent.com/Genshin-bots/DemoV4/refs/heads/v4/README.md');
   });
 
   it('resolves README relative images against the exact fetched README URL across hosts', () => {

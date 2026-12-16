@@ -459,11 +459,20 @@ function resolveProxyPrefix(gitInfo?: GitPluginInfo | null): string {
   return DEFAULT_GHPROXY_PREFIX;
 }
 
+function resolveReadmeBranches(branch?: string): string[] {
+  const clean = (branch || '').trim();
+  if (clean && clean !== 'main' && clean !== 'master') {
+    return [clean, 'master', 'main'];
+  }
+  return ['master', 'main'];
+}
+
 /** 构造插件详情弹窗的 README raw 候选地址；无仓库链接的纯本地插件返回空数组。 */
 export function buildPluginReadmeUrls(
   plugin: {
     id: string;
     link?: string;
+    branch?: string;
     in_store?: boolean;
     local_source_kind?: PluginSourceKind | null;
     local_upstream_url?: string;
@@ -473,6 +482,7 @@ export function buildPluginReadmeUrls(
   const storeLink = (plugin.link || '').trim();
   const localUpstream = (plugin.local_upstream_url || gitInfo?.upstream_url || '').trim();
   const remoteUrl = (gitInfo?.remote_url || '').trim();
+  const branches = resolveReadmeBranches(plugin.branch);
 
   // 非商店本地插件：仅当确有上游仓库地址时才尝试拉 README，绝不猜拼 github.com/<id>
   if (plugin.in_store === false) {
@@ -481,15 +491,16 @@ export function buildPluginReadmeUrls(
     const ghSlug = parseGitHubRepo(target);
     if (ghSlug) {
       const [owner, repo] = ghSlug.split('/');
-      const directUrls = [
-        `https://raw.githubusercontent.com/${owner}/${repo}/refs/heads/master/README.md`,
-        `https://raw.githubusercontent.com/${owner}/${repo}/refs/heads/main/README.md`,
-      ];
+      const directUrls = branches.map(
+        (br) => `https://raw.githubusercontent.com/${owner}/${repo}/refs/heads/${br}/README.md`,
+      );
       if (gitInfo?.mirror === 'ghproxy' || gitInfo?.mirror === 'custom_proxy') {
         const proxyPrefix = resolveProxyPrefix(gitInfo);
         return [
-          `${proxyPrefix}https://raw.githubusercontent.com/${owner}/${repo}/master/README.md`,
-          `${proxyPrefix}https://raw.githubusercontent.com/${owner}/${repo}/main/README.md`,
+          ...branches.map(
+            (br) =>
+              `${proxyPrefix}https://raw.githubusercontent.com/${owner}/${repo}/${br}/README.md`,
+          ),
           ...directUrls,
         ];
       }
@@ -497,17 +508,15 @@ export function buildPluginReadmeUrls(
     }
     const cnbMatch = target.match(/cnb\.cool\/([^/\s]+)\/([^/\s?#]+?)(?:\.git)?(?:[/?#]|$)/i);
     if (cnbMatch) {
-      return [
-        `https://cnb.cool/${cnbMatch[1]}/${cnbMatch[2]}/-/git/raw/master/README.md`,
-        `https://cnb.cool/${cnbMatch[1]}/${cnbMatch[2]}/-/git/raw/main/README.md`,
-      ];
+      return branches.map(
+        (br) => `https://cnb.cool/${cnbMatch[1]}/${cnbMatch[2]}/-/git/raw/${br}/README.md`,
+      );
     }
     const gcMatch = target.match(/gitcode\.com\/([^/\s]+)\/([^/\s?#]+?)(?:\.git)?(?:[/?#]|$)/i);
     if (gcMatch) {
-      return [
-        `https://raw.gitcode.com/${gcMatch[1]}/${gcMatch[2]}/raw/master/README.md`,
-        `https://raw.gitcode.com/${gcMatch[1]}/${gcMatch[2]}/raw/main/README.md`,
-      ];
+      return branches.map(
+        (br) => `https://raw.gitcode.com/${gcMatch[1]}/${gcMatch[2]}/raw/${br}/README.md`,
+      );
     }
     return [];
   }
@@ -523,10 +532,9 @@ export function buildPluginReadmeUrls(
   if (mirror === 'cnb') {
     const cnbMatch = effectiveUrl.match(/cnb\.cool\/([^/\s]+)\/([^/\s?#]+?)(?:\.git)?(?:[/?#]|$)/i);
     if (cnbMatch) {
-      return [
-        `https://cnb.cool/${cnbMatch[1]}/${cnbMatch[2]}/-/git/raw/master/README.md`,
-        `https://cnb.cool/${cnbMatch[1]}/${cnbMatch[2]}/-/git/raw/main/README.md`,
-      ];
+      return branches.map(
+        (br) => `https://cnb.cool/${cnbMatch[1]}/${cnbMatch[2]}/-/git/raw/${br}/README.md`,
+      );
     }
   }
   if (mirror === 'gitcode') {
@@ -534,25 +542,24 @@ export function buildPluginReadmeUrls(
       /gitcode\.com\/([^/\s]+)\/([^/\s?#]+?)(?:\.git)?(?:[/?#]|$)/i,
     );
     if (gcMatch) {
-      return [
-        `https://raw.gitcode.com/${gcMatch[1]}/${gcMatch[2]}/raw/master/README.md`,
-        `https://raw.gitcode.com/${gcMatch[1]}/${gcMatch[2]}/raw/main/README.md`,
-      ];
+      return branches.map(
+        (br) => `https://raw.gitcode.com/${gcMatch[1]}/${gcMatch[2]}/raw/${br}/README.md`,
+      );
     }
   }
 
   const repoSlug = parseGitHubRepo(effectiveUrl) || parseGitHubRepo(storeLink);
   if (!repoSlug) return [];
   const [owner, repo] = repoSlug.split('/');
-  const directUrls = [
-    `https://raw.githubusercontent.com/${owner}/${repo}/refs/heads/master/README.md`,
-    `https://raw.githubusercontent.com/${owner}/${repo}/refs/heads/main/README.md`,
-  ];
+  const directUrls = branches.map(
+    (br) => `https://raw.githubusercontent.com/${owner}/${repo}/refs/heads/${br}/README.md`,
+  );
   if (mirror === 'ghproxy' || mirror === 'custom_proxy') {
     const proxyPrefix = resolveProxyPrefix(gitInfo);
     return [
-      `${proxyPrefix}https://raw.githubusercontent.com/${owner}/${repo}/master/README.md`,
-      `${proxyPrefix}https://raw.githubusercontent.com/${owner}/${repo}/main/README.md`,
+      ...branches.map(
+        (br) => `${proxyPrefix}https://raw.githubusercontent.com/${owner}/${repo}/${br}/README.md`,
+      ),
       ...directUrls,
     ];
   }

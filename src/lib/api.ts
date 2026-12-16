@@ -1233,6 +1233,8 @@ export interface StorePlugin {
   installed_version?: string;
   missing_recommended_count?: number;
   unmet_required_count?: number;
+  required_plugins?: string[];
+  recommended_plugins?: string[];
 }
 
 export type DepResolveStatus =

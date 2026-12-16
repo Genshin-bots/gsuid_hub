@@ -8,6 +8,7 @@ import {
   deselectAllRecommendations,
   selectAllRecommendations,
   summarizeRequiredChanges,
+  summarizeStoreCardDeps,
 } from './installPlanUtils';
 
 function makeDep(overrides: Partial<InstallPlanDepItem>): InstallPlanDepItem {
@@ -177,5 +178,37 @@ describe('installPlanUtils', () => {
       ],
     };
     expect(computeFailedRecommendationIds(result)).toEqual(['rec_fail']);
+  });
+
+  it('summarizes store card dependency badges separately for uninstalled preview and installed gaps', () => {
+    expect(
+      summarizeStoreCardDeps({
+        installed: false,
+        required_plugins: ['core_mihoyo', ''],
+        recommended_plugins: ['GsMail'],
+        unmet_required_count: 1,
+        missing_recommended_count: 1,
+      }),
+    ).toEqual({
+      installedUnmetRequiredCount: 0,
+      installedMissingRecommendedCount: 0,
+      previewRequiredIds: ['core_mihoyo'],
+      previewRecommendedIds: ['GsMail'],
+    });
+
+    expect(
+      summarizeStoreCardDeps({
+        installed: true,
+        required_plugins: ['core_mihoyo'],
+        recommended_plugins: ['GsMail'],
+        unmet_required_count: 1,
+        missing_recommended_count: 2,
+      }),
+    ).toEqual({
+      installedUnmetRequiredCount: 1,
+      installedMissingRecommendedCount: 2,
+      previewRequiredIds: [],
+      previewRecommendedIds: [],
+    });
   });
 });
