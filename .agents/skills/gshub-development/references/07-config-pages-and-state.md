@@ -184,31 +184,31 @@ const configChanged =
 
 默认 `on`：OpenAI 把请求方式改成 Responses、或直接用 Anthropic 配置，即可用上游内置 `web_search`。`chat_completions` 无视本开关，永远本地 `web_search_tool`。读写走 `useProviderConfig` create/save（Anthropic 分支也要带这个字段）。i18n：`aiConfig.serviceProvider.remoteWebSearch*`。
 
-## 7.6b OpenAI Provider：终端用户标识（`forward_end_user_id`）★
+## 7.6b Provider：终端用户标识（`forward_end_user_id`）与 Gemini Base URL 规范化 ★
 
-位置：`AIConfig/dialogs/CreateConfigDialog.tsx`、`EditConfigDialog.tsx`；仅 **openai**
-provider 的创建 / 编辑弹窗展示。
+位置：`AIConfig/dialogs/CreateConfigDialog.tsx`、`EditConfigDialog.tsx`；**openai / anthropic / gemini** 三个 provider 的创建 / 编辑弹窗均展示。
 
 ### 字段
 
 | UI / 表单 | 后端字段 | 类型 | 说明 |
 |-----------|----------|------|------|
-| 终端用户标识模式 | `forward_end_user_id` | `off` / `hashed` / `raw` | 是否向请求体携带 OpenAI `user` 字段 |
+| 终端用户标识模式 | `forward_end_user_id` | `off` / `hashed` / `raw` | OpenAI 透传标准 `user` 字段与附加请求头；Anthropic / Gemini 仅经归属解析器附加自定义请求头 |
 | 摘要盐值 | `end_user_id_salt` | secret string | `hashed` 模式专用；管理员 GET 下发明文，前端默认隐藏 |
 
-选项列表来自 `GET /api/provider_config/options` 的 `forward_end_user_id` 数组（与后端
-`FORWARD_MODES` 同源）。`constants.tsx` 中 `FORWARD_END_USER_ID_OPTIONS` 附带各模式说明文案。
+选项列表来自 `GET /api/provider_config/config/{provider}/options` 的 `forward_end_user_id` 数组（与后端 `FORWARD_MODES` 同源）。`constants.tsx` 中 `getForwardEndUserIdDescription(t, raw, provider)` 按 provider 区分 OpenAI 与 Anthropic/Gemini 文案。
 
 ### 读写
 
-- 创建：`useProviderConfig.createConfig` 把 `forward_end_user_id`、`end_user_id_salt` 写入
-  openai profile JSON。
-- 编辑：`EditConfigDialog` 通过 `onChangeField` 更新；盐值空串表示清除。
+- 创建：`useProviderConfig.handleCreateOpenaiConfig` 把 `forward_end_user_id`、`end_user_id_salt` 作为共有字段写入各 provider profile JSON。
+- 编辑：`EditConfigDialog` 通过 `onChangeField` 更新；`handleSaveOpenaiConfig` 作为共有字段写回；盐值空串表示清除。
+
+### Gemini Base URL 规范化
+
+`src/lib/geminiBaseUrl.ts` 与后端 `normalize_gemini_base_url` 共享 `_GEMINI_BASE_URL_SUFFIXES`（`/v1beta/models`、`/v1alpha/models`、`/v1/models`、`/v1beta`、`/v1alpha`、`/v1`）：`providerConfigApi.fetchGeminiModels` 在拼接 `/v1beta/models` 探测前先剥离冗余后缀；Create/Edit 弹窗在 Gemini 误填上述后缀时展示非阻塞提示。
 
 ### i18n
 
-`aiConfig.serviceProvider.forwardEndUserId*`、`endUserIdSalt*` — 三语
-`src/i18n/locales/{zh-CN,en-US,ja-JP}/aiConfig.json`。
+`aiConfig.serviceProvider.forwardEndUserId*`、`forwardEndUserIdHeaderDescription.*`、`endUserIdSalt*`、`apiBaseUrlDescription.*`、`aiConfig.openaiConfig.geminiBaseUrlSuffixWarning` — 三语 `src/i18n/locales/{zh-CN,en-US,ja-JP}/aiConfig.json`。
 
 > 自建网关按人鉴权时，通常将该 profile 设为 `raw` 或 `hashed`，并在账号侧配置
 > `ACCOUNT_LLM_CREDENTIAL_CONFIGS`；详见 gsuid_core `24-provider-config.md` 与部署文档

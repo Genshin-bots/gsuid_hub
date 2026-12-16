@@ -10,6 +10,7 @@ import {
   type EncryptedPayload,
 } from './authCrypto';
 import { BackendUnreachableError, isUnreachableResponse } from './backendReachability';
+import { stripGeminiBaseUrlSuffix } from './geminiBaseUrl';
 import { isEndpointNotFoundError, isMissingConfigItemError } from './pluginSource';
 // Demo 模式：<img src> 不走 fetch（mockServer 拦不到），故图片 URL 构造函数在 VITE_DEMO 下
 // 直接返回内置 SVG 占位图，避免一墙裂图。普通构建下分支为 dead code，import 会被 tree-shake。
@@ -1555,8 +1556,8 @@ export interface OpenAIConfigOptions {
    */
   send_back_thinking?: string[];
   /**
-   * 终端用户标识透传候选值（off / hashed / raw）。仅 OpenAI 系列支持
-   * （`user` 是 OpenAI 协议字段，Anthropic / Gemini 无对等标准字段）。
+   * 终端用户标识透传候选值（off / hashed / raw）。
+   * OpenAI 透传 `user` 字段与自定义请求头；Anthropic / Gemini 仅透传归属请求头。
    */
   forward_end_user_id?: string[];
 }
@@ -1597,13 +1598,13 @@ export interface OpenAIConfigData {
    */
   send_back_thinking?: string;
   /**
-   * 终端用户标识透传。**仅 OpenAI 系列才有此字段**：
+   * 终端用户标识透传（OpenAI / Anthropic / Gemini 均支持）：
    * `off`（不携带，默认）/ `hashed`（携带加盐摘要）/ `raw`（携带原始标识）。
-   * 携带的是 OpenAI 协议标准的 `user` 字段，供上游网关按调用方聚合用量与日志。
+   * OpenAI 携带标准 `user` 字段与附加请求头；Anthropic / Gemini 仅经归属解析器附加自定义请求头。
    */
   forward_end_user_id?: string;
   /**
-   * `hashed` 模式计算摘要用的盐值。**仅 OpenAI 系列才有此字段**，后端标记为
+   * `hashed` 模式计算摘要用的盐值（OpenAI / Anthropic / Gemini 均支持），后端标记为
    * secret；留空即无密钥摘要（标识空间小时可被枚举反查，只起混淆作用）。
    */
   end_user_id_salt?: string;
@@ -1762,11 +1763,11 @@ export interface ProviderConfigOptions {
     usage_stats_mode: string[];
     /** 请求方式候选值（chat_completions / responses）。仅 OpenAI 系列会返回。 */
     request_method: string[];
-    /** 远端 Web Search（off / on）。仅 OpenAI 系列会返回。 */
+    /** 远端 Web Search（off / on）。OpenAI / Anthropic 会返回。 */
     remote_web_search?: string[];
     /** 思考回传候选值（auto / off）。仅 OpenAI 系列会返回。 */
     send_back_thinking?: string[];
-    /** 终端用户标识透传候选值（off / hashed / raw）。仅 OpenAI 系列会返回。 */
+    /** 终端用户标识透传候选值（off / hashed / raw）。OpenAI / Anthropic / Gemini 均会返回。 */
     forward_end_user_id?: string[];
     /** 视频输入格式候选值（file / video_url）。仅 OpenAI 系列会返回。 */
     video_input_format?: string[];
@@ -1944,7 +1945,7 @@ export const providerConfigApi = {
 
   // 获取模型列表（Gemini 原生格式：GET {base}/v1beta/models?key=API_KEY）
   fetchGeminiModels: async (baseUrl: string, apiKey: string): Promise<string[]> => {
-    const base = baseUrl.endsWith('/') ? baseUrl.slice(0, -1) : baseUrl;
+    const base = stripGeminiBaseUrlSuffix(baseUrl);
     const url = `${base}/v1beta/models?key=${encodeURIComponent(apiKey)}&pageSize=200`;
     const response = await fetch(url, {
       method: 'GET',

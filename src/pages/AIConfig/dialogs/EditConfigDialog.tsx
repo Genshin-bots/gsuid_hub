@@ -36,6 +36,7 @@ import { ChipGroup } from '@/components/ui/MultiSelectChipGroup';
 import { passthroughRender } from '../shared/PassthroughOption';
 import { getModelCapabilities } from '../constants.tsx';
 import {
+  getApiBaseUrlDescription,
   getModelEffortLabel,
   getUsageStatsModeLabel,
   getRequestMethodLabel,
@@ -50,6 +51,7 @@ import {
   getVideoUrlPassthroughLabel,
   getVideoUrlPassthroughDescription,
 } from '../constants.tsx';
+import { hasGeminiBaseUrlSuffix } from '@/lib/geminiBaseUrl';
 import type { OpenAIConfigData, ProviderConfigOptions } from '@/lib/api';
 
 export interface EditConfigDialogProps {
@@ -59,8 +61,8 @@ export interface EditConfigDialogProps {
   /**
    * 当前正在编辑的配置所属的 provider（`openai` / `anthropic` / `gemini` 等）。
    * 用来决定渲染哪些 provider-specific 字段：
-   *  - `anthropic` → 展示 `max_tokens`，隐藏 `usage_stats_mode` / `request_method` / `video_*`
-   *  - `gemini` → 隐藏 provider-specific 字段（只有公共字段）
+   *  - `anthropic` → 展示 `max_tokens` / `remote_web_search` / `forward_end_user_id`，隐藏 `usage_stats_mode` / `request_method` / `video_*`
+   *  - `gemini` → 展示公共字段与 `forward_end_user_id`（含盐值）
    *  - 其它（OpenAI 系列）→ 展示完整 OpenAI 字段与视频全模态字段
    */
   editingConfigProvider: string;
@@ -88,7 +90,9 @@ export interface EditConfigDialogProps {
  * provider 切换 OpenAI / Anthropic / Gemini 时，后端并不下发的字段会自动隐藏：
  *  - `embedding_model`：后端不下发，整体移除
  *  - `max_tokens`：仅 Anthropic 等 provider 暴露
- *  - `usage_stats_mode` / `request_method` / `send_back_thinking` / `forward_end_user_id`：仅 OpenAI 系列暴露
+ *  - `remote_web_search`：OpenAI / Anthropic 暴露
+ *  - `usage_stats_mode` / `request_method` / `send_back_thinking`：仅 OpenAI 系列暴露
+ *  - `forward_end_user_id` / `end_user_id_salt`：OpenAI / Anthropic / Gemini 均暴露
  *  - `video_*`：仅 OpenAI 系列且启用「视频分析」能力时暴露
  */
 export function EditConfigDialog({
@@ -116,6 +120,7 @@ export function EditConfigDialog({
   const isAnthropic = editingConfigProvider === 'anthropic';
   const isGemini = editingConfigProvider === 'gemini';
   const isOpenAISeries = !isAnthropic && !isGemini;
+  const showGeminiBaseUrlSuffixHint = isGemini && !!data && hasGeminiBaseUrlSuffix(data.base_url);
   const hasVideoCapability =
     Array.isArray(data?.model_support) && data.model_support.includes('video');
 
@@ -197,7 +202,7 @@ export function EditConfigDialog({
                 <LabelWithHelp
                   icon={<Globe className="w-3.5 h-3.5" />}
                   label={t('aiConfig.serviceProvider.apiBaseUrl')}
-                  description="指定 API 的基础端点 URL。OpenAI 兼容端点通常以 /v1 结尾，请确保无多余末尾斜杠。"
+                  description={getApiBaseUrlDescription(t, editingConfigProvider)}
                 />
                 <InputWithDropdown
                   value={data.base_url}
@@ -213,6 +218,12 @@ export function EditConfigDialog({
                   <p className="text-xs text-red-600 dark:text-red-400 flex items-center gap-1 mt-1">
                     <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
                     {t('aiConfig.openaiConfig.baseUrlTrailingSlashWarning')}
+                  </p>
+                )}
+                {showGeminiBaseUrlSuffixHint && (
+                  <p className="text-xs text-amber-600 dark:text-amber-400 flex items-center gap-1 mt-1">
+                    <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                    {t('aiConfig.openaiConfig.geminiBaseUrlSuffixWarning')}
                   </p>
                 )}
               </div>
@@ -520,10 +531,10 @@ export function EditConfigDialog({
             )}
 
             {/* 协议与高级网络 */}
-            {(isAnthropic || isOpenAISeries) && (
-              <div className="pt-6 border-t border-border/40 space-y-5">
-                {/* 仅 Anthropic：remote_web_search */}
-                {isAnthropic && (
+            <div className="pt-6 border-t border-border/40 space-y-5">
+              {/* Anthropic：远端搜索 + 调用方标识透传 */}
+              {isAnthropic && (
+                <div className="grid grid-cols-2 gap-4 sm:gap-5">
                   <div className="space-y-1.5">
                     <LabelWithHelp
                       icon={<Search className="w-3.5 h-3.5" />}
@@ -539,107 +550,154 @@ export function EditConfigDialog({
                       inputPlaceholder={t('aiConfig.serviceProvider.remoteWebSearch')}
                     />
                   </div>
-                )}
 
-                {/* OpenAI 系列字段 */}
-                {isOpenAISeries && (
-                  <>
-                    <div className="grid grid-cols-2 gap-4 sm:gap-5">
-                      <div className="space-y-1.5">
-                        <LabelWithHelp
-                          icon={<TrendingUp className="w-3.5 h-3.5" />}
-                          label={t('aiConfig.serviceProvider.usageStatsMode')}
-                          description="流式响应中 usage 的解析模式：incremental（仅最后 chunk）或 cumulative（累计，如 SiliconFlow/vLLM）。auto 为自动探测。"
-                        />
-                        <InputWithDropdown
-                          value={data.usage_stats_mode || 'auto'}
-                          onChange={(val) => onChangeField('usage_stats_mode', val)}
-                          options={usageStatsModeOptions}
-                          formatLabel={(raw) => getUsageStatsModeLabel(t, raw)}
-                          placeholder={t('aiConfig.serviceProvider.usageStatsMode')}
-                          inputPlaceholder={t('aiConfig.serviceProvider.usageStatsMode')}
-                        />
-                      </div>
+                  <div className="space-y-1.5">
+                    <LabelWithHelp
+                      icon={<Fingerprint className="w-3.5 h-3.5" />}
+                      label={t('aiConfig.serviceProvider.forwardEndUserId')}
+                      description={getForwardEndUserIdDescription(
+                        t,
+                        forwardEndUserId,
+                        editingConfigProvider,
+                      )}
+                    />
+                    <InputWithDropdown
+                      value={forwardEndUserId}
+                      onChange={(val) => onChangeField('forward_end_user_id', val)}
+                      options={forwardEndUserIdOptions}
+                      formatLabel={(raw) => getForwardEndUserIdLabel(t, raw)}
+                      placeholder={t('aiConfig.serviceProvider.forwardEndUserId')}
+                      inputPlaceholder={t('aiConfig.serviceProvider.forwardEndUserId')}
+                    />
+                  </div>
+                </div>
+              )}
 
-                      <div className="space-y-1.5">
-                        <LabelWithHelp
-                          icon={<Search className="w-3.5 h-3.5" />}
-                          label={t('aiConfig.serviceProvider.remoteWebSearch')}
-                          description={getRemoteWebSearchDescription(
-                            t,
-                            data.remote_web_search || 'on',
-                          )}
-                        />
-                        <InputWithDropdown
-                          value={data.remote_web_search || 'on'}
-                          onChange={(val) => onChangeField('remote_web_search', val)}
-                          options={remoteWebSearchOptions}
-                          formatLabel={(raw) => getRemoteWebSearchLabel(t, raw)}
-                          placeholder={t('aiConfig.serviceProvider.remoteWebSearch')}
-                          inputPlaceholder={t('aiConfig.serviceProvider.remoteWebSearch')}
-                        />
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-4 sm:gap-5">
-                      <div className="space-y-1.5">
-                        <LabelWithHelp
-                          icon={<Brain className="w-3.5 h-3.5" />}
-                          label={t('aiConfig.serviceProvider.sendBackThinking')}
-                          description="多轮对话中是否将历史上下文中的思考过程重新回发给模型。遇网关报错可置为 off。"
-                        />
-                        <InputWithDropdown
-                          value={data.send_back_thinking || 'auto'}
-                          onChange={(val) => onChangeField('send_back_thinking', val)}
-                          options={sendBackThinkingOptions}
-                          formatLabel={(raw) => getSendBackThinkingLabel(t, raw)}
-                          placeholder={t('aiConfig.serviceProvider.sendBackThinking')}
-                          inputPlaceholder={t('aiConfig.serviceProvider.sendBackThinking')}
-                        />
-                      </div>
-
-                      <div className="space-y-1.5">
-                        <LabelWithHelp
-                          icon={<Fingerprint className="w-3.5 h-3.5" />}
-                          label={t('aiConfig.serviceProvider.forwardEndUserId')}
-                          description={getForwardEndUserIdDescription(t, forwardEndUserId)}
-                        />
-                        <InputWithDropdown
-                          value={forwardEndUserId}
-                          onChange={(val) => onChangeField('forward_end_user_id', val)}
-                          options={forwardEndUserIdOptions}
-                          formatLabel={(raw) => getForwardEndUserIdLabel(t, raw)}
-                          placeholder={t('aiConfig.serviceProvider.forwardEndUserId')}
-                          inputPlaceholder={t('aiConfig.serviceProvider.forwardEndUserId')}
-                        />
-                      </div>
-                    </div>
-
-                    {forwardEndUserId === 'hashed' && (
-                      <div className="space-y-1.5 rounded-lg border border-border/30 bg-muted/20 p-3">
-                        <LabelWithHelp
-                          icon={<KeyRound className="w-3.5 h-3.5" />}
-                          label={t('aiConfig.serviceProvider.endUserIdSalt')}
-                          description={t('aiConfig.serviceProvider.endUserIdSaltHint')}
-                        />
-                        <ConfigField
-                          fieldKey="end_user_id_salt"
-                          field={{
-                            type: 'password',
-                            label: 'end_user_id_salt',
-                            value: data.end_user_id_salt || '',
-                            placeholder: t('aiConfig.serviceProvider.endUserIdSaltPlaceholder'),
-                            description: '',
-                          }}
-                          showLabel={false}
-                          onChange={(_k, v) => onChangeField('end_user_id_salt', v as string)}
-                        />
-                      </div>
+              {/* Gemini：调用方标识透传 */}
+              {isGemini && (
+                <div className="space-y-1.5">
+                  <LabelWithHelp
+                    icon={<Fingerprint className="w-3.5 h-3.5" />}
+                    label={t('aiConfig.serviceProvider.forwardEndUserId')}
+                    description={getForwardEndUserIdDescription(
+                      t,
+                      forwardEndUserId,
+                      editingConfigProvider,
                     )}
-                  </>
-                )}
-              </div>
-            )}
+                  />
+                  <InputWithDropdown
+                    value={forwardEndUserId}
+                    onChange={(val) => onChangeField('forward_end_user_id', val)}
+                    options={forwardEndUserIdOptions}
+                    formatLabel={(raw) => getForwardEndUserIdLabel(t, raw)}
+                    placeholder={t('aiConfig.serviceProvider.forwardEndUserId')}
+                    inputPlaceholder={t('aiConfig.serviceProvider.forwardEndUserId')}
+                  />
+                </div>
+              )}
+
+              {/* OpenAI 系列字段 */}
+              {isOpenAISeries && (
+                <>
+                  <div className="grid grid-cols-2 gap-4 sm:gap-5">
+                    <div className="space-y-1.5">
+                      <LabelWithHelp
+                        icon={<TrendingUp className="w-3.5 h-3.5" />}
+                        label={t('aiConfig.serviceProvider.usageStatsMode')}
+                        description="流式响应中 usage 的解析模式：incremental（仅最后 chunk）或 cumulative（累计，如 SiliconFlow/vLLM）。auto 为自动探测。"
+                      />
+                      <InputWithDropdown
+                        value={data.usage_stats_mode || 'auto'}
+                        onChange={(val) => onChangeField('usage_stats_mode', val)}
+                        options={usageStatsModeOptions}
+                        formatLabel={(raw) => getUsageStatsModeLabel(t, raw)}
+                        placeholder={t('aiConfig.serviceProvider.usageStatsMode')}
+                        inputPlaceholder={t('aiConfig.serviceProvider.usageStatsMode')}
+                      />
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <LabelWithHelp
+                        icon={<Search className="w-3.5 h-3.5" />}
+                        label={t('aiConfig.serviceProvider.remoteWebSearch')}
+                        description={getRemoteWebSearchDescription(
+                          t,
+                          data.remote_web_search || 'on',
+                        )}
+                      />
+                      <InputWithDropdown
+                        value={data.remote_web_search || 'on'}
+                        onChange={(val) => onChangeField('remote_web_search', val)}
+                        options={remoteWebSearchOptions}
+                        formatLabel={(raw) => getRemoteWebSearchLabel(t, raw)}
+                        placeholder={t('aiConfig.serviceProvider.remoteWebSearch')}
+                        inputPlaceholder={t('aiConfig.serviceProvider.remoteWebSearch')}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-4 sm:gap-5">
+                    <div className="space-y-1.5">
+                      <LabelWithHelp
+                        icon={<Brain className="w-3.5 h-3.5" />}
+                        label={t('aiConfig.serviceProvider.sendBackThinking')}
+                        description="多轮对话中是否将历史上下文中的思考过程重新回发给模型。遇网关报错可置为 off。"
+                      />
+                      <InputWithDropdown
+                        value={data.send_back_thinking || 'auto'}
+                        onChange={(val) => onChangeField('send_back_thinking', val)}
+                        options={sendBackThinkingOptions}
+                        formatLabel={(raw) => getSendBackThinkingLabel(t, raw)}
+                        placeholder={t('aiConfig.serviceProvider.sendBackThinking')}
+                        inputPlaceholder={t('aiConfig.serviceProvider.sendBackThinking')}
+                      />
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <LabelWithHelp
+                        icon={<Fingerprint className="w-3.5 h-3.5" />}
+                        label={t('aiConfig.serviceProvider.forwardEndUserId')}
+                        description={getForwardEndUserIdDescription(
+                          t,
+                          forwardEndUserId,
+                          editingConfigProvider,
+                        )}
+                      />
+                      <InputWithDropdown
+                        value={forwardEndUserId}
+                        onChange={(val) => onChangeField('forward_end_user_id', val)}
+                        options={forwardEndUserIdOptions}
+                        formatLabel={(raw) => getForwardEndUserIdLabel(t, raw)}
+                        placeholder={t('aiConfig.serviceProvider.forwardEndUserId')}
+                        inputPlaceholder={t('aiConfig.serviceProvider.forwardEndUserId')}
+                      />
+                    </div>
+                  </div>
+                </>
+              )}
+
+              {forwardEndUserId === 'hashed' && (
+                <div className="space-y-1.5 rounded-lg border border-border/30 bg-muted/20 p-3">
+                  <LabelWithHelp
+                    icon={<KeyRound className="w-3.5 h-3.5" />}
+                    label={t('aiConfig.serviceProvider.endUserIdSalt')}
+                    description={t('aiConfig.serviceProvider.endUserIdSaltHint')}
+                  />
+                  <ConfigField
+                    fieldKey="end_user_id_salt"
+                    field={{
+                      type: 'password',
+                      label: 'end_user_id_salt',
+                      value: data.end_user_id_salt || '',
+                      placeholder: t('aiConfig.serviceProvider.endUserIdSaltPlaceholder'),
+                      description: '',
+                    }}
+                    showLabel={false}
+                    onChange={(_k, v) => onChangeField('end_user_id_salt', v as string)}
+                  />
+                </div>
+              )}
+            </div>
           </div>
         ) : (
           <div className="text-center text-muted-foreground py-16">

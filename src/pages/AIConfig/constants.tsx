@@ -162,9 +162,31 @@ export const getRemoteWebSearchDescription = (t: (key: string) => string, raw: s
 /**
  * `forward_end_user_id` 每个模式的说明。三种模式的隐私与可观测性权衡差别很大
  * （raw 会把原始标识发到上游），必须逐项说明，写法同 `getRequestMethodDescription`。
+ *
+ * Anthropic / Gemini 不发送 OpenAI `user` 请求体字段，仅经归属解析器附加自定义请求头，
+ * 因此按 provider 区分文案。
  */
-export const getForwardEndUserIdDescription = (t: (key: string) => string, raw: string): string =>
-  getEnumLabel(t, 'aiConfig.serviceProvider.forwardEndUserIdDescription', raw);
+export const getForwardEndUserIdDescription = (
+  t: (key: string) => string,
+  raw: string,
+  provider?: string,
+): string => {
+  if (provider === 'anthropic' || provider === 'gemini') {
+    const headerKey = `aiConfig.serviceProvider.forwardEndUserIdHeaderDescription.${raw}`;
+    const translated = t(headerKey);
+    if (translated !== headerKey) return translated;
+  }
+  return getEnumLabel(t, 'aiConfig.serviceProvider.forwardEndUserIdDescription', raw);
+};
+
+/** `base_url` 按 provider 区分说明（Gemini 显式提示勿附带 `/v1beta/models`）。 */
+export const getApiBaseUrlDescription = (t: (key: string) => string, provider?: string): string => {
+  const key =
+    provider === 'anthropic' || provider === 'gemini'
+      ? `aiConfig.serviceProvider.apiBaseUrlDescription.${provider}`
+      : 'aiConfig.serviceProvider.apiBaseUrlDescription.openai';
+  return t(key);
+};
 
 /** `video_input_format`：`file / video_url` */
 export const getVideoInputFormatLabel = (t: (key: string) => string, raw: string): string =>

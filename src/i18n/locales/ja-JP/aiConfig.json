@@ -218,6 +218,11 @@
     "openaiCompatible": "OpenAI互換",
     "apiConfig": "API設定",
     "apiBaseUrl": "API Base URL",
+    "apiBaseUrlDescription": {
+      "openai": "API のベースエンドポイント URL を指定します。OpenAI 互換エンドポイントは通常 /v1 で終わります。末尾に余分なスラッシュを付けないでください。",
+      "anthropic": "Anthropic API のベース URL を指定します。公式エンドポイントは https://api.anthropic.com です。末尾に余分なスラッシュを付けないでください。",
+      "gemini": "Gemini API のベース URL を指定します。公式エンドポイントは https://generativelanguage.googleapis.com です（/v1beta/models などのバージョン接尾辞は SDK が自動付与するため付けないでください）。末尾に余分なスラッシュを付けないでください。"
+    },
     "apiModel": "呼び出しモデル",
     "apiKey": "APIキー",
     "apiKeyHint": "（推奨プレフィックス：{prefixes}）",
@@ -273,8 +278,13 @@
     },
     "forwardEndUserIdDescription": {
       "off": "リクエストに呼び出し元 ID を含めません。上流はこの設定全体の使用量のみを把握できます。既定値です。",
-      "hashed": "呼び出し元 ID にソルトを加えたダイジェストを OpenAI 標準の user フィールドで送信します。上流は元の ID を知らずに呼び出し元ごとの使用量とログを集計できます。",
-      "raw": "呼び出し元 ID をそのまま OpenAI 標準の user フィールドで送信します。自前ゲートウェイなど信頼できる上流にのみ推奨し、サードパーティの公式エンドポイントには使用しないでください。"
+      "hashed": "呼び出し元 ID にソルトを加えたダイジェストを OpenAI 標準の user フィールドで送信します（帰属リゾルバによるカスタムヘッダーも付与）。上流は元の ID を知らずに呼び出し元ごとの使用量とログを集計できます。",
+      "raw": "呼び出し元 ID をそのまま OpenAI 標準の user フィールドで送信します（帰属リゾルバによるカスタムヘッダーも付与）。自前ゲートウェイなど信頼できる上流にのみ推奨し、サードパーティの公式エンドポイントには使用しないでください。"
+    },
+    "forwardEndUserIdHeaderDescription": {
+      "off": "呼び出し元の帰属送信を無効にします。上流はこの設定全体の使用量のみを把握できます。既定値です。",
+      "hashed": "帰属リゾルバ経由でソルト付きダイジェストのカスタムリクエストヘッダーを付与します（OpenAI の user フィールドは送信しません）。上流ゲートウェイは元の ID を知らずに呼び出し元ごとの認証・使用量集計を行えます。",
+      "raw": "帰属リゾルバ経由で生の呼び出し元 ID のカスタムリクエストヘッダーを付与します（OpenAI の user フィールドは送信しません）。自前ゲートウェイなど信頼できる上流にのみ推奨し、サードパーティの公式エンドポイントには使用しないでください。"
     },
     "endUserIdSalt": "ダイジェストのソルト",
     "endUserIdSaltPlaceholder": "空欄の場合は鍵なしダイジェスト",
@@ -515,6 +525,7 @@
     "configManagementDesc": "管理AIモデル設定ファイル",
     "baseUrlRequired": "入力API Base URL",
     "baseUrlTrailingSlashWarning": "API Base URL は / で終わることはできません。末尾のスラッシュを削除してください",
+    "geminiBaseUrlSuffixWarning": "/v1beta/models などのバージョン接尾辞が検出されました。Gemini SDK はパスを自動付与します（実行時に自動除去されます）が、ベース URL のみの指定を推奨します",
     "fetchingModels": "モデル一覧を取得中...",
     "modelRequired": "入力モデル名前",
     "apiKeyRequired": "入力至少1つのAPI Key",

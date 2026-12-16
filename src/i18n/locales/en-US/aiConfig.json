@@ -218,6 +218,11 @@
     "openaiCompatible": "OpenAI Compatible",
     "apiConfig": "API Configuration",
     "apiBaseUrl": "API Base URL",
+    "apiBaseUrlDescription": {
+      "openai": "Base endpoint URL for the API. OpenAI-compatible endpoints usually end with /v1. Ensure there is no trailing slash.",
+      "anthropic": "Base URL for the Anthropic API. The official endpoint is https://api.anthropic.com. Ensure there is no trailing slash.",
+      "gemini": "Base URL for the Gemini API. The official endpoint is https://generativelanguage.googleapis.com (do not append /v1beta/models or version suffixes; the SDK appends them automatically). Ensure there is no trailing slash."
+    },
     "apiModel": "Model",
     "apiKey": "API Key",
     "apiKeyHint": "(recommended prefixes: {prefixes})",
@@ -273,8 +278,13 @@
     },
     "forwardEndUserIdDescription": {
       "off": "Requests carry no caller identity, so upstream only sees usage aggregated for this config as a whole. This is the default.",
-      "hashed": "Sends a salted digest of the caller identity in OpenAI's standard user field. Upstream can group usage and logs per caller without ever seeing the original identity.",
-      "raw": "Sends the caller identity verbatim in OpenAI's standard user field. Only recommended for trusted upstreams such as your own gateway — never for third-party official endpoints."
+      "hashed": "Sends a salted digest of the caller identity in OpenAI's standard user field (and any custom headers from the attribution resolver). Upstream can group usage and logs per caller without ever seeing the original identity.",
+      "raw": "Sends the caller identity verbatim in OpenAI's standard user field (and any custom headers from the attribution resolver). Only recommended for trusted upstreams such as your own gateway — never for third-party official endpoints."
+    },
+    "forwardEndUserIdHeaderDescription": {
+      "off": "Caller attribution forwarding is disabled, so upstream only sees usage aggregated for this config as a whole. This is the default.",
+      "hashed": "Attaches custom request headers via the attribution resolver using a salted digest (does not send OpenAI's user body field). Upstream gateways can authenticate or aggregate usage per caller without seeing the original identity.",
+      "raw": "Attaches custom request headers via the attribution resolver using the raw caller identity (does not send OpenAI's user body field). Only recommended for trusted upstreams such as your own gateway — never for third-party official endpoints."
     },
     "endUserIdSalt": "Digest Salt",
     "endUserIdSaltPlaceholder": "Leave empty for an unkeyed digest",
@@ -515,6 +525,7 @@
     "configManagementDesc": "Manage AI model configuration files",
     "baseUrlRequired": "Please enter API Base URL",
     "baseUrlTrailingSlashWarning": "API Base URL must not end with /. Please remove the trailing slash",
+    "geminiBaseUrlSuffixWarning": "Version or /models suffix detected. The Gemini SDK appends paths automatically (stripped at runtime); keep only the base URL",
     "fetchingModels": "Fetching model list...",
     "modelRequired": "Please enter model name",
     "apiKeyRequired": "Please enter at least one API Key",

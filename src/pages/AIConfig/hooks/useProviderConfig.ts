@@ -56,13 +56,13 @@ export interface UseProviderConfigReturn {
   newConfigUsageStatsMode: string;
   /** 仅 OpenAI 系列在 UI 暴露（Anthropic 没有请求方式这一说） */
   newConfigRequestMethod: string;
-  /** 仅 OpenAI 系列在 UI 暴露：远端 Web Search off/on */
+  /** OpenAI / Anthropic：远端 Web Search off/on */
   newConfigRemoteWebSearch: string;
   /** 仅 OpenAI 系列在 UI 暴露：思考回传 auto/off */
   newConfigSendBackThinking: string;
-  /** 仅 OpenAI 系列在 UI 暴露：终端用户标识透传 off/hashed/raw */
+  /** OpenAI / Anthropic / Gemini：终端用户标识透传 off/hashed/raw */
   newConfigForwardEndUserId: string;
-  /** 仅 OpenAI 系列在 UI 暴露：`hashed` 模式的盐值 */
+  /** OpenAI / Anthropic / Gemini：`hashed` 模式的盐值 */
   newConfigEndUserIdSalt: string;
   /** 仅 OpenAI 系列在 UI 暴露：视频输入格式 file/video_url */
   newConfigVideoInputFormat: string;
@@ -293,11 +293,12 @@ export function useProviderConfig(options?: UseProviderConfigOptions): UseProvid
         setIsLoadingOpenaiConfig(true);
         const response = await providerConfigApi.getConfigDetail(provider, configName);
         const cfg = response.config;
-        // 后端对 anthropic / openai 返回的字段集不一致：
+        // 后端对各 provider 返回的字段集不一致：
         //  - 共有：base_url / api_key / model_name / model_support / model_effort /
-        //          max_concurrency
-        //  - 仅 Anthropic：max_tokens
-        //  - 仅 OpenAI 系列：usage_stats_mode / request_method / remote_web_search
+        //          max_concurrency / forward_end_user_id / end_user_id_salt
+        //  - Anthropic：额外含 max_tokens / remote_web_search
+        //  - OpenAI 系列：额外含 usage_stats_mode / request_method / remote_web_search /
+        //                 send_back_thinking / video_*
         // 没有的字段用 `undefined` 占位，UI / save 时按 provider 再处理。
         const configData: OpenAIConfigData = {
           base_url: (cfg.base_url?.data as string) || '',
@@ -439,6 +440,13 @@ export function useProviderConfig(options?: UseProviderConfigOptions): UseProvid
         model_support: { data: openaiConfigData.model_support },
         model_effort: { data: openaiConfigData.model_effort || 'enable' },
         max_concurrency: { data: openaiConfigData.max_concurrency },
+        forward_end_user_id: {
+          data: openaiConfigData.forward_end_user_id || 'off',
+        },
+        // 盐值允许为空串（无密钥摘要），所以不能用 `||` 兜底成默认值
+        end_user_id_salt: {
+          data: openaiConfigData.end_user_id_salt ?? '',
+        },
       };
       // 按 provider 增删字段，避免 backend 报「未知字段」
       if (editingConfigProvider === 'anthropic') {
@@ -449,7 +457,7 @@ export function useProviderConfig(options?: UseProviderConfigOptions): UseProvid
           data: openaiConfigData.remote_web_search || 'on',
         };
       } else if (editingConfigProvider === 'gemini') {
-        // Gemini 只有公共字段，无 max_tokens / usage_stats_mode / request_method
+        // Gemini 仅使用共有字段（含 forward_end_user_id / end_user_id_salt）
       } else {
         // 其他类型一律走 OpenAI 系列字段；将来新增 provider 在此分支扩展
         configData.usage_stats_mode = {
@@ -463,13 +471,6 @@ export function useProviderConfig(options?: UseProviderConfigOptions): UseProvid
         };
         configData.send_back_thinking = {
           data: openaiConfigData.send_back_thinking || 'auto',
-        };
-        configData.forward_end_user_id = {
-          data: openaiConfigData.forward_end_user_id || 'off',
-        };
-        // 盐值允许为空串（无密钥摘要），所以不能用 `||` 兜底成默认值
-        configData.end_user_id_salt = {
-          data: openaiConfigData.end_user_id_salt ?? '',
         };
         configData.video_input_format = {
           data: openaiConfigData.video_input_format || 'video_url',
@@ -553,19 +554,19 @@ export function useProviderConfig(options?: UseProviderConfigOptions): UseProvid
         model_support: { data: newConfigModelSupport },
         model_effort: { data: newConfigModelEffort },
         max_concurrency: { data: newConfigMaxConcurrency },
+        forward_end_user_id: { data: newConfigForwardEndUserId },
+        end_user_id_salt: { data: newConfigEndUserIdSalt },
       };
       if (newConfigProvider === 'anthropic') {
         configData.max_tokens = { data: newConfigMaxTokens };
         configData.remote_web_search = { data: newConfigRemoteWebSearch };
       } else if (newConfigProvider === 'gemini') {
-        // Gemini 只有公共字段
+        // Gemini 仅使用共有字段（含 forward_end_user_id / end_user_id_salt）
       } else {
         configData.usage_stats_mode = { data: newConfigUsageStatsMode };
         configData.request_method = { data: newConfigRequestMethod };
         configData.remote_web_search = { data: newConfigRemoteWebSearch };
         configData.send_back_thinking = { data: newConfigSendBackThinking };
-        configData.forward_end_user_id = { data: newConfigForwardEndUserId };
-        configData.end_user_id_salt = { data: newConfigEndUserIdSalt };
         configData.video_input_format = { data: newConfigVideoInputFormat };
         configData.video_fps = { data: newConfigVideoFps };
         configData.video_part_extra = { data: newConfigVideoPartExtra };
