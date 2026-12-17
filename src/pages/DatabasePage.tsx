@@ -224,7 +224,8 @@ export default function DatabasePage() {
   // Floating horizontal scrollbar refs and state
   const tableContainerRef = useRef<HTMLDivElement>(null);
   const floatingScrollbarRef = useRef<HTMLDivElement>(null);
-  const [tableScrollWidth, setTableScrollWidth] = useState(0);
+  const floatingThumbRef = useRef<HTMLDivElement>(null);
+  const thumbDragRef = useRef<{ startX: number; startLeft: number } | null>(null);
   const [showFloatingBar, setShowFloatingBar] = useState(false);
   const [floatingBarStyle, setFloatingBarStyle] = useState<React.CSSProperties>({});
   // 右侧是否还有隐藏列（scrollLeft < maxScroll）：此时有内容滑在固定操作列下方，
@@ -284,24 +285,84 @@ export default function DatabasePage() {
     }
   }, [activeTable]);
 
-  // Floating horizontal scrollbar: scroll sync handlers
-  const handleFloatingScroll = useCallback(() => {
-    if (floatingScrollbarRef.current && tableContainerRef.current) {
-      tableContainerRef.current.scrollLeft = floatingScrollbarRef.current.scrollLeft;
+  // 浮动条不是原生滚动容器：只有表格真正滚动，滑块位置单向跟随 scrollLeft。
+  // 两个原生滚动容器互相回写时，滞后的 scroll 事件会把拖动中的滑块拽回，导致跳变
+  const syncFloatingThumb = useCallback(() => {
+    const el = tableContainerRef.current;
+    const track = floatingScrollbarRef.current;
+    const thumb = floatingThumbRef.current;
+    if (!el || !track || !thumb) return;
+    const trackW = track.clientWidth;
+    const maxScroll = el.scrollWidth - el.clientWidth;
+    const thumbW = Math.max(24, (trackW * el.clientWidth) / el.scrollWidth);
+    const ratio = maxScroll > 0 ? el.scrollLeft / maxScroll : 0;
+    thumb.style.width = `${thumbW}px`;
+    thumb.style.transform = `translateX(${ratio * (trackW - thumbW)}px)`;
+  }, []);
+
+  // 拖动距离按「表格可滚距离 / 滑块可移动距离」换算成 scrollLeft
+  const scrollPerThumbPx = useCallback(() => {
+    const el = tableContainerRef.current;
+    const track = floatingScrollbarRef.current;
+    const thumb = floatingThumbRef.current;
+    if (!el || !track || !thumb) return 0;
+    const free = track.clientWidth - thumb.offsetWidth;
+    return free > 0 ? (el.scrollWidth - el.clientWidth) / free : 0;
+  }, []);
+
+  const handleThumbPointerDown = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
+    const el = tableContainerRef.current;
+    if (!el || e.button !== 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    thumbDragRef.current = { startX: e.clientX, startLeft: el.scrollLeft };
+  }, []);
+
+  const handleThumbPointerMove = useCallback(
+    (e: React.PointerEvent<HTMLDivElement>) => {
+      const drag = thumbDragRef.current;
+      const el = tableContainerRef.current;
+      if (!drag || !el) return;
+      el.scrollLeft = drag.startLeft + (e.clientX - drag.startX) * scrollPerThumbPx();
+    },
+    [scrollPerThumbPx],
+  );
+
+  const handleThumbPointerUp = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
+    thumbDragRef.current = null;
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+      e.currentTarget.releasePointerCapture(e.pointerId);
     }
+  }, []);
+
+  // 点轨道空白处：让滑块中心跳到点击位置
+  const handleTrackPointerDown = useCallback(
+    (e: React.PointerEvent<HTMLDivElement>) => {
+      const el = tableContainerRef.current;
+      const thumb = floatingThumbRef.current;
+      if (!el || !thumb || e.button !== 0) return;
+      const rect = e.currentTarget.getBoundingClientRect();
+      const target = e.clientX - rect.left - e.currentTarget.clientLeft - thumb.offsetWidth / 2;
+      el.scrollLeft = target * scrollPerThumbPx();
+    },
+    [scrollPerThumbPx],
+  );
+
+  const handleFloatingWheel = useCallback((e: React.WheelEvent<HTMLDivElement>) => {
+    const el = tableContainerRef.current;
+    if (el) el.scrollLeft += e.deltaX || e.deltaY;
   }, []);
 
   const handleTableScroll = useCallback(() => {
     const el = tableContainerRef.current;
     if (!el) return;
-    if (floatingScrollbarRef.current) {
-      floatingScrollbarRef.current.scrollLeft = el.scrollLeft;
-    }
+    syncFloatingThumb();
     // 同步「右侧还有隐藏列」状态（同值 setState 会被 React 跳过，不会造成额外重渲染；
     // 1px 容差消化缩放/HiDPI 的亚像素舍入）
     const canRight = el.scrollLeft < el.scrollWidth - el.clientWidth - 1;
     setHasMoreRight((prev) => (prev === canRight ? prev : canRight));
-  }, []);
+  }, [syncFloatingThumb]);
 
   // Measure table dimensions, detect horizontal scroll need, and update fixed bar position
   useEffect(() => {
@@ -325,7 +386,6 @@ export default function DatabasePage() {
       setShowFloatingBar(shouldShow);
 
       if (shouldShow) {
-        setTableScrollWidth(el.scrollWidth);
         setFloatingBarStyle({
           position: 'fixed',
           left: Math.max(rect.left, 0),
@@ -362,6 +422,10 @@ export default function DatabasePage() {
       window.removeEventListener('resize', schedule);
     };
   }, [activeTable, data]);
+
+  useLayoutEffect(() => {
+    if (showFloatingBar) syncFloatingThumb();
+  }, [showFloatingBar, floatingBarStyle, syncFloatingThumb]);
 
   const fetchTableMetadata = async (tableName: string) => {
     try {
@@ -1327,11 +1391,19 @@ export default function DatabasePage() {
         createPortal(
           <div
             ref={floatingScrollbarRef}
-            className="overflow-x-auto h-5 sm:h-3 bg-background/80 border border-border/60 shadow-md backdrop-blur-sm rounded-full"
-            onScroll={handleFloatingScroll}
+            className="h-5 sm:h-3 bg-background/80 border border-border/60 shadow-md backdrop-blur-sm rounded-full overflow-hidden touch-none select-none"
+            onPointerDown={handleTrackPointerDown}
+            onWheel={handleFloatingWheel}
             style={floatingBarStyle}
           >
-            <div style={{ width: tableScrollWidth, minWidth: '100%' }} className="h-px" />
+            <div
+              ref={floatingThumbRef}
+              className="h-full rounded-full bg-muted-foreground/40 hover:bg-muted-foreground/60 active:bg-muted-foreground/70 cursor-grab active:cursor-grabbing"
+              onPointerDown={handleThumbPointerDown}
+              onPointerMove={handleThumbPointerMove}
+              onPointerUp={handleThumbPointerUp}
+              onPointerCancel={handleThumbPointerUp}
+            />
           </div>,
           document.body,
         )}
