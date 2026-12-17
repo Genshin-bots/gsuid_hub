@@ -23,7 +23,8 @@ import {
   type TabButtonOption,
   tabToolbarGroupWrapClass,
 } from '@/components/ui/TabButtonGroup';
-import { aiArtifactsApi, aiToolOutputsApi } from '@/lib/api';
+import { aiArtifactsApi, aiToolOutputsApi, capabilityAgentsApi } from '@/lib/api';
+import { resolveKindIconPlugin } from '@/components/ai-history/taskFilter';
 import {
   ArtifactsFilters,
   ArtifactsPanel,
@@ -72,6 +73,8 @@ export default function AIOutputsPage() {
   const [useAll, setUseAll] = useState(true);
   const [fromProfile, setFromProfile] = useState('');
   const [fromProfiles, setFromProfiles] = useState<string[]>([]);
+  /** from_profile（= AgentNode node_id）→ ICON 插件名；查不到节点的历史产出物留空走兜底图标 */
+  const [profileIconPlugins, setProfileIconPlugins] = useState<Record<string, string>>({});
   const [artifactsExpired, setArtifactsExpired] = useState(false);
   const [artifactsOffset, setArtifactsOffset] = useState(0);
   const [artifactsRefreshKey, setArtifactsRefreshKey] = useState(0);
@@ -136,6 +139,33 @@ export default function AIOutputsPage() {
     };
   }, [artifactsExpired, artifactsRefreshKey]);
 
+  // From 下拉要挂插件 ICON：产出物只存 node_id，插件名去 AgentNode 注册表查（进程内存，只拉一次）
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await capabilityAgentsApi.getList();
+        if (cancelled) return;
+        const map: Record<string, string> = {};
+        for (const node of res.items ?? []) {
+          const iconPlugin = resolveKindIconPlugin({
+            node_source: node.source,
+            plugin: node.plugin,
+          });
+          if (node.node_id && iconPlugin) map[node.node_id] = iconPlugin;
+        }
+        setProfileIconPlugins(map);
+      } catch (e) {
+        if (cancelled) return;
+        setProfileIconPlugins({});
+        console.warn('[AIArtifacts] capability-agents unavailable, From icons fall back:', e);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   /** 回车 / 「查询」：回到第一页并重新提交关键词（词没变时靠 refreshKey 仍会重查） */
   const submitToolOutputsSearch = useCallback(() => {
     setOutputsOffset(0);
@@ -154,6 +184,7 @@ export default function AIOutputsPage() {
       setArtifactsOffset(0);
     },
     fromProfiles,
+    profileIconPlugins,
     includeExpired: artifactsExpired,
     onIncludeExpiredChange: (value) => {
       setArtifactsExpired(value);

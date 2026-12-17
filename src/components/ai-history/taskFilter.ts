@@ -65,8 +65,14 @@ export function extractCapabilityNodeId(sessionId: string): string {
   return rest.replace(CAPAGENT_SUFFIX_RE, '') || sessionId;
 }
 
-/** 解析能力代理子项的 ICON 插件名：插件节点用插件名，内置/核心节点回退 core_command 项目图标。 */
-export function resolveKindIconPlugin(kind: AITaskKindInfo): string | undefined {
+/**
+ * 解析能力代理的 ICON 插件名：插件节点用插件名，内置/核心节点回退 core_command 项目图标。
+ * 入参只取结构子集，AgentNode（source / plugin）也能直接喂进来。
+ */
+export function resolveKindIconPlugin(kind: {
+  node_source?: string | null;
+  plugin?: string | null;
+}): string | undefined {
   if (kind.node_source === 'plugin' && kind.plugin && kind.plugin !== 'core') return kind.plugin;
   if (kind.node_source === 'builtin' || kind.plugin === 'core') return 'core_command';
   return undefined;

@@ -31,6 +31,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { InputWithDropdown } from '@/components/ui/input-with-dropdown';
+import { PluginIcon } from '@/components/ui/plugin-icon';
 import { Label } from '@/components/ui/label';
 import { TruncatedText } from '@/components/ui/truncated-text';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -74,6 +75,8 @@ export interface ArtifactsPanelProps {
   onFromProfileChange: (value: string) => void;
   /** 已出现过的产出代理，供 From 下拉补全 */
   fromProfiles: string[];
+  /** from_profile → ICON 插件名；查不到节点的历史产出物留空，PluginIcon 走兜底图标 */
+  profileIconPlugins: Record<string, string>;
   includeExpired: boolean;
   onIncludeExpiredChange: (value: boolean) => void;
   offset: number;
@@ -94,6 +97,7 @@ export function ArtifactsFilters(props: ArtifactsPanelProps) {
     fromProfile,
     onFromProfileChange,
     fromProfiles,
+    profileIconPlugins,
     includeExpired,
     onIncludeExpiredChange,
     onRefresh,
@@ -125,6 +129,14 @@ export function ArtifactsFilters(props: ArtifactsPanelProps) {
         options={fromProfiles}
         placeholder={t('aiArtifacts.toolbar.filterFromAll')}
         inputPlaceholder={t('aiArtifacts.toolbar.filterFrom')}
+        renderOption={(raw) => (
+          <span className="flex min-w-0 items-center gap-2">
+            <PluginIcon pluginName={profileIconPlugins[raw] ?? ''} className="h-4 w-4" />
+            <span className="truncate" title={raw}>
+              {raw}
+            </span>
+          </span>
+        )}
         className={cn(
           tabToolbarControlClass,
           'min-w-0 flex-1 font-mono md:w-[200px] md:flex-initial',
