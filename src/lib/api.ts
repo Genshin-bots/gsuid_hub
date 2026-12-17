@@ -917,6 +917,34 @@ class ApiClient {
     return this.parseEnvelope<T>(response);
   }
 
+  // DELETE request returning raw {status, msg, data} envelope so callers can
+  // inspect backend warnings/errors without discarding msg.
+  async deleteRaw<T>(endpoint: string, body?: unknown): Promise<ApiResponse<T>> {
+    const url = `${this.baseUrl}${endpoint}`;
+
+    const token = getAuthToken();
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+    };
+
+    if (token) {
+      headers['Authorization'] = `Bearer ${token}`;
+    }
+
+    const response = await fetch(url, {
+      method: 'DELETE',
+      headers,
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+      credentials: 'include',
+    });
+
+    if (response.status === 401) {
+      handleUnauthorized();
+    }
+
+    return this.parseEnvelope<T>(response);
+  }
+
   // PUT with raw bytes body（分块上传）：无 JSON Content-Type，可传 AbortSignal 取消。
   async putRawBytes<T>(endpoint: string, body: Blob, signal?: AbortSignal): Promise<T> {
     const url = `${this.baseUrl}${endpoint}`;
@@ -2232,7 +2260,7 @@ export const pluginStoreApi = {
     api.post<{ status: number; msg: string }>(`/api/plugin-store/update/${pluginId}`),
 
   uninstallPlugin: (pluginId: string, force = false) =>
-    api.delete<{ status: number; msg: string }>(
+    api.deleteRaw<unknown>(
       `/api/plugin-store/uninstall/${encodeURIComponent(pluginId)}${force ? '?force=true' : ''}`,
     ),
 };

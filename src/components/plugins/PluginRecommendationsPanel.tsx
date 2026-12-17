@@ -22,6 +22,8 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
+import { LabelWithHelp } from '@/components/ui/label-with-help';
+import { DepPluginIcon, META_BADGE_CLASS } from './PluginInstallPlanDialog';
 import {
   collectThirdPartyReposForSelection,
   computeInitialSelectedRecommendations,
@@ -233,15 +235,20 @@ export function PluginRecommendationsPanel({
         {missingRecommended.length > 0 && (
           <div className="space-y-2.5">
             <div className="flex items-center justify-between gap-2 flex-wrap">
-              <span className="text-xs text-muted-foreground">
-                {t('pluginStore.recommendedDepsHint')} (
-                {t('pluginStore.selectedCount', {
-                  selected: selectedRecs.length,
-                  total: missingRecommended.length,
-                })}
-                )
-              </span>
-              {isAdmin && (
+              <div className="flex items-center gap-2 min-w-0">
+                <LabelWithHelp
+                  label={t('pluginStore.recommendedDepsTitle')}
+                  description={t('pluginStore.recommendedDepsHint')}
+                  className="text-xs font-semibold"
+                />
+                <span className="text-xs text-muted-foreground shrink-0">
+                  {t('pluginStore.selectedCount', {
+                    selected: selectedRecs.length,
+                    total: missingRecommended.length,
+                  })}
+                </span>
+              </div>
+              {isAdmin && missingRecommended.length > 1 && (
                 <div className="flex items-center gap-1.5">
                   <Button
                     type="button"
@@ -265,35 +272,35 @@ export function PluginRecommendationsPanel({
               )}
             </div>
 
-            <div className="space-y-2">
+            <div className="divide-y divide-border/50 rounded-lg bg-background/60 px-3">
               {missingRecommended.map((rec) => {
                 const checked = selectedRecs.includes(rec.id);
                 return (
-                  <div
-                    key={rec.id}
-                    className="rounded-lg border bg-background/70 p-2.5 flex items-start gap-2.5"
-                  >
+                  <div key={rec.id} className="py-2.5 flex items-start gap-2.5">
                     <Checkbox
                       id={`panel-rec-${pluginName}-${rec.id}`}
                       checked={checked}
                       disabled={!isAdmin}
                       onCheckedChange={(val) => toggleRec(rec.id, val === true)}
-                      className="mt-0.5"
+                      className="mt-2 shrink-0"
                     />
-                    <div className="min-w-0 flex-1 space-y-1">
+                    <DepPluginIcon cover={rec.cover} name={rec.name} />
+                    <div className="min-w-0 flex-1 space-y-0.5">
                       <label
                         htmlFor={`panel-rec-${pluginName}-${rec.id}`}
-                        className="flex items-center gap-2 flex-wrap cursor-pointer text-sm font-medium"
+                        className="flex items-center gap-1.5 flex-wrap cursor-pointer text-sm font-medium"
                       >
                         <span>{rec.name}</span>
                         {rec.kind === 'meta' && (
-                          <Badge variant="secondary" className="text-[11px] px-1.5 py-0">
+                          <Badge variant="outline" className={META_BADGE_CLASS}>
                             Meta
                           </Badge>
                         )}
                       </label>
-                      <p className="text-xs text-amber-800 dark:text-amber-200">
-                        <span className="font-medium">{t('pluginStore.impactIfSkipped')}</span>
+                      <p className="text-xs text-muted-foreground leading-relaxed">
+                        <span className="font-medium text-amber-600 dark:text-amber-400">
+                          {t('pluginStore.impactIfSkipped')}
+                        </span>
                         {rec.reason}
                       </p>
                       {rec.extra_required && rec.extra_required.length > 0 && (

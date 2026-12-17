@@ -33,7 +33,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { LabelWithHelp } from '@/components/ui/label-with-help';
 import { ScrollArea } from '@/components/ui/scroll-area';
+import { isHttpUrl } from '@/lib/pluginSource';
 import {
   canSubmitInstallPlan,
   collectThirdPartyReposForSelection,
@@ -44,6 +46,50 @@ import {
   selectAllRecommendations,
   summarizeRequiredChanges,
 } from './installPlanUtils';
+
+export const META_BADGE_CLASS =
+  'text-[11px] px-1.5 py-0 font-normal border-purple-500/35 bg-purple-500/10 text-purple-600 dark:text-purple-300';
+
+export function DepPluginIcon({
+  cover,
+  name,
+  size = 'sm',
+}: {
+  cover?: string;
+  name: string;
+  size?: 'sm' | 'md';
+}) {
+  const [failed, setFailed] = useState(false);
+  const validCover = cover && isHttpUrl(cover) && !failed ? cover : '';
+  const sizeClass = size === 'md' ? 'h-9 w-9' : 'h-8 w-8';
+  const iconClass = size === 'md' ? 'h-4 w-4' : 'h-3.5 w-3.5';
+
+  useEffect(() => {
+    setFailed(false);
+  }, [cover]);
+
+  if (validCover) {
+    return (
+      <div
+        className={`${sizeClass} rounded-full overflow-hidden border border-border/70 bg-background shrink-0`}
+      >
+        <img
+          src={validCover}
+          alt={name}
+          className="h-full w-full object-cover"
+          onError={() => setFailed(true)}
+        />
+      </div>
+    );
+  }
+  return (
+    <div
+      className={`${sizeClass} rounded-full flex items-center justify-center bg-gradient-to-br from-primary/10 to-accent/10 border border-border/70 shrink-0`}
+    >
+      <Package className={`${iconClass} text-muted-foreground/70`} />
+    </div>
+  );
+}
 
 interface PluginInstallPlanDialogProps {
   open: boolean;
@@ -222,29 +268,33 @@ export function PluginInstallPlanDialog({
         onOpenChange(next);
       }}
     >
-      <DialogContent className="w-[94vw] max-w-2xl max-h-[88vh] flex flex-col p-0 overflow-hidden">
-        <DialogHeader className="px-6 pt-5 pb-3 border-b shrink-0">
-          <div className="flex items-center gap-2 pr-6">
-            <Package className="h-5 w-5 text-primary shrink-0" />
-            <DialogTitle className="truncate">
-              {mode === 'recommendations_only'
-                ? t('pluginStore.recPromptTitle', { name: plan.target.name })
-                : t('pluginStore.installPlanTitle', { name: plan.target.name })}
-            </DialogTitle>
-            {plan.target.kind === 'meta' && (
-              <Badge variant="secondary" className="text-xs shrink-0">
-                Meta
-              </Badge>
-            )}
+      <DialogContent className="w-[94vw] max-w-[660px] max-h-[86vh] flex flex-col gap-0 p-0 sm:p-0 overflow-hidden">
+        <DialogHeader className="px-5 py-4 border-b border-border/60 shrink-0 text-left space-y-0">
+          <div className="flex items-center gap-3 pr-7">
+            <DepPluginIcon cover={plan.target.cover} name={plan.target.name} size="md" />
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-2">
+                <DialogTitle className="truncate text-base">
+                  {mode === 'recommendations_only'
+                    ? t('pluginStore.recPromptTitle', { name: plan.target.name })
+                    : t('pluginStore.installPlanTitle', { name: plan.target.name })}
+                </DialogTitle>
+                {plan.target.kind === 'meta' && (
+                  <Badge variant="outline" className={`${META_BADGE_CLASS} shrink-0`}>
+                    Meta
+                  </Badge>
+                )}
+              </div>
+              <DialogDescription className="text-xs mt-1 truncate">
+                {mode === 'recommendations_only'
+                  ? t('pluginStore.recPromptDesc')
+                  : plan.target.description || t('pluginStore.installPlanDesc')}
+              </DialogDescription>
+            </div>
           </div>
-          <DialogDescription>
-            {mode === 'recommendations_only'
-              ? t('pluginStore.recPromptDesc')
-              : plan.target.description || t('pluginStore.installPlanDesc')}
-          </DialogDescription>
         </DialogHeader>
 
-        <ScrollArea className="flex-1 min-h-0 px-6 py-4">
+        <ScrollArea className="flex-1 min-h-0 px-5 py-3.5">
           {result ? (
             <div className="space-y-3">
               <Alert variant={result.target_ok ? 'warning' : 'destructive'}>
@@ -264,11 +314,11 @@ export function PluginInstallPlanDialog({
                     : t('pluginStore.installResultDetailsDesc')}
                 </AlertDescription>
               </Alert>
-              <div className="space-y-2">
+              <div className="divide-y divide-border/50">
                 {result.items.map((item) => (
                   <div
                     key={`${item.role}:${item.id}`}
-                    className="flex items-start gap-2.5 rounded-lg border p-3 text-sm"
+                    className="flex items-start gap-2.5 py-2.5 first:pt-1 last:pb-1 text-sm"
                   >
                     {item.ok ? (
                       <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0 mt-0.5" />
@@ -278,11 +328,11 @@ export function PluginInstallPlanDialog({
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2 flex-wrap">
                         <span className="font-medium">{item.id}</span>
-                        <Badge variant="outline" className="text-xs font-normal">
+                        <Badge variant="outline" className="text-[11px] px-1.5 py-0 font-normal">
                           {item.role}
                         </Badge>
                       </div>
-                      <p className="text-xs text-muted-foreground mt-1 whitespace-pre-wrap break-words">
+                      <p className="text-xs text-muted-foreground mt-0.5 whitespace-pre-wrap break-words">
                         {item.msg}
                       </p>
                     </div>
@@ -291,7 +341,7 @@ export function PluginInstallPlanDialog({
               </div>
             </div>
           ) : (
-            <div className="space-y-5">
+            <div className="space-y-4">
               {plan.manifest_warning && (
                 <Alert variant="warning">
                   <AlertTriangle className="h-4 w-4" />
@@ -314,10 +364,10 @@ export function PluginInstallPlanDialog({
               )}
 
               {showRequiredSection && (
-                <div className="space-y-2.5">
+                <div className="space-y-2">
                   <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2 text-sm font-semibold">
-                      <Lock className="h-4 w-4 text-primary" />
+                    <div className="flex items-center gap-1.5 text-sm font-semibold">
+                      <Lock className="h-3.5 w-3.5 text-primary" />
                       <span>{t('pluginStore.requiredDepsTitle')}</span>
                     </div>
                     <span className="text-xs text-muted-foreground">
@@ -328,68 +378,77 @@ export function PluginInstallPlanDialog({
                       })}
                     </span>
                   </div>
-                  <div className="space-y-2">
-                    {plan.required.map((dep) => (
-                      <div
-                        key={dep.id}
-                        className="rounded-lg border bg-muted/20 p-3 flex items-start gap-3"
-                      >
-                        <Checkbox checked disabled className="mt-0.5" />
-                        <div className="min-w-0 flex-1 space-y-1">
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <span className="font-medium text-sm">{dep.name}</span>
-                            {dep.kind === 'meta' && (
-                              <Badge variant="secondary" className="text-[11px] px-1.5 py-0">
-                                Meta
-                              </Badge>
+                  <div className="divide-y divide-border/50 rounded-lg bg-muted/20 px-3">
+                    {plan.required.map((dep) => {
+                      const showRequiredBy =
+                        dep.required_by.length > 1 ||
+                        (dep.required_by.length === 1 &&
+                          dep.required_by[0].toLowerCase() !== plan.target.name.toLowerCase());
+                      return (
+                        <div key={dep.id} className="py-2.5 flex items-start gap-2.5">
+                          <Checkbox checked disabled className="mt-2 shrink-0" />
+                          <DepPluginIcon cover={dep.cover} name={dep.name} />
+                          <div className="min-w-0 flex-1 space-y-0.5">
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <span className="font-medium text-sm">{dep.name}</span>
+                              {dep.kind === 'meta' && (
+                                <Badge variant="outline" className={META_BADGE_CLASS}>
+                                  Meta
+                                </Badge>
+                              )}
+                              {dep.min_version && (
+                                <Badge
+                                  variant="outline"
+                                  className="text-[11px] font-mono px-1.5 py-0"
+                                >
+                                  &gt;={dep.min_version}
+                                </Badge>
+                              )}
+                              {renderStatusBadge(dep)}
+                            </div>
+                            {dep.reason && (
+                              <p className="text-xs text-muted-foreground leading-relaxed">
+                                {dep.reason}
+                              </p>
                             )}
-                            {dep.min_version && (
-                              <Badge
-                                variant="outline"
-                                className="text-[11px] font-mono px-1.5 py-0"
-                              >
-                                &gt;={dep.min_version}
-                              </Badge>
+                            {showRequiredBy && (
+                              <p className="text-[11px] text-muted-foreground/80">
+                                {t('pluginStore.requiredByLabel', {
+                                  list: dep.required_by.join(', '),
+                                })}
+                              </p>
                             )}
-                            {renderStatusBadge(dep)}
                           </div>
-                          {dep.reason && (
-                            <p className="text-xs text-muted-foreground">{dep.reason}</p>
-                          )}
-                          {dep.required_by.length > 0 && (
-                            <p className="text-[11px] text-muted-foreground/80">
-                              {t('pluginStore.requiredByLabel', {
-                                list: dep.required_by.join(', '),
-                              })}
-                            </p>
-                          )}
                         </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 </div>
               )}
 
               {showRecommendedSection && (
-                <div className="space-y-2.5">
+                <div className="space-y-2">
                   <div className="flex items-center justify-between gap-2 flex-wrap">
-                    <div className="flex items-center gap-2 text-sm font-semibold">
-                      <Sparkles className="h-4 w-4 text-amber-500" />
-                      <span>{t('pluginStore.recommendedDepsTitle')}</span>
-                      <span className="text-xs font-normal text-muted-foreground">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <LabelWithHelp
+                        icon={<Sparkles className="h-3.5 w-3.5 text-amber-500 shrink-0" />}
+                        label={t('pluginStore.recommendedDepsTitle')}
+                        description={t('pluginStore.recommendedDepsHint')}
+                      />
+                      <span className="text-xs font-normal text-muted-foreground shrink-0">
                         {t('pluginStore.selectedCount', {
                           selected: selectedRecs.length,
                           total: selectableRecs.length,
                         })}
                       </span>
                     </div>
-                    {selectableRecs.length > 0 && (
-                      <div className="flex items-center gap-1.5">
+                    {selectableRecs.length > 1 && (
+                      <div className="flex items-center gap-1">
                         <Button
                           type="button"
-                          variant="outline"
+                          variant="ghost"
                           size="sm"
-                          className="h-7 text-xs px-2.5"
+                          className="h-6 text-xs px-2"
                           onClick={() =>
                             setSelectedRecs(selectAllRecommendations(plan.recommended))
                           }
@@ -398,9 +457,9 @@ export function PluginInstallPlanDialog({
                         </Button>
                         <Button
                           type="button"
-                          variant="outline"
+                          variant="ghost"
                           size="sm"
-                          className="h-7 text-xs px-2.5"
+                          className="h-6 text-xs px-2"
                           onClick={() => setSelectedRecs(deselectAllRecommendations())}
                         >
                           {t('pluginStore.deselectAll')}
@@ -408,18 +467,15 @@ export function PluginInstallPlanDialog({
                       </div>
                     )}
                   </div>
-                  <p className="text-xs text-muted-foreground">
-                    {t('pluginStore.recommendedDepsHint')}
-                  </p>
-                  <div className="space-y-2">
+                  <div className="divide-y divide-border/50 rounded-lg bg-muted/20 px-3">
                     {plan.recommended.map((rec) => {
                       const selectable = isSelectableRecommendation(rec);
                       const checked = selectable && selectedRecs.includes(rec.id);
                       return (
                         <div
                           key={rec.id}
-                          className={`rounded-lg border p-3 flex items-start gap-3 transition-colors ${
-                            selectable ? 'hover:bg-muted/30' : 'opacity-60 bg-muted/10'
+                          className={`py-2.5 flex items-start gap-2.5 transition-opacity ${
+                            selectable ? '' : 'opacity-60'
                           }`}
                         >
                           <Checkbox
@@ -427,29 +483,30 @@ export function PluginInstallPlanDialog({
                             checked={rec.status === 'installed' ? true : checked}
                             disabled={!selectable}
                             onCheckedChange={(val) => toggleRec(rec.id, val === true)}
-                            className="mt-0.5"
+                            className="mt-2 shrink-0"
                           />
-                          <div className="min-w-0 flex-1 space-y-1.5">
+                          <DepPluginIcon cover={rec.cover} name={rec.name} />
+                          <div className="min-w-0 flex-1 space-y-0.5">
                             <label
                               htmlFor={`rec-${rec.id}`}
-                              className={`flex items-center gap-2 flex-wrap ${
+                              className={`flex items-center gap-1.5 flex-wrap ${
                                 selectable ? 'cursor-pointer' : 'cursor-default'
                               }`}
                             >
                               <span className="font-medium text-sm">{rec.name}</span>
                               {rec.kind === 'meta' && (
-                                <Badge variant="secondary" className="text-[11px] px-1.5 py-0">
+                                <Badge variant="outline" className={META_BADGE_CLASS}>
                                   Meta
                                 </Badge>
                               )}
                               {renderStatusBadge(rec)}
                             </label>
-                            <div className="rounded-md bg-amber-500/10 border border-amber-500/20 px-2.5 py-1.5 text-xs text-amber-800 dark:text-amber-200">
-                              <span className="font-medium">
+                            <p className="text-xs text-muted-foreground leading-relaxed">
+                              <span className="font-medium text-amber-600 dark:text-amber-400">
                                 {t('pluginStore.impactIfSkipped')}
                               </span>
                               {rec.reason}
-                            </div>
+                            </p>
                             {rec.extra_required && rec.extra_required.length > 0 && (
                               <p className="text-[11px] text-muted-foreground">
                                 {t('pluginStore.extraRequiredHint', {
@@ -490,7 +547,7 @@ export function PluginInstallPlanDialog({
           )}
         </ScrollArea>
 
-        <DialogFooter className="px-6 py-4 border-t shrink-0 gap-2">
+        <DialogFooter className="px-5 py-3 border-t border-border/60 shrink-0 gap-2">
           {result ? (
             <>
               {result.target_ok && failedRecIds.length > 0 && (

@@ -744,6 +744,13 @@ export default function PluginStorePage() {
         }
       }
 
+      if (plan?.target.status === 'installed') {
+        // 磁盘实际已安装（例如其他窗口已装或先前卸载被文件锁阻断），直接同步卡片状态而非伪装重装。
+        applyInstalledPluginIds([pluginId]);
+        toast.info(t('pluginStore.installed'));
+        return;
+      }
+
       if (plan?.needs_confirmation) {
         setInstallPlan(plan);
         setInstallPlanMode('full');
@@ -800,8 +807,23 @@ export default function PluginStorePage() {
     try {
       setUninstallSubmitting(true);
       setActionLoading(`${pluginId}:uninstall`);
-      await pluginStoreApi.uninstallPlugin(pluginId, force);
-      toast.success(t('pluginStore.uninstallSuccess'));
+      const res = await pluginStoreApi.uninstallPlugin(pluginId, force);
+      const rawMsg = typeof res?.msg === 'string' ? res.msg : '';
+      // 兼容旧版后端：文件被锁定时返回 ⚠️ 且不含 ✅ 但 status=0，严禁当作卸载成功。
+      const isLegacyLockFailure =
+        res.status === 0 &&
+        rawMsg.length > 0 &&
+        !rawMsg.includes('✅') &&
+        (rawMsg.includes('❌') || rawMsg.includes('锁定'));
+      if (res.status !== 0 || isLegacyLockFailure) {
+        toast.error(getApiErrorMessage(res, t('pluginStore.uninstallError')));
+        return;
+      }
+      if (rawMsg.includes('⚠️')) {
+        toast.warning(rawMsg);
+      } else {
+        toast.success(t('pluginStore.uninstallSuccess'));
+      }
       setUninstallTarget(null);
       const removedTarget = visiblePlugins.find((p) => p.id === pluginId);
       const shouldRemoveRow = removedTarget?.in_store === false || activeTab === 'installed';
@@ -1398,11 +1420,16 @@ export default function PluginStorePage() {
 
                     {/* 右侧：标题和描述 */}
                     <div className="flex-1 min-w-0">
-                      {/* 标题行（名称 + Star）+ 右上角 badges */}
-                      <div className="flex items-center justify-between gap-2">
+                      {/* 标题行（名称 + Star）+ 右侧紧凑分类徽标（Meta 不再叠加「工具」避免挤压标题） */}
+                      <div className="flex items-center justify-between gap-1.5">
                         <div className="flex min-w-0 flex-1 items-center gap-1.5">
-                          <h3 className="font-semibold text-base truncate">{plugin.id}</h3>
-                          {/* GitHub star：放在名称右侧；非商店插件或无 link 不显示 */}
+                          <h3
+                            className="font-semibold text-base truncate min-w-0"
+                            title={plugin.id}
+                          >
+                            {plugin.id}
+                          </h3>
+                          {/* GitHub star：保持与标题同一行；非商店插件或无 link 不显示 */}
                           {(() => {
                             if (!isStorePlugin || !externalLink) return null;
                             const repo = parseGitHubRepo(externalLink);
@@ -1421,7 +1448,7 @@ export default function PluginStorePage() {
                                   ? t('pluginStore.github.unstar')
                                   : t('pluginStore.github.star');
                             const starBadgeClass = cn(
-                              'theme-chip theme-chip-tint shrink-0 gap-1 px-1.5 py-0 text-xs font-medium leading-[18px] text-amber-500 border-amber-500/60 bg-amber-500/10',
+                              'theme-chip theme-chip-tint shrink-0 gap-1 px-1.5 py-0 text-[11px] font-medium leading-[18px] text-amber-500 border-amber-500/60 bg-amber-500/10',
                               starred && 'border-amber-500 bg-amber-500/20',
                               isAdmin && !noScope && 'hover:bg-amber-500/20',
                             );
@@ -1461,11 +1488,11 @@ export default function PluginStorePage() {
                             );
                           })()}
                         </div>
-                        <div className="flex flex-wrap items-center justify-end gap-1.5 sm:shrink-0">
+                        <div className="flex items-center justify-end gap-1 shrink-0">
                           {isLoadFailed && (
                             <Badge
                               variant="destructive"
-                              className="text-xs font-normal"
+                              className="px-1.5 py-0 text-[11px] leading-[18px] font-normal"
                               title={plugin.last_error || undefined}
                             >
                               {t('pluginStore.loadStatusFailed')}
@@ -1474,7 +1501,7 @@ export default function PluginStorePage() {
                           {isLoadDisabled && (
                             <Badge
                               variant="outline"
-                              className="theme-chip theme-chip-tint text-xs font-normal bg-muted/80 text-muted-foreground border-border"
+                              className="theme-chip theme-chip-tint px-1.5 py-0 text-[11px] leading-[18px] font-normal bg-muted/80 text-muted-foreground border-border"
                             >
                               {t('pluginStore.loadStatusDisabled')}
                             </Badge>
@@ -1484,7 +1511,7 @@ export default function PluginStorePage() {
                               variant="outline"
                               title={localSourceBadge.title}
                               className={cn(
-                                'theme-chip theme-chip-tint text-xs font-normal',
+                                'theme-chip theme-chip-tint px-1.5 py-0 text-[11px] leading-[18px] font-normal',
                                 SOURCE_BADGE_CLASSES[localSourceBadge.tone],
                               )}
                             >
@@ -1496,135 +1523,52 @@ export default function PluginStorePage() {
                               variant="outline"
                               title={plugin.local_upstream_url || undefined}
                               className={cn(
-                                'theme-chip theme-chip-tint text-xs font-normal',
+                                'theme-chip theme-chip-tint px-1.5 py-0 text-[11px] leading-[18px] font-normal',
                                 SOURCE_BADGE_CLASSES.amber,
                               )}
                             >
                               {t('pluginStore.forkBadge')}
                             </Badge>
                           )}
-                          {/* 镜像来源 badge（仅本地插件展示） */}
-                          {/*
-                          {plugin.installed &&
-                            (() => {
-                              const gitKey = (plugin.local_plugin_name || plugin.id).toLowerCase();
-                              const gitInfo =
-                                gitPluginsMap[gitKey] ?? gitPluginsMap[plugin.id.toLowerCase()];
-                              if (gitInfo?.is_git_repo && gitInfo.remote_url) {
-                                const badge = getMirrorBadge(
-                                  gitInfo.mirror,
-                                  gitInfo.remote_url,
-                                  t,
-                                  gitInfo.upstream_host,
-                                );
-                                return (
-                                  <Badge
-                                    variant="outline"
-                                    className={`theme-chip theme-chip-tint text-xs font-normal ${badge.className}`}
-                                  >
-                                    <span className="flex items-center gap-1">
-                                      {badge.icon}
-                                      {badge.label}
-                                    </span>
-                                  </Badge>
-                                );
-                              }
-                              return null;
-                            })()}
-                          */}
-                          {plugin.kind === 'meta' && (
+                          {plugin.kind === 'meta' ? (
                             <Badge
                               variant="outline"
-                              className="theme-chip theme-chip-tint text-xs font-normal text-indigo-500 border-indigo-500"
+                              className="theme-chip theme-chip-tint px-1.5 py-0 text-[11px] leading-[18px] font-normal text-indigo-500 border-indigo-500"
                             >
                               Meta
                             </Badge>
-                          )}
-                          {cardDeps.installedUnmetRequiredCount > 0 && (
-                            <Badge
-                              variant="destructive"
-                              className="text-xs font-normal"
-                              title={
-                                plugin.required_plugins?.length
-                                  ? t('pluginStore.storeDepsRequiredLine', {
-                                      list: plugin.required_plugins.join('、'),
-                                    })
-                                  : undefined
-                              }
-                            >
-                              {t('pluginStore.unmetRequiredBadge', {
-                                count: cardDeps.installedUnmetRequiredCount,
-                              })}
-                            </Badge>
-                          )}
-                          {cardDeps.installedMissingRecommendedCount > 0 && (
-                            <Badge
-                              variant="outline"
-                              className="theme-chip theme-chip-tint text-xs font-normal text-amber-600 border-amber-500/60 dark:text-amber-300"
-                            >
-                              {t('pluginStore.recommendedCountBadge', {
-                                count: cardDeps.installedMissingRecommendedCount,
-                              })}
-                            </Badge>
-                          )}
-                          {cardDeps.previewRequiredIds.length > 0 && (
-                            <Badge
-                              variant="outline"
-                              title={t('pluginStore.storeDepsRequiredLine', {
-                                list: cardDeps.previewRequiredIds.join('、'),
-                              })}
-                              className="theme-chip theme-chip-tint text-xs font-normal text-sky-600 border-sky-500/60 dark:text-sky-300"
-                            >
-                              {cardDeps.previewRequiredIds.length === 1
-                                ? t('pluginStore.requiresSingleBadge', {
-                                    name: cardDeps.previewRequiredIds[0],
-                                  })
-                                : t('pluginStore.requiresCountBadge', {
-                                    count: cardDeps.previewRequiredIds.length,
-                                  })}
-                            </Badge>
-                          )}
-                          {cardDeps.previewRecommendedIds.length > 0 && (
-                            <Badge
-                              variant="outline"
-                              title={t('pluginStore.storeDepsRecommendedLine', {
-                                list: cardDeps.previewRecommendedIds.join('、'),
-                              })}
-                              className="theme-chip theme-chip-tint text-xs font-normal text-amber-600 border-amber-500/60 dark:text-amber-300"
-                            >
-                              {t('pluginStore.recommendedCountBadge', {
-                                count: cardDeps.previewRecommendedIds.length,
-                              })}
-                            </Badge>
-                          )}
-                          {plugin.isFun && (
-                            <Badge
-                              variant="outline"
-                              className="theme-chip theme-chip-tint text-xs font-normal text-blue-500 border-blue-500"
-                            >
-                              {t('pluginStore.fun')}
-                            </Badge>
-                          )}
-                          {plugin.isTool && (
-                            <Badge
-                              variant="outline"
-                              className="theme-chip theme-chip-tint text-xs font-normal text-green-500 border-green-500"
-                            >
-                              {t('pluginStore.tool')}
-                            </Badge>
-                          )}
-                          {plugin.isAdapter && (
-                            <Badge
-                              variant="outline"
-                              className="theme-chip theme-chip-tint text-xs font-normal text-violet-500 border-violet-500"
-                            >
-                              {t('pluginStore.adapter')}
-                            </Badge>
+                          ) : (
+                            <>
+                              {plugin.isFun && (
+                                <Badge
+                                  variant="outline"
+                                  className="theme-chip theme-chip-tint px-1.5 py-0 text-[11px] leading-[18px] font-normal text-blue-500 border-blue-500"
+                                >
+                                  {t('pluginStore.fun')}
+                                </Badge>
+                              )}
+                              {plugin.isTool && (
+                                <Badge
+                                  variant="outline"
+                                  className="theme-chip theme-chip-tint px-1.5 py-0 text-[11px] leading-[18px] font-normal text-green-500 border-green-500"
+                                >
+                                  {t('pluginStore.tool')}
+                                </Badge>
+                              )}
+                              {plugin.isAdapter && (
+                                <Badge
+                                  variant="outline"
+                                  className="theme-chip theme-chip-tint px-1.5 py-0 text-[11px] leading-[18px] font-normal text-violet-500 border-violet-500"
+                                >
+                                  {t('pluginStore.adapter')}
+                                </Badge>
+                              )}
+                            </>
                           )}
                           {isAi && (
                             <Badge
                               variant="outline"
-                              className="theme-chip theme-chip-tint text-xs font-normal text-cyan-500 border-cyan-500"
+                              className="theme-chip theme-chip-tint px-1.5 py-0 text-[11px] leading-[18px] font-normal text-cyan-500 border-cyan-500"
                             >
                               AI
                             </Badge>
@@ -1632,13 +1576,16 @@ export default function PluginStorePage() {
                           {deprecated && (
                             <Badge
                               variant="secondary"
-                              className="text-xs font-normal bg-gray-500 text-white"
+                              className="px-1.5 py-0 text-[11px] leading-[18px] font-normal bg-gray-500 text-white"
                             >
                               {t('pluginStore.deprecated')}
                             </Badge>
                           )}
                           {plugin.type === 'danger' && !deprecated && !isAi && !isLoadFailed && (
-                            <Badge variant="destructive" className="text-xs font-normal">
+                            <Badge
+                              variant="destructive"
+                              className="px-1.5 py-0 text-[11px] leading-[18px] font-normal"
+                            >
                               {plugin.content}
                             </Badge>
                           )}
@@ -1663,7 +1610,7 @@ export default function PluginStorePage() {
                   </div>
                 </div>
 
-                {/* Tags 只排一行，放不下的收成 +N */}
+                {/* 状态 / 依赖 / 推荐与别名标签行：占满卡片宽度，别名超出自动收为 +N */}
                 <div className="px-4 pb-2">
                   <div className="flex min-w-0 flex-nowrap items-center gap-1.5">
                     {plugin.hasUpdate && (
@@ -1672,6 +1619,63 @@ export default function PluginStorePage() {
                         className="theme-chip theme-chip-tint shrink-0 text-xs font-normal text-amber-500 border-amber-500"
                       >
                         {t('pluginStore.canUpdate')}
+                      </Badge>
+                    )}
+                    {cardDeps.installedUnmetRequiredCount > 0 && (
+                      <Badge
+                        variant="destructive"
+                        className="shrink-0 text-xs font-normal"
+                        title={
+                          plugin.required_plugins?.length
+                            ? t('pluginStore.storeDepsRequiredLine', {
+                                list: plugin.required_plugins.join('、'),
+                              })
+                            : undefined
+                        }
+                      >
+                        {t('pluginStore.unmetRequiredBadge', {
+                          count: cardDeps.installedUnmetRequiredCount,
+                        })}
+                      </Badge>
+                    )}
+                    {cardDeps.previewRequiredIds.length > 0 && (
+                      <Badge
+                        variant="outline"
+                        title={t('pluginStore.storeDepsRequiredLine', {
+                          list: cardDeps.previewRequiredIds.join('、'),
+                        })}
+                        className="theme-chip theme-chip-tint shrink-0 max-w-[140px] truncate text-xs font-normal text-sky-600 border-sky-500/60 dark:text-sky-300"
+                      >
+                        {cardDeps.previewRequiredIds.length === 1
+                          ? t('pluginStore.requiresSingleBadge', {
+                              name: cardDeps.previewRequiredIds[0],
+                            })
+                          : t('pluginStore.requiresCountBadge', {
+                              count: cardDeps.previewRequiredIds.length,
+                            })}
+                      </Badge>
+                    )}
+                    {cardDeps.installedMissingRecommendedCount > 0 && (
+                      <Badge
+                        variant="outline"
+                        className="theme-chip theme-chip-tint shrink-0 text-xs font-normal text-amber-600 border-amber-500/60 dark:text-amber-300"
+                      >
+                        {t('pluginStore.recommendedCountBadge', {
+                          count: cardDeps.installedMissingRecommendedCount,
+                        })}
+                      </Badge>
+                    )}
+                    {cardDeps.previewRecommendedIds.length > 0 && (
+                      <Badge
+                        variant="outline"
+                        title={t('pluginStore.storeDepsRecommendedLine', {
+                          list: cardDeps.previewRecommendedIds.join('、'),
+                        })}
+                        className="theme-chip theme-chip-tint shrink-0 text-xs font-normal text-amber-600 border-amber-500/60 dark:text-amber-300"
+                      >
+                        {t('pluginStore.recommendedCountBadge', {
+                          count: cardDeps.previewRecommendedIds.length,
+                        })}
                       </Badge>
                     )}
                     {plugin.alias && plugin.alias.length > 0 && (
