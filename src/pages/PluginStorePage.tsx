@@ -469,6 +469,16 @@ export default function PluginStorePage() {
         sort: sortBy === 'default' ? undefined : sortBy,
         order_seed: pluginOrderSeed,
       });
+      // 旧后端不认这个排序（回包 sort 与请求不一致 / 压根没有 sort 字段）：回退默认排序，
+      // 否则选中项一直不生效、列表还按随机种子乱序。setSortBy 会触发 effect 重拉一次。
+      if (sortBy !== 'default' && data.sort !== sortBy) {
+        console.warn(
+          `[PluginStore] sort "${sortBy}" unsupported by backend, falling back to default`,
+        );
+        setSortBy('default');
+        setPage(1);
+        return;
+      }
       applyPluginPayload(data, isSearching);
       // 断网降级快照不写入 24h 缓存，避免网络恢复后仍停留在离线态
       if (!data.store_offline && (sortBy === 'default' || data.sort === sortBy)) {
@@ -1221,6 +1231,8 @@ export default function PluginStorePage() {
               <SelectItem value="default">{t('pluginStore.sortDefault')}</SelectItem>
               <SelectItem value="stars_desc">{t('pluginStore.sortStarsDesc')}</SelectItem>
               <SelectItem value="stars_asc">{t('pluginStore.sortStarsAsc')}</SelectItem>
+              <SelectItem value="listed_desc">{t('pluginStore.sortListedDesc')}</SelectItem>
+              <SelectItem value="listed_asc">{t('pluginStore.sortListedAsc')}</SelectItem>
             </SelectContent>
           </Select>
           <DropdownMenu>

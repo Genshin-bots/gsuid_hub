@@ -74,6 +74,8 @@
   "sortDefault": "Default Order",
   "sortStarsDesc": "Most Stars",
   "sortStarsAsc": "Fewest Stars",
+  "sortListedDesc": "Newest Listed",
+  "sortListedAsc": "Oldest Listed",
   "moreActions": "More Actions",
   "forkBadge": "Fork",
   "storeOfflineTitle": "Remote Plugin Store Unreachable",

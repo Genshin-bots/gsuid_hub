@@ -74,6 +74,8 @@
   "sortDefault": "默认排序",
   "sortStarsDesc": "Star 最多",
   "sortStarsAsc": "Star 最少",
+  "sortListedDesc": "最新上架",
+  "sortListedAsc": "最早上架",
   "moreActions": "更多操作",
   "forkBadge": "Fork",
   "storeOfflineTitle": "远程插件商店暂不可达",

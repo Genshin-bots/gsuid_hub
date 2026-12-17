@@ -74,6 +74,8 @@
   "sortDefault": "デフォルト順",
   "sortStarsDesc": "Star 多い順",
   "sortStarsAsc": "Star 少ない順",
+  "sortListedDesc": "掲載が新しい順",
+  "sortListedAsc": "掲載が古い順",
   "moreActions": "その他の操作",
   "forkBadge": "Fork",
   "storeOfflineTitle": "リモートプラグインストアに接続できません",

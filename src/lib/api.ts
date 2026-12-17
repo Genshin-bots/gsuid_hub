@@ -1239,6 +1239,8 @@ export interface StorePlugin {
   info?: string;
   installMsg?: string;
   alias?: string[];
+  /** 上架时间（ISO 8601）；非商店本地插件与旧后端为 null / 缺失 */
+  listed_at?: string | null;
   downloadCount?: number;
   rating?: number;
   installed: boolean;
@@ -2179,7 +2181,7 @@ export const embeddingConfigApi = {
 // Plugin Store APIs
 // ===================
 
-export type PluginStoreSort = 'default' | 'stars_desc' | 'stars_asc';
+export type PluginStoreSort = 'default' | 'stars_desc' | 'stars_asc' | 'listed_desc' | 'listed_asc';
 
 export const pluginStoreApi = {
   /** 插件商店列表（服务端按页签/搜索过滤并分页；不传 limit 时后端返回全量） */
