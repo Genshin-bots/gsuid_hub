@@ -13,6 +13,7 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Tooltip, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip';
 import { useLanguage } from '@/contexts/LanguageContext';
+import { asHoverIcon, hoverIconGroupClass } from '@/components/layout/SidebarHoverIcon';
 
 export interface SearchableMenuItem {
   value: string;
@@ -63,10 +64,10 @@ export function SearchableMenuContent({
                     disabled={item.disabled}
                     data-active={selected ? 'true' : undefined}
                     onSelect={() => onSelect(item.value)}
-                    className="min-w-0 cursor-pointer gap-2"
+                    className={cn('min-w-0 cursor-pointer gap-2', hoverIconGroupClass)}
                   >
                     <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center [&>img]:h-4 [&>img]:w-4 [&>svg]:h-4 [&>svg]:w-4">
-                      {item.icon ?? null}
+                      {asHoverIcon(item.icon)}
                     </span>
                     <span className="min-w-0 flex-1 truncate">{item.label}</span>
                   </CommandItem>

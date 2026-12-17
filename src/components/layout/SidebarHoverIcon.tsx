@@ -201,6 +201,15 @@ const ICON_MOTION_BY_NAME: Record<string, SidebarIconMotion> = {
   ShoppingCart: 'bounce',
   Gift: 'bounce',
   Coffee: 'pulse',
+
+  // ── 数据库表 ICON（lib/databaseTableIcon）──
+  BellRing: 'wiggle',
+  CalendarCheck: 'bounce',
+  KeyRound: 'wiggle',
+  Briefcase: 'bounce',
+  Newspaper: 'tilt',
+  Ticket: 'tilt',
+  CloudSun: 'bounce',
 };
 
 function resolveMotion(icon: React.ElementType, override?: SidebarIconMotion): SidebarIconMotion {

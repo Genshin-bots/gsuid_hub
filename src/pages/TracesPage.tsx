@@ -21,6 +21,7 @@ import { useLanguage } from '@/contexts/LanguageContext';
 import { useTheme } from '@/contexts/ThemeContext';
 import { ConsolePanel } from '@/components/ConsolePanel';
 import { pageGapClass, PinnedPage } from '@/components/layout/PinnedPage';
+import { PluginIcon } from '@/components/ui/plugin-icon';
 import { TraceDateRefreshActions } from '@/components/logs/TraceDateRefreshActions';
 import { formatTraceStartTime } from '@/components/logs/traceUtils';
 import {
@@ -217,7 +218,12 @@ export function TracesPanel({ controller }: { controller: TracesController }) {
                       </div>
 
                       {/* 命令 */}
-                      <div className="truncate font-medium text-sm min-w-0">{trace.command}</div>
+                      <div className="flex items-center gap-2 min-w-0">
+                        {trace.plugin ? (
+                          <PluginIcon pluginName={trace.plugin} className="w-4 h-4" />
+                        ) : null}
+                        <span className="truncate font-medium text-sm">{trace.command}</span>
+                      </div>
 
                       {/* 来源 */}
                       <div>{sourceBadge(trace)}</div>
@@ -303,6 +309,9 @@ export function TracesPanel({ controller }: { controller: TracesController }) {
                         ) : (
                           <ChevronRight className="w-4 h-4 text-muted-foreground shrink-0" />
                         )}
+                        {trace.plugin ? (
+                          <PluginIcon pluginName={trace.plugin} className="w-4 h-4" />
+                        ) : null}
                         <span className="truncate font-medium text-sm flex-1 min-w-0">
                           {trace.command}
                         </span>

@@ -78,6 +78,7 @@ import {
   type PaginatedData,
 } from '@/lib/api';
 import { cn } from '@/lib/utils';
+import { getDatabaseTableIcon } from '@/lib/databaseTableIcon';
 import { toast } from 'sonner';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { PinnedPage } from '@/components/layout/PinnedPage';
@@ -128,17 +129,20 @@ function DatabaseTableNav({
           ref={probeRef}
           className="flex h-10 w-max flex-nowrap items-stretch gap-1 rounded-lg border px-0.5"
         >
-          {tables.map((table) => (
-            <span
-              key={table.table_name}
-              className="inline-flex h-full items-center gap-2 whitespace-nowrap px-2.5 text-sm font-medium sm:px-4"
-            >
-              <span className="flex h-[22px] w-[22px] shrink-0 items-center justify-center">
-                <Database className="h-4 w-4" />
+          {tables.map((table) => {
+            const TableIcon = getDatabaseTableIcon(table);
+            return (
+              <span
+                key={table.table_name}
+                className="inline-flex h-full items-center gap-2 whitespace-nowrap px-2.5 text-sm font-medium sm:px-4"
+              >
+                <span className="flex h-[22px] w-[22px] shrink-0 items-center justify-center">
+                  <TableIcon className="h-4 w-4" />
+                </span>
+                {table.label}
               </span>
-              {table.label}
-            </span>
-          ))}
+            );
+          })}
         </div>
       </div>
       {collapsed ? (
@@ -153,20 +157,26 @@ function DatabaseTableNav({
           emptyText={t('database.noMatchingTable')}
           value={value}
           onValueChange={onValueChange}
-          items={tables.map((table) => ({
-            value: table.table_name,
-            label: table.label,
-            keywords: [table.label, table.table_name],
-            icon: <Database className="h-4 w-4" />,
-          }))}
+          items={tables.map((table) => {
+            const TableIcon = getDatabaseTableIcon(table);
+            return {
+              value: table.table_name,
+              label: table.label,
+              keywords: [table.label, table.table_name],
+              icon: <TableIcon className="h-4 w-4" />,
+            };
+          })}
         />
       ) : (
         <TabButtonGroup
-          options={tables.map((table) => ({
-            value: table.table_name,
-            label: table.label,
-            icon: <Database className="w-4 h-4" />,
-          }))}
+          options={tables.map((table) => {
+            const TableIcon = getDatabaseTableIcon(table);
+            return {
+              value: table.table_name,
+              label: table.label,
+              icon: <TableIcon className="w-4 h-4" />,
+            };
+          })}
           value={value}
           onValueChange={onValueChange}
         />

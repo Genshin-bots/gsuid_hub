@@ -2759,6 +2759,7 @@ export interface TraceLog {
 export interface TraceItem {
   trace_id: string;
   command: string;
+  plugin?: string;
   user_id: string;
   group_id: string | null;
   start_time: number;
@@ -2771,6 +2772,7 @@ export interface TraceItem {
 export interface TraceDetail {
   trace_id: string;
   command: string;
+  plugin?: string;
   user_id: string;
   group_id: string;
   bot_id: string;
