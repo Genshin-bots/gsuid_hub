@@ -296,8 +296,40 @@
     "apiBaseUrlDescription": {
       "openai": "指定 API 的基础端点 URL。OpenAI 兼容端点通常以 /v1 结尾，请确保无多余末尾斜杠。",
       "anthropic": "指定 Anthropic API 的基础 URL，官方为 https://api.anthropic.com，请确保无多余末尾斜杠。",
-      "gemini": "指定 Gemini API 的基础 URL，官方为 https://generativelanguage.googleapis.com（勿附带 /v1beta/models 等版本后缀，SDK 会自动拼接），请确保无多余末尾斜杠。"
+      "gemini": "指定 Gemini API 的基础 URL，官方为 https://generativelanguage.googleapis.com（勿附带 /v1beta/models 等版本后缀，SDK 会自动拼接），请确保无多余末尾斜杠。",
+      "vertex": "可选。留空走官方默认端点（SDK 按区域自动拼接）；仅反向代理或中转网关需要填写，请确保无多余末尾斜杠。"
     },
+    "vertexBaseUrlPlaceholder": "留空使用官方默认端点（可选）",
+    "vertexAuthMode": "认证方式",
+    "vertexAuthModeOptions": {
+      "api_key": "Express Mode (API Key)",
+      "service_account": "Service Account / ADC"
+    },
+    "vertexAuthModeDescription": {
+      "api_key": "使用 Vertex AI Express Mode 的 API Key，无需填写 Project ID、区域或服务账号 JSON。",
+      "service_account": "使用 GCP IAM 凭证：可填写 Service Account JSON 内容/本地文件路径，或留空回退宿主机 ADC（GOOGLE_APPLICATION_CREDENTIALS）。"
+    },
+    "vertexProject": "GCP Project ID",
+    "vertexProjectDesc": "service_account 模式使用的项目 ID。留空时若已填写服务账号 JSON 将自动提取 project_id，否则读取环境变量 GOOGLE_CLOUD_PROJECT / ADC。",
+    "vertexProjectPlaceholder": "留空则从 JSON 或环境变量读取",
+    "vertexLocation": "Vertex AI 区域",
+    "vertexLocationDesc": "service_account 模式使用的区域，默认 global（Gemini 2.5/3.x 推荐 global 或 us-central1）。",
+    "vertexServiceAccountJson": "Service Account JSON / 路径",
+    "vertexServiceAccountJsonDesc": "可粘贴完整的服务账号 JSON 内容，或填写服务器本地 .json 文件路径；留空则使用宿主机 ADC。",
+    "vertexServiceAccountJsonPlaceholder": "粘贴 JSON 内容或填写本地 .json 路径（留空走 ADC）",
+    "presetPickerTitle": "快速选择厂商 / 套餐",
+    "presetCustomProtocol": "自定义协议",
+    "presetSearchPlaceholder": "搜索厂商、套餐或模型...",
+    "presetCategoryAll": "全部",
+    "presetCategoryCodingPlan": "编程套餐",
+    "presetCategoryChinaCloud": "国内云",
+    "presetCategoryChinaVendor": "国内厂商",
+    "presetCategoryAggregator": "聚合平台",
+    "presetCategoryGlobalOfficial": "海外官方",
+    "presetOverrideEndpoint": "调整协议/端点",
+    "presetHideEndpoint": "收起协议/端点",
+    "presetSwitch": "切换预设",
+    "presetEmpty": "没有匹配的预设，可点击「自定义协议」手动填写。",
     "apiModel": "调用模型",
     "apiKey": "API密钥",
     "apiKeyHint": "（推荐前缀：{prefixes}）",

@@ -171,7 +171,7 @@ export const getForwardEndUserIdDescription = (
   raw: string,
   provider?: string,
 ): string => {
-  if (provider === 'anthropic' || provider === 'gemini') {
+  if (provider === 'anthropic' || provider === 'gemini' || provider === 'vertex') {
     const headerKey = `aiConfig.serviceProvider.forwardEndUserIdHeaderDescription.${raw}`;
     const translated = t(headerKey);
     if (translated !== headerKey) return translated;
@@ -182,11 +182,19 @@ export const getForwardEndUserIdDescription = (
 /** `base_url` 按 provider 区分说明（Gemini 显式提示勿附带 `/v1beta/models`）。 */
 export const getApiBaseUrlDescription = (t: (key: string) => string, provider?: string): string => {
   const key =
-    provider === 'anthropic' || provider === 'gemini'
+    provider === 'anthropic' || provider === 'gemini' || provider === 'vertex'
       ? `aiConfig.serviceProvider.apiBaseUrlDescription.${provider}`
       : 'aiConfig.serviceProvider.apiBaseUrlDescription.openai';
   return t(key);
 };
+
+/** Vertex AI `auth_mode`：`api_key / service_account` */
+export const getVertexAuthModeLabel = (t: (key: string) => string, raw: string): string =>
+  getEnumLabel(t, 'aiConfig.serviceProvider.vertexAuthModeOptions', raw);
+
+/** Vertex AI `auth_mode` 说明：Express Mode API Key vs GCP IAM Service Account / ADC */
+export const getVertexAuthModeDescription = (t: (key: string) => string, raw: string): string =>
+  getEnumLabel(t, 'aiConfig.serviceProvider.vertexAuthModeDescription', raw);
 
 /** `video_input_format`：`file / video_url` */
 export const getVideoInputFormatLabel = (t: (key: string) => string, raw: string): string =>

@@ -1667,6 +1667,14 @@ export interface OpenAIConfigData {
    * `on`（直接透传 URL）。
    */
   video_url_passthrough?: string;
+  /** Vertex AI 认证方式：`api_key`（Express Mode）/ `service_account`（IAM JSON 或 ADC）。 */
+  auth_mode?: string;
+  /** Vertex AI GCP Project ID（`service_account` 模式）。 */
+  project?: string;
+  /** Vertex AI 区域（默认 `global`）。 */
+  location?: string;
+  /** Vertex AI Service Account JSON 内容或本地文件路径（secret）。 */
+  service_account_json?: string;
 }
 
 export interface OpenAIConfigDetail {
@@ -1775,6 +1783,48 @@ export interface AllConfigsSummary {
   low_level_config: string; // provider++name 格式
 }
 
+export interface ProviderPreset {
+  id: string;
+  name: string;
+  vendor: string;
+  category:
+    | 'coding_plan'
+    | 'china_cloud'
+    | 'china_vendor'
+    | 'aggregator'
+    | 'global_official'
+    | string;
+  provider: string;
+  base_url: string;
+  default_config_name: string;
+  default_model: string;
+  recommended_models: string[];
+  model_support: string[];
+  model_effort: string;
+  max_concurrency: number;
+  usage_stats_mode: string;
+  request_method: string;
+  remote_web_search: string;
+  send_back_thinking: string;
+  video_input_format: string;
+  max_tokens: string;
+  auth_mode: string;
+  location: string;
+  key_prefix_hint: string;
+  note: string;
+  icon_model_hint: string;
+}
+
+export interface VertexModelsProbePayload {
+  auth_mode: string;
+  api_key?: string[];
+  project?: string;
+  location?: string;
+  service_account_json?: string;
+  base_url?: string;
+  config_name?: string;
+}
+
 export interface ProviderConfigOptions {
   provider: string;
   options: {
@@ -1811,12 +1861,25 @@ export interface ProviderConfigOptions {
     video_inline_max_mb?: number[];
     /** 视频公网 URL 直通候选值（off / on）。仅 OpenAI 系列会返回。 */
     video_url_passthrough?: string[];
+    /** Vertex AI 认证方式候选值（api_key / service_account）。 */
+    auth_mode?: string[];
+    /** Vertex AI 区域候选值。 */
+    location?: string[];
   };
 }
 
 export const providerConfigApi = {
   // 获取 Provider 列表
   getProviders: () => api.get<ProviderListData>('/api/provider_config/providers'),
+
+  // 获取厂商与套餐声明式预设
+  getPresets: () => api.get<{ presets: ProviderPreset[] }>('/api/provider_config/presets'),
+
+  // 经后端代理探测 Vertex AI 基础发布模型
+  fetchVertexModels: async (payload: VertexModelsProbePayload): Promise<string[]> => {
+    const res = await api.post<{ models: string[] }>('/api/provider_config/vertex/models', payload);
+    return res.models || [];
+  },
 
   // 设置 Provider
   setProvider: (provider: string) =>

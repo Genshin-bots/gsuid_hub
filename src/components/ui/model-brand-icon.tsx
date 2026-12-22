@@ -2,6 +2,7 @@ import {
   Openai,
   Anthropic,
   Gemini,
+  VertexaiGoogle,
   Sensenova,
   Longcat,
   Minimax,
@@ -32,12 +33,61 @@ import {
   Kuaishou,
   Cogvideo,
   Tencent,
+  Tencentcloud,
   Huawei,
   Huaweicloud,
+  Volcengine,
+  AlibabaCloud,
+  Baiducloud,
+  SiliconcloudSiliconflow,
+  Stepfun,
+  Spark,
+  Openrouter,
+  NewApi,
 } from '@thesvg/react';
 import { Bot } from 'lucide-react';
-import type { ComponentType } from 'react';
+import { useId, type ComponentType } from 'react';
 import { cn } from '@/lib/utils';
+
+/** Command Code 品牌图标（@thesvg/react 暂无内置，使用主题自适应圆角终端徽章）。 */
+function CommandCodeIcon({
+  width = 16,
+  height = 16,
+  className,
+  'aria-hidden': ariaHidden = true,
+}: {
+  width?: number;
+  height?: number;
+  className?: string;
+  'aria-hidden'?: boolean;
+}) {
+  const gradId = `cmdcode-${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
+  return (
+    <svg
+      width={width}
+      height={height}
+      viewBox="0 0 24 24"
+      fill="none"
+      className={className}
+      aria-hidden={ariaHidden}
+    >
+      <defs>
+        <linearGradient id={gradId} x1="0" y1="0" x2="24" y2="24" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#6366F1" />
+          <stop offset="100%" stopColor="#8B5CF6" />
+        </linearGradient>
+      </defs>
+      <rect width="24" height="24" rx="6" fill={`url(#${gradId})`} />
+      <path
+        d="M6.5 8.5L10.5 12L6.5 15.5M12.5 15.5H17.5"
+        stroke="#FFFFFF"
+        strokeWidth="2.1"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
 
 /**
  * 模型 / 厂商 品牌 ICON 解析器
@@ -60,7 +110,7 @@ import { cn } from '@/lib/utils';
  * 包括 longcat、日日新、yi、baichuan、zhipu、huawei、kuaishou 等冷门厂商。
  */
 
-export type ProviderName = 'openai' | 'anthropic' | 'gemini' | string;
+export type ProviderName = 'openai' | 'anthropic' | 'gemini' | 'vertex' | string;
 
 // 各厂商 SVG 的 variant 联合类型互不相同（含 dark/wordmark/color…），
 // 这里用宽松组件类型 + 渲染时透传 variant，避免 BrandRule 被 propTypes 拖垮。
@@ -95,10 +145,25 @@ const BRAND_RULES: BrandRule[] = [
     Component: Openai,
     variant: 'default',
   },
-  // ----- Google Gemini -----
+  // ----- Google Gemini / Vertex AI -----
   { pattern: /(^|[-_./])gemini/i, Component: Gemini, variant: 'default' },
+  { pattern: /vertex|google[-_ ]?cloud/i, Component: VertexaiGoogle, variant: 'default' },
+  // ----- Command Code / 聚合与网关 -----
+  { pattern: /command[-_ ]?code/i, Component: CommandCodeIcon, variant: 'default' },
+  { pattern: /siliconflow|siliconcloud/i, Component: SiliconcloudSiliconflow, variant: 'default' },
+  // OpenRouter default 为纯白描边，统一用 mono(currentColor) 兼容浅/深色主题
+  { pattern: /openrouter/i, Component: Openrouter, variant: 'mono' },
+  { pattern: /new[-_ ]?api|one[-_ ]?api/i, Component: NewApi, variant: 'default' },
 
   // ====== 国产 / 中文厂商（冷门优先） ======
+  // ----- 火山引擎 / 阿里云 / 腾讯云 / 百度智能云（放在通用厂商规则前避免被抢占） -----
+  { pattern: /volcengine|volces|火山/i, Component: Volcengine, variant: 'default' },
+  { pattern: /alibabacloud|dashscope|aliyun|阿里云/i, Component: AlibabaCloud, variant: 'default' },
+  { pattern: /tencentcloud|lkeap|腾讯云/i, Component: Tencentcloud, variant: 'default' },
+  { pattern: /baiducloud|qianfan|百度智能云/i, Component: Baiducloud, variant: 'default' },
+  // ----- 阶跃星辰 StepFun / 讯飞星火 Spark -----
+  { pattern: /stepfun|step[-_ ]?\d|阶跃/i, Component: Stepfun, variant: 'default' },
+  { pattern: /iflytek|xfyun|spark|星火/i, Component: Spark, variant: 'default' },
   // ----- 零一万物 Yi / 01.AI（注意别让下面 antgroup / ant 误吃） -----
   {
     pattern: /(^|[-_./])yi|01[-_.]?ai|zeroone[-_ ]?ai|wanzhi|万知/i,
@@ -266,6 +331,8 @@ export function resolveBrandRule(
       return { pattern: /^anthropic$/, Component: Anthropic, variant: 'default' };
     case 'gemini':
       return { pattern: /^gemini$/, Component: Gemini, variant: 'default' };
+    case 'vertex':
+      return { pattern: /^vertex$/, Component: VertexaiGoogle, variant: 'default' };
     default:
       return { pattern: /^openai$/, Component: Openai, variant: 'default' };
   }
@@ -307,6 +374,16 @@ export function ProviderBrandIcon({ provider, size = 16, className }: ProviderBr
     case 'gemini':
       return (
         <Gemini
+          width={size}
+          height={size}
+          variant="default"
+          className={cn('inline-block shrink-0', className)}
+          aria-hidden="true"
+        />
+      );
+    case 'vertex':
+      return (
+        <VertexaiGoogle
           width={size}
           height={size}
           variant="default"

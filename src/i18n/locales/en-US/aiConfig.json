@@ -296,8 +296,40 @@
     "apiBaseUrlDescription": {
       "openai": "Base endpoint URL for the API. OpenAI-compatible endpoints usually end with /v1. Ensure there is no trailing slash.",
       "anthropic": "Base URL for the Anthropic API. The official endpoint is https://api.anthropic.com. Ensure there is no trailing slash.",
-      "gemini": "Base URL for the Gemini API. The official endpoint is https://generativelanguage.googleapis.com (do not append /v1beta/models or version suffixes; the SDK appends them automatically). Ensure there is no trailing slash."
+      "gemini": "Base URL for the Gemini API. The official endpoint is https://generativelanguage.googleapis.com (do not append /v1beta/models or version suffixes; the SDK appends them automatically). Ensure there is no trailing slash.",
+      "vertex": "Optional. Leave blank to use the official default endpoint (built automatically from location). Only fill in for reverse proxies or custom gateways, without a trailing slash."
     },
+    "vertexBaseUrlPlaceholder": "Leave blank for official endpoint (optional)",
+    "vertexAuthMode": "Auth Mode",
+    "vertexAuthModeOptions": {
+      "api_key": "Express Mode (API Key)",
+      "service_account": "Service Account / ADC"
+    },
+    "vertexAuthModeDescription": {
+      "api_key": "Uses a Vertex AI Express Mode API key. No Project ID, location, or Service Account JSON required.",
+      "service_account": "Uses GCP IAM credentials: paste Service Account JSON, provide a local .json file path, or leave blank for host ADC (GOOGLE_APPLICATION_CREDENTIALS)."
+    },
+    "vertexProject": "GCP Project ID",
+    "vertexProjectDesc": "Project ID for service_account mode. If left blank, extracts project_id from the Service Account JSON or falls back to GOOGLE_CLOUD_PROJECT / ADC.",
+    "vertexProjectPlaceholder": "Leave blank to read from JSON or env",
+    "vertexLocation": "Vertex AI Location",
+    "vertexLocationDesc": "Region for service_account mode. Defaults to global (global or us-central1 recommended for Gemini 2.5/3.x).",
+    "vertexServiceAccountJson": "Service Account JSON / Path",
+    "vertexServiceAccountJsonDesc": "Paste the full Service Account JSON content or provide a local .json file path; leave blank to fall back to host ADC.",
+    "vertexServiceAccountJsonPlaceholder": "Paste JSON content or local .json path (blank for ADC)",
+    "presetPickerTitle": "Quick Select Vendor / Plan",
+    "presetCustomProtocol": "Custom Protocol",
+    "presetSearchPlaceholder": "Search vendor, plan, or model...",
+    "presetCategoryAll": "All",
+    "presetCategoryCodingPlan": "Coding Plan",
+    "presetCategoryChinaCloud": "China Cloud",
+    "presetCategoryChinaVendor": "China Vendors",
+    "presetCategoryAggregator": "Aggregators",
+    "presetCategoryGlobalOfficial": "Global Official",
+    "presetOverrideEndpoint": "Edit Protocol / URL",
+    "presetHideEndpoint": "Hide Protocol / URL",
+    "presetSwitch": "Switch Preset",
+    "presetEmpty": "No matching presets. Click Custom Protocol to configure manually.",
     "apiModel": "Model",
     "apiKey": "API Key",
     "apiKeyHint": "(recommended prefixes: {prefixes})",

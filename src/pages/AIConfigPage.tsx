@@ -1208,6 +1208,13 @@ export default function AIConfigPage() {
         videoPartExtra={provider.newConfigVideoPartExtra}
         videoInlineMaxMb={provider.newConfigVideoInlineMaxMb}
         videoUrlPassthrough={provider.newConfigVideoUrlPassthrough}
+        authMode={provider.newConfigAuthMode}
+        project={provider.newConfigProject}
+        location={provider.newConfigLocation}
+        serviceAccountJson={provider.newConfigServiceAccountJson}
+        providerPresets={provider.providerPresets}
+        selectedPreset={provider.selectedPreset}
+        onApplyPreset={provider.applyPreset}
         fetchedModels={provider.newConfigFetchedModels}
         isFetching={provider.isFetchingNewConfigModels}
         providerConfigOptions={provider.providerConfigOptions}
@@ -1234,6 +1241,10 @@ export default function AIConfigPage() {
         onChangeVideoPartExtra={provider.setNewConfigVideoPartExtra}
         onChangeVideoInlineMaxMb={provider.setNewConfigVideoInlineMaxMb}
         onChangeVideoUrlPassthrough={provider.setNewConfigVideoUrlPassthrough}
+        onChangeAuthMode={provider.setNewConfigAuthMode}
+        onChangeProject={provider.setNewConfigProject}
+        onChangeLocation={provider.setNewConfigLocation}
+        onChangeServiceAccountJson={provider.setNewConfigServiceAccountJson}
         onReset={provider.resetNewConfigForm}
         onSubmit={provider.handleCreateOpenaiConfig}
       />

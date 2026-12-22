@@ -50,6 +50,8 @@ import {
   getVideoInputFormatDescription,
   getVideoUrlPassthroughLabel,
   getVideoUrlPassthroughDescription,
+  getVertexAuthModeLabel,
+  getVertexAuthModeDescription,
 } from '../constants.tsx';
 import { hasGeminiBaseUrlSuffix } from '@/lib/geminiBaseUrl';
 import type { OpenAIConfigData, ProviderConfigOptions } from '@/lib/api';
@@ -119,7 +121,9 @@ export function EditConfigDialog({
   const showBaseUrlWarning = data ? baseUrlHasTrailingSlash(data.base_url) : false;
   const isAnthropic = editingConfigProvider === 'anthropic';
   const isGemini = editingConfigProvider === 'gemini';
-  const isOpenAISeries = !isAnthropic && !isGemini;
+  const isVertex = editingConfigProvider === 'vertex';
+  const isOpenAISeries = !isAnthropic && !isGemini && !isVertex;
+  const vertexAuthMode = data?.auth_mode || 'api_key';
   const showGeminiBaseUrlSuffixHint = isGemini && !!data && hasGeminiBaseUrlSuffix(data.base_url);
   const hasVideoCapability =
     Array.isArray(data?.model_support) && data.model_support.includes('video');
@@ -173,6 +177,24 @@ export function EditConfigDialog({
     options?.video_inline_max_mb && options.video_inline_max_mb.length > 0
       ? options.video_inline_max_mb
       : [6, 12, 20, 50, 100];
+  const vertexAuthModeOptions =
+    options?.auth_mode && options.auth_mode.length > 0
+      ? options.auth_mode
+      : ['api_key', 'service_account'];
+  const vertexLocationOptions =
+    options?.location && options.location.length > 0
+      ? options.location
+      : [
+          'global',
+          'us-central1',
+          'us-east5',
+          'us-west1',
+          'asia-northeast1',
+          'asia-southeast1',
+          'europe-west4',
+          'us',
+          'eu',
+        ];
 
   const forwardEndUserId = data?.forward_end_user_id || 'off';
   const videoInputFormat = data?.video_input_format || 'video_url';
@@ -197,6 +219,84 @@ export function EditConfigDialog({
         ) : data ? (
           <div className="flex-1 min-h-0 overflow-y-auto pr-2 py-3 space-y-6">
             <div className="space-y-5">
+              {/* Vertex AI：认证方式与 IAM 参数 */}
+              {isVertex && (
+                <>
+                  <div className="space-y-1.5">
+                    <LabelWithHelp
+                      icon={<KeyRound className="w-3.5 h-3.5" />}
+                      label={t('aiConfig.serviceProvider.vertexAuthMode')}
+                      description={getVertexAuthModeDescription(t, vertexAuthMode)}
+                    />
+                    <InputWithDropdown
+                      value={vertexAuthMode}
+                      onChange={(val) => onChangeField('auth_mode', val)}
+                      options={vertexAuthModeOptions}
+                      formatLabel={(raw) => getVertexAuthModeLabel(t, raw)}
+                      placeholder={t('aiConfig.serviceProvider.vertexAuthMode')}
+                      inputPlaceholder={t('aiConfig.serviceProvider.vertexAuthMode')}
+                    />
+                  </div>
+
+                  {vertexAuthMode === 'service_account' && (
+                    <>
+                      <div className="grid grid-cols-2 gap-4 sm:gap-5">
+                        <div className="space-y-1.5">
+                          <LabelWithHelp
+                            icon={<Hash className="w-3.5 h-3.5" />}
+                            label={t('aiConfig.serviceProvider.vertexProject')}
+                            description={t('aiConfig.serviceProvider.vertexProjectDesc')}
+                          />
+                          <Input
+                            value={data.project || ''}
+                            onChange={(e) => onChangeField('project', e.target.value)}
+                            placeholder={t('aiConfig.serviceProvider.vertexProjectPlaceholder')}
+                            className="h-9 text-sm"
+                          />
+                        </div>
+
+                        <div className="space-y-1.5">
+                          <LabelWithHelp
+                            icon={<Network className="w-3.5 h-3.5" />}
+                            label={t('aiConfig.serviceProvider.vertexLocation')}
+                            description={t('aiConfig.serviceProvider.vertexLocationDesc')}
+                          />
+                          <InputWithDropdown
+                            value={data.location || 'global'}
+                            onChange={(val) => onChangeField('location', val)}
+                            options={vertexLocationOptions}
+                            placeholder={t('aiConfig.serviceProvider.vertexLocation')}
+                            inputPlaceholder="global"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <LabelWithHelp
+                          icon={<Key className="w-3.5 h-3.5" />}
+                          label={t('aiConfig.serviceProvider.vertexServiceAccountJson')}
+                          description={t('aiConfig.serviceProvider.vertexServiceAccountJsonDesc')}
+                        />
+                        <ConfigField
+                          fieldKey="service_account_json"
+                          field={{
+                            type: 'password',
+                            label: 'service_account_json',
+                            value: data.service_account_json || '',
+                            placeholder: t(
+                              'aiConfig.serviceProvider.vertexServiceAccountJsonPlaceholder',
+                            ),
+                            description: '',
+                          }}
+                          showLabel={false}
+                          onChange={(_k, v) => onChangeField('service_account_json', v as string)}
+                        />
+                      </div>
+                    </>
+                  )}
+                </>
+              )}
+
               {/* API Base URL */}
               <div className="space-y-1.5">
                 <LabelWithHelp
@@ -208,8 +308,16 @@ export function EditConfigDialog({
                   value={data.base_url}
                   onChange={(val) => onChangeField('base_url', val)}
                   options={options?.base_url || []}
-                  placeholder="选择或输入 API Base URL"
-                  inputPlaceholder="输入或选择 API Base URL"
+                  placeholder={
+                    isVertex
+                      ? t('aiConfig.serviceProvider.vertexBaseUrlPlaceholder')
+                      : '选择或输入 API Base URL'
+                  }
+                  inputPlaceholder={
+                    isVertex
+                      ? t('aiConfig.serviceProvider.vertexBaseUrlPlaceholder')
+                      : '输入或选择 API Base URL'
+                  }
                   className={
                     showBaseUrlWarning ? 'border-red-500 text-red-600 dark:text-red-400' : undefined
                   }
@@ -229,29 +337,31 @@ export function EditConfigDialog({
               </div>
 
               {/* API 密钥 */}
-              <div className="space-y-1.5">
-                <LabelWithHelp
-                  icon={<Key className="w-3.5 h-3.5" />}
-                  label={t('aiConfig.serviceProvider.apiKey')}
-                  description={
-                    options?.api_key && options.api_key.length > 0
-                      ? `输入调用凭证。支持配置多个密钥以均衡调用。${t('aiConfig.serviceProvider.apiKeyHint', { prefixes: options.api_key.join(', ') })}`
-                      : '输入调用凭据，按回车添加多个密钥，支持多 Key 轮换与负载。'
-                  }
-                />
-                <ConfigField
-                  fieldKey="api_key"
-                  field={{
-                    type: 'tags',
-                    label: 'api_key',
-                    value: data.api_key || [],
-                    placeholder: '输入 API 密钥（回车添加，支持多个）',
-                    description: '',
-                  }}
-                  showLabel={false}
-                  onChange={(_k, v) => onChangeField('api_key', v as string[])}
-                />
-              </div>
+              {(!isVertex || vertexAuthMode !== 'service_account') && (
+                <div className="space-y-1.5">
+                  <LabelWithHelp
+                    icon={<Key className="w-3.5 h-3.5" />}
+                    label={t('aiConfig.serviceProvider.apiKey')}
+                    description={
+                      options?.api_key && options.api_key.length > 0
+                        ? `输入调用凭证。支持配置多个密钥以均衡调用。${t('aiConfig.serviceProvider.apiKeyHint', { prefixes: options.api_key.join(', ') })}`
+                        : '输入调用凭据，按回车添加多个密钥，支持多 Key 轮换与负载。'
+                    }
+                  />
+                  <ConfigField
+                    fieldKey="api_key"
+                    field={{
+                      type: 'tags',
+                      label: 'api_key',
+                      value: data.api_key || [],
+                      placeholder: '输入 API 密钥（回车添加，支持多个）',
+                      description: '',
+                    }}
+                    showLabel={false}
+                    onChange={(_k, v) => onChangeField('api_key', v as string[])}
+                  />
+                </div>
+              )}
 
               {/* 调用模型名称 */}
               <div className="space-y-1.5">
@@ -573,8 +683,8 @@ export function EditConfigDialog({
                 </div>
               )}
 
-              {/* Gemini：调用方标识透传 */}
-              {isGemini && (
+              {/* Gemini / Vertex AI：调用方标识透传 */}
+              {(isGemini || isVertex) && (
                 <div className="space-y-1.5">
                   <LabelWithHelp
                     icon={<Fingerprint className="w-3.5 h-3.5" />}

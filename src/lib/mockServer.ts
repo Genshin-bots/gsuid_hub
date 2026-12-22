@@ -1806,6 +1806,12 @@ const routes: Route[] = [
 
   // /ai-config (Provider/Embedding/Wizard)
   { m: 'GET', re: /^\/api\/provider_config\/providers$/, h: () => generateProviderList() },
+  { m: 'GET', re: /^\/api\/provider_config\/presets$/, h: () => ({ presets: [] }) },
+  {
+    m: 'POST',
+    re: /^\/api\/provider_config\/vertex\/models$/,
+    h: () => ({ models: ['gemini-2.5-flash', 'gemini-2.5-pro'] }),
+  },
   {
     m: 'GET',
     re: /^\/api\/provider_config\/task_config\/(high|low)$/,

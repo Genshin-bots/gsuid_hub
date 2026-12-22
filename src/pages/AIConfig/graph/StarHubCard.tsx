@@ -46,6 +46,7 @@ function providerShortLabel(provider: string): string {
   if (provider === 'openai') return 'OpenAI';
   if (provider === 'anthropic') return 'Anthropic';
   if (provider === 'gemini') return 'Gemini';
+  if (provider === 'vertex') return 'Vertex AI';
   return provider;
 }
 

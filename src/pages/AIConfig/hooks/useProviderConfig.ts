@@ -23,12 +23,15 @@ import {
   type OpenAIConfigData,
   type ProviderConfigOptions,
   type ProviderInfo,
+  type ProviderPreset,
 } from '@/lib/api';
 import { useLanguage } from '@/contexts/LanguageContext';
 
 export interface UseProviderConfigReturn {
   // --- 拉取数据 ---
   providers: ProviderInfo[];
+  providerPresets: ProviderPreset[];
+  selectedPreset: ProviderPreset | null;
   currentProvider: string;
   allConfigs: AllConfigsSummary | null;
   highLevelConfig: string;
@@ -74,6 +77,14 @@ export interface UseProviderConfigReturn {
   newConfigVideoInlineMaxMb: number;
   /** 仅 OpenAI 系列在 UI 暴露：视频公网 URL 直通 off/on */
   newConfigVideoUrlPassthrough: string;
+  /** 仅 Vertex AI：认证方式 api_key / service_account */
+  newConfigAuthMode: string;
+  /** 仅 Vertex AI：GCP Project ID */
+  newConfigProject: string;
+  /** 仅 Vertex AI：区域（默认 global） */
+  newConfigLocation: string;
+  /** 仅 Vertex AI：Service Account JSON 或文件路径 */
+  newConfigServiceAccountJson: string;
   newConfigFetchedModels: string[];
   isFetchingNewConfigModels: boolean;
 
@@ -108,7 +119,17 @@ export interface UseProviderConfigReturn {
   setNewConfigVideoFps: (v: number) => void;
   setNewConfigVideoPartExtra: (v: string) => void;
   setNewConfigVideoInlineMaxMb: (v: number) => void;
+  /** 仅 OpenAI 系列 */
   setNewConfigVideoUrlPassthrough: (v: string) => void;
+  /** 仅 Vertex AI */
+  setNewConfigAuthMode: (v: string) => void;
+  /** 仅 Vertex AI */
+  setNewConfigProject: (v: string) => void;
+  /** 仅 Vertex AI */
+  setNewConfigLocation: (v: string) => void;
+  /** 仅 Vertex AI */
+  setNewConfigServiceAccountJson: (v: string) => void;
+  applyPreset: (preset: ProviderPreset | null) => void;
   resetNewConfigForm: () => void;
   setIsCreateDialogOpen: (open: boolean) => void;
   setIsEditDialogOpen: (open: boolean) => void;
@@ -168,6 +189,8 @@ export function useProviderConfig(options?: UseProviderConfigOptions): UseProvid
 
   // ---------- Provider list ----------
   const [providers, setProviders] = useState<ProviderInfo[]>([]);
+  const [providerPresets, setProviderPresets] = useState<ProviderPreset[]>([]);
+  const [selectedPreset, setSelectedPreset] = useState<ProviderPreset | null>(null);
   const [currentProvider, setCurrentProvider] = useState<string>('openai');
   const [allConfigs, setAllConfigs] = useState<AllConfigsSummary | null>(null);
   const [highLevelConfig, setHighLevelConfig] = useState<string>('');
@@ -207,6 +230,10 @@ export function useProviderConfig(options?: UseProviderConfigOptions): UseProvid
   const [newConfigVideoPartExtra, setNewConfigVideoPartExtra] = useState('');
   const [newConfigVideoInlineMaxMb, setNewConfigVideoInlineMaxMb] = useState(12);
   const [newConfigVideoUrlPassthrough, setNewConfigVideoUrlPassthrough] = useState('off');
+  const [newConfigAuthMode, setNewConfigAuthMode] = useState('api_key');
+  const [newConfigProject, setNewConfigProject] = useState('');
+  const [newConfigLocation, setNewConfigLocation] = useState('global');
+  const [newConfigServiceAccountJson, setNewConfigServiceAccountJson] = useState('');
   const [newConfigFetchedModels, setNewConfigFetchedModels] = useState<string[]>([]);
   const [editConfigFetchedModels, setEditConfigFetchedModels] = useState<string[]>([]);
   const [isFetchingNewConfigModels, setIsFetchingNewConfigModels] = useState(false);
@@ -261,6 +288,10 @@ export function useProviderConfig(options?: UseProviderConfigOptions): UseProvid
       onSuccess: (models: string[]) => void,
       setLoading: (loading: boolean) => void,
     ) => {
+      if (provider === 'vertex') {
+        onSuccess([]);
+        return;
+      }
       const trimmedBaseUrl = baseUrl.trim();
       const apiKey = getFirstApiKey(apiKeys);
       if (!trimmedBaseUrl || !apiKey || baseUrlHasTrailingSlash(trimmedBaseUrl)) {
@@ -324,6 +355,10 @@ export function useProviderConfig(options?: UseProviderConfigOptions): UseProvid
               ? (cfg.video_inline_max_mb.data as number)
               : undefined,
           video_url_passthrough: cfg.video_url_passthrough?.data as string | undefined,
+          auth_mode: cfg.auth_mode?.data as string | undefined,
+          project: cfg.project?.data as string | undefined,
+          location: cfg.location?.data as string | undefined,
+          service_account_json: cfg.service_account_json?.data as string | undefined,
         };
         setOpenaiConfigData(configData);
         setEditingConfigProvider(provider);
@@ -347,6 +382,51 @@ export function useProviderConfig(options?: UseProviderConfigOptions): UseProvid
     }
   }, []);
 
+  const fetchProviderPresets = useCallback(async () => {
+    try {
+      const response = await providerConfigApi.getPresets();
+      setProviderPresets(response.presets || []);
+    } catch (error) {
+      console.error('Failed to fetch provider presets:', error);
+      setProviderPresets([]);
+    }
+  }, []);
+
+  const applyPreset = useCallback(
+    (preset: ProviderPreset | null) => {
+      if (!preset) {
+        setSelectedPreset(null);
+        return;
+      }
+      const prevDefaultName = selectedPreset?.default_config_name ?? '';
+      setSelectedPreset(preset);
+      setNewConfigProvider(preset.provider);
+      void fetchProviderConfigOptions(preset.provider);
+      setNewConfigName((prev) =>
+        !prev.trim() || prev.trim() === prevDefaultName ? preset.default_config_name : prev,
+      );
+      setNewConfigBaseUrl(preset.base_url);
+      setNewConfigModel(preset.default_model);
+      setNewConfigModelSupport(
+        preset.model_support.length > 0 ? [...preset.model_support] : ['text'],
+      );
+      setNewConfigModelEffort(preset.model_effort || 'enable');
+      setNewConfigMaxConcurrency(preset.max_concurrency || 2);
+      setNewConfigUsageStatsMode(preset.usage_stats_mode || 'auto');
+      setNewConfigRequestMethod(preset.request_method || 'chat_completions');
+      setNewConfigRemoteWebSearch(preset.remote_web_search || 'off');
+      setNewConfigSendBackThinking(preset.send_back_thinking || 'auto');
+      setNewConfigVideoInputFormat(preset.video_input_format || 'video_url');
+      setNewConfigMaxTokens(preset.max_tokens || '8192');
+      if (preset.provider === 'vertex') {
+        setNewConfigAuthMode(preset.auth_mode || 'api_key');
+        setNewConfigLocation(preset.location || 'global');
+      }
+      setNewConfigFetchedModels([]);
+    },
+    [fetchProviderConfigOptions, selectedPreset?.default_config_name],
+  );
+
   const fetchAllConfigs = useCallback(async () => {
     try {
       const response = await providerConfigApi.getAllConfigs();
@@ -366,8 +446,9 @@ export function useProviderConfig(options?: UseProviderConfigOptions): UseProvid
   // ---------- 首次加载 ----------
   useEffect(() => {
     fetchProviderList();
+    fetchProviderPresets();
     fetchAllConfigs();
-  }, [fetchProviderList, fetchAllConfigs]);
+  }, [fetchProviderList, fetchProviderPresets, fetchAllConfigs]);
 
   // ---------- 拉取所选高/低级任务配置的 model_support（用于图片理解能力警告） ----------
   useEffect(() => {
@@ -391,6 +472,37 @@ export function useProviderConfig(options?: UseProviderConfigOptions): UseProvid
 
   // ---------- 实时拉取 CreateConfigDialog 中的 model 列表 ----------
   useEffect(() => {
+    if (newConfigProvider === 'vertex') {
+      const hasApiKey = newConfigApiKeys.some((k) => k.trim());
+      const canProbe =
+        newConfigAuthMode === 'service_account'
+          ? Boolean(newConfigProject.trim() || newConfigServiceAccountJson.trim())
+          : hasApiKey;
+      if (!canProbe) {
+        setNewConfigFetchedModels([]);
+        return;
+      }
+      const timeout = window.setTimeout(async () => {
+        try {
+          setIsFetchingNewConfigModels(true);
+          const models = await providerConfigApi.fetchVertexModels({
+            auth_mode: newConfigAuthMode,
+            api_key: newConfigApiKeys,
+            project: newConfigProject.trim(),
+            location: newConfigLocation.trim() || 'global',
+            service_account_json: newConfigServiceAccountJson.trim(),
+            base_url: newConfigBaseUrl.trim(),
+          });
+          setNewConfigFetchedModels(models);
+        } catch (error) {
+          console.error('Failed to probe Vertex AI models:', error);
+          setNewConfigFetchedModels([]);
+        } finally {
+          setIsFetchingNewConfigModels(false);
+        }
+      }, 600);
+      return () => window.clearTimeout(timeout);
+    }
     const timeout = window.setTimeout(() => {
       fetchProviderModels(
         newConfigProvider,
@@ -401,12 +513,50 @@ export function useProviderConfig(options?: UseProviderConfigOptions): UseProvid
       );
     }, 500);
     return () => window.clearTimeout(timeout);
-  }, [fetchProviderModels, newConfigProvider, newConfigBaseUrl, newConfigApiKeys]);
+  }, [
+    fetchProviderModels,
+    newConfigProvider,
+    newConfigBaseUrl,
+    newConfigApiKeys,
+    newConfigAuthMode,
+    newConfigProject,
+    newConfigLocation,
+    newConfigServiceAccountJson,
+  ]);
 
   useEffect(() => {
     if (!openaiConfigData) {
       setEditConfigFetchedModels([]);
       return;
+    }
+    if (editingConfigProvider === 'vertex') {
+      const mode = openaiConfigData.auth_mode || 'api_key';
+      const hasKey = (openaiConfigData.api_key || []).some((k) => k.trim());
+      if (mode === 'api_key' && !hasKey) {
+        setEditConfigFetchedModels([]);
+        return;
+      }
+      const timeout = window.setTimeout(async () => {
+        try {
+          setIsFetchingEditConfigModels(true);
+          const models = await providerConfigApi.fetchVertexModels({
+            auth_mode: mode,
+            api_key: openaiConfigData.api_key || [],
+            project: (openaiConfigData.project ?? '').trim(),
+            location: (openaiConfigData.location ?? '').trim() || 'global',
+            service_account_json: openaiConfigData.service_account_json ?? '',
+            base_url: openaiConfigData.base_url.trim(),
+            config_name: editingConfigName,
+          });
+          setEditConfigFetchedModels(models);
+        } catch (error) {
+          console.error('Failed to probe Vertex AI models:', error);
+          setEditConfigFetchedModels([]);
+        } finally {
+          setIsFetchingEditConfigModels(false);
+        }
+      }, 600);
+      return () => window.clearTimeout(timeout);
     }
     const timeout = window.setTimeout(() => {
       fetchProviderModels(
@@ -421,8 +571,13 @@ export function useProviderConfig(options?: UseProviderConfigOptions): UseProvid
   }, [
     fetchProviderModels,
     editingConfigProvider,
+    editingConfigName,
     openaiConfigData?.base_url,
     openaiConfigData?.api_key,
+    openaiConfigData?.auth_mode,
+    openaiConfigData?.project,
+    openaiConfigData?.location,
+    openaiConfigData?.service_account_json,
   ]);
 
   // ============================================================================
@@ -458,6 +613,13 @@ export function useProviderConfig(options?: UseProviderConfigOptions): UseProvid
         };
       } else if (editingConfigProvider === 'gemini') {
         // Gemini 仅使用共有字段（含 forward_end_user_id / end_user_id_salt）
+      } else if (editingConfigProvider === 'vertex') {
+        configData.auth_mode = { data: openaiConfigData.auth_mode || 'api_key' };
+        configData.project = { data: (openaiConfigData.project ?? '').trim() };
+        configData.location = { data: (openaiConfigData.location ?? '').trim() || 'global' };
+        configData.service_account_json = {
+          data: openaiConfigData.service_account_json ?? '',
+        };
       } else {
         // 其他类型一律走 OpenAI 系列字段；将来新增 provider 在此分支扩展
         configData.usage_stats_mode = {
@@ -504,6 +666,7 @@ export function useProviderConfig(options?: UseProviderConfigOptions): UseProvid
   }, [openaiConfigData, editingConfigName, editingConfigProvider, t, fetchAllConfigs]);
 
   const resetNewConfigForm = useCallback(() => {
+    setSelectedPreset(null);
     setNewConfigProvider('openai');
     setNewConfigName('');
     setNewConfigBaseUrl('');
@@ -524,6 +687,10 @@ export function useProviderConfig(options?: UseProviderConfigOptions): UseProvid
     setNewConfigVideoPartExtra('');
     setNewConfigVideoInlineMaxMb(12);
     setNewConfigVideoUrlPassthrough('off');
+    setNewConfigAuthMode('api_key');
+    setNewConfigProject('');
+    setNewConfigLocation('global');
+    setNewConfigServiceAccountJson('');
     setNewConfigFetchedModels([]);
   }, []);
 
@@ -532,7 +699,7 @@ export function useProviderConfig(options?: UseProviderConfigOptions): UseProvid
       toast.error(t('aiConfig.openaiConfig.nameRequired'));
       return;
     }
-    if (!newConfigBaseUrl.trim()) {
+    if (newConfigProvider !== 'vertex' && !newConfigBaseUrl.trim()) {
       toast.error(t('aiConfig.openaiConfig.baseUrlRequired'));
       return;
     }
@@ -540,7 +707,12 @@ export function useProviderConfig(options?: UseProviderConfigOptions): UseProvid
       toast.error(t('aiConfig.openaiConfig.modelRequired'));
       return;
     }
-    if (newConfigApiKeys.length === 0 || newConfigApiKeys.every((k) => !k.trim())) {
+    const requiresApiKey =
+      newConfigProvider !== 'vertex' || newConfigAuthMode !== 'service_account';
+    if (
+      requiresApiKey &&
+      (newConfigApiKeys.length === 0 || newConfigApiKeys.every((k) => !k.trim()))
+    ) {
       toast.error(t('aiConfig.openaiConfig.apiKeyRequired'));
       return;
     }
@@ -562,6 +734,11 @@ export function useProviderConfig(options?: UseProviderConfigOptions): UseProvid
         configData.remote_web_search = { data: newConfigRemoteWebSearch };
       } else if (newConfigProvider === 'gemini') {
         // Gemini 仅使用共有字段（含 forward_end_user_id / end_user_id_salt）
+      } else if (newConfigProvider === 'vertex') {
+        configData.auth_mode = { data: newConfigAuthMode || 'api_key' };
+        configData.project = { data: newConfigProject.trim() };
+        configData.location = { data: newConfigLocation.trim() || 'global' };
+        configData.service_account_json = { data: newConfigServiceAccountJson.trim() };
       } else {
         configData.usage_stats_mode = { data: newConfigUsageStatsMode };
         configData.request_method = { data: newConfigRequestMethod };
@@ -603,6 +780,10 @@ export function useProviderConfig(options?: UseProviderConfigOptions): UseProvid
     newConfigVideoPartExtra,
     newConfigVideoInlineMaxMb,
     newConfigVideoUrlPassthrough,
+    newConfigAuthMode,
+    newConfigProject,
+    newConfigLocation,
+    newConfigServiceAccountJson,
     newConfigProvider,
     t,
     fetchAllConfigs,
@@ -751,6 +932,8 @@ export function useProviderConfig(options?: UseProviderConfigOptions): UseProvid
   return {
     // 拉取数据
     providers,
+    providerPresets,
+    selectedPreset,
     currentProvider,
     allConfigs,
     highLevelConfig,
@@ -784,6 +967,10 @@ export function useProviderConfig(options?: UseProviderConfigOptions): UseProvid
     newConfigVideoPartExtra,
     newConfigVideoInlineMaxMb,
     newConfigVideoUrlPassthrough,
+    newConfigAuthMode,
+    newConfigProject,
+    newConfigLocation,
+    newConfigServiceAccountJson,
     newConfigFetchedModels,
     isFetchingNewConfigModels,
 
@@ -819,6 +1006,11 @@ export function useProviderConfig(options?: UseProviderConfigOptions): UseProvid
     setNewConfigVideoPartExtra,
     setNewConfigVideoInlineMaxMb,
     setNewConfigVideoUrlPassthrough,
+    setNewConfigAuthMode,
+    setNewConfigProject,
+    setNewConfigLocation,
+    setNewConfigServiceAccountJson,
+    applyPreset,
     resetNewConfigForm,
     setIsCreateDialogOpen,
     setIsEditDialogOpen,

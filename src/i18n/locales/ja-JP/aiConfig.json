@@ -296,8 +296,40 @@
     "apiBaseUrlDescription": {
       "openai": "API のベースエンドポイント URL を指定します。OpenAI 互換エンドポイントは通常 /v1 で終わります。末尾に余分なスラッシュを付けないでください。",
       "anthropic": "Anthropic API のベース URL を指定します。公式エンドポイントは https://api.anthropic.com です。末尾に余分なスラッシュを付けないでください。",
-      "gemini": "Gemini API のベース URL を指定します。公式エンドポイントは https://generativelanguage.googleapis.com です（/v1beta/models などのバージョン接尾辞は SDK が自動付与するため付けないでください）。末尾に余分なスラッシュを付けないでください。"
+      "gemini": "Gemini API のベース URL を指定します。公式エンドポイントは https://generativelanguage.googleapis.com です（/v1beta/models などのバージョン接尾辞は SDK が自動付与するため付けないでください）。末尾に余分なスラッシュを付けないでください。",
+      "vertex": "任意。空欄のままにすると公式デフォルトエンドポイント（リージョンから自動構築）を使用します。リバースプロキシや中継ゲートウェイの場合のみ入力してください（末尾スラッシュ不要）。"
     },
+    "vertexBaseUrlPlaceholder": "空欄で公式デフォルト（任意）",
+    "vertexAuthMode": "認証方式",
+    "vertexAuthModeOptions": {
+      "api_key": "Express Mode (API Key)",
+      "service_account": "Service Account / ADC"
+    },
+    "vertexAuthModeDescription": {
+      "api_key": "Vertex AI Express Mode の API キーを使用します。Project ID、リージョン、サービスアカウント JSON は不要です。",
+      "service_account": "GCP IAM 認証情報を使用します。サービスアカウント JSON またはローカル .json ファイルパスを入力するか、空欄でホスト ADC（GOOGLE_APPLICATION_CREDENTIALS）を使用します。"
+    },
+    "vertexProject": "GCP Project ID",
+    "vertexProjectDesc": "service_account モードで使用するプロジェクト ID。空欄の場合はサービスアカウント JSON の project_id または環境変数 GOOGLE_CLOUD_PROJECT / ADC を参照します。",
+    "vertexProjectPlaceholder": "空欄で JSON または環境変数から取得",
+    "vertexLocation": "Vertex AI リージョン",
+    "vertexLocationDesc": "service_account モードで使用するリージョン。既定値は global（Gemini 2.5/3.x は global または us-central1 を推奨）。",
+    "vertexServiceAccountJson": "Service Account JSON / パス",
+    "vertexServiceAccountJsonDesc": "サービスアカウント JSON 全文を貼り付けるか、ローカルの .json ファイルパスを入力してください。空欄の場合はホスト ADC を使用します。",
+    "vertexServiceAccountJsonPlaceholder": "JSON 全文またはローカル .json パス（空欄で ADC）",
+    "presetPickerTitle": "プロバイダー / プランを素早く選択",
+    "presetCustomProtocol": "カスタムプロトコル",
+    "presetSearchPlaceholder": "プロバイダー・プラン・モデルを検索...",
+    "presetCategoryAll": "すべて",
+    "presetCategoryCodingPlan": "Coding Plan",
+    "presetCategoryChinaCloud": "中国クラウド",
+    "presetCategoryChinaVendor": "中国ベンダー",
+    "presetCategoryAggregator": "アグリゲーター",
+    "presetCategoryGlobalOfficial": "グローバル公式",
+    "presetOverrideEndpoint": "プロトコル/URLを変更",
+    "presetHideEndpoint": "プロトコル/URLを閉じる",
+    "presetSwitch": "プリセット切替",
+    "presetEmpty": "一致するプリセットがありません。「カスタムプロトコル」で手動設定できます。",
     "apiModel": "呼び出しモデル",
     "apiKey": "APIキー",
     "apiKeyHint": "（推奨プレフィックス：{prefixes}）",

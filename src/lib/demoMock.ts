@@ -3551,6 +3551,12 @@ const DEMO_PROVIDERS = [
     presets: ['gemini-2.5-pro', 'gemini-2.5-flash'],
   },
   {
+    provider: 'vertex',
+    display_name: 'Vertex AI',
+    enabled: true,
+    presets: ['gemini-2.5-pro', 'gemini-2.5-flash'],
+  },
+  {
     provider: 'local',
     display_name: '本机服务 (Ollama / vLLM / SGLang)',
     enabled: false,

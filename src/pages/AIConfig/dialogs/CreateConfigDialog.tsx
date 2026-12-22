@@ -1,12 +1,15 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   Brain,
+  ChevronDown,
+  ChevronUp,
   Cpu,
   Film,
   Fingerprint,
   Gauge,
   Hash,
+  Info,
   Key,
   KeyRound,
   Network,
@@ -14,9 +17,11 @@ import {
   Plug2,
   Search,
   Server,
+  SlidersHorizontal,
   Sparkles,
   TrendingUp,
 } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { ConfigField } from '@/components/config';
 import {
@@ -33,7 +38,8 @@ import { LabelWithHelp } from '@/components/ui/label-with-help';
 import { ModelSelectDropdown } from '@/components/ui/model-select-dropdown';
 import { Label } from '@/components/ui/label';
 import { ChipGroup } from '@/components/ui/MultiSelectChipGroup';
-import { ProviderBrandIcon } from '@/components/ui/model-brand-icon';
+import { ModelBrandIcon, ProviderBrandIcon } from '@/components/ui/model-brand-icon';
+import { getProviderLabel } from '@/lib/providerBrand';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { passthroughRender } from '../shared/PassthroughOption';
 import { getModelCapabilities } from '../constants.tsx';
@@ -52,15 +58,17 @@ import {
   getVideoInputFormatDescription,
   getVideoUrlPassthroughLabel,
   getVideoUrlPassthroughDescription,
+  getVertexAuthModeLabel,
+  getVertexAuthModeDescription,
 } from '../constants.tsx';
 import { hasGeminiBaseUrlSuffix } from '@/lib/geminiBaseUrl';
-import type { ProviderConfigOptions } from '@/lib/api';
+import type { ProviderConfigOptions, ProviderPreset } from '@/lib/api';
 
 export interface CreateConfigDialogProps {
   open: boolean;
   t: (key: string, params?: Record<string, string | number>) => string;
 
-  /** 当前选中的 provider 类型 ('openai' / 'anthropic' / 'gemini') */
+  /** 当前选中的 provider 类型 ('openai' / 'anthropic' / 'gemini' / 'vertex') */
   provider: string;
   configName: string;
   baseUrl: string;
@@ -93,6 +101,20 @@ export interface CreateConfigDialogProps {
   videoInlineMaxMb: number;
   /** 仅 OpenAI 系列：视频公网 URL 直通 off/on */
   videoUrlPassthrough: string;
+  /** 仅 Vertex AI：认证方式 api_key/service_account */
+  authMode: string;
+  /** 仅 Vertex AI：GCP Project ID */
+  project: string;
+  /** 仅 Vertex AI：区域 */
+  location: string;
+  /** 仅 Vertex AI：Service Account JSON 或路径 */
+  serviceAccountJson: string;
+
+  /** 厂商与套餐声明式预设列表 */
+  providerPresets: ProviderPreset[];
+  /** 当前选中的预设（为空表示自定义协议） */
+  selectedPreset: ProviderPreset | null;
+  onApplyPreset: (preset: ProviderPreset | null) => void;
 
   fetchedModels: string[];
   isFetching: boolean;
@@ -135,6 +157,14 @@ export interface CreateConfigDialogProps {
   onChangeVideoInlineMaxMb: (v: number) => void;
   /** 仅 OpenAI 系列 */
   onChangeVideoUrlPassthrough: (v: string) => void;
+  /** 仅 Vertex AI */
+  onChangeAuthMode: (v: string) => void;
+  /** 仅 Vertex AI */
+  onChangeProject: (v: string) => void;
+  /** 仅 Vertex AI */
+  onChangeLocation: (v: string) => void;
+  /** 仅 Vertex AI */
+  onChangeServiceAccountJson: (v: string) => void;
 
   onReset: () => void;
   onSubmit: () => void;
@@ -174,6 +204,13 @@ export function CreateConfigDialog(props: CreateConfigDialogProps) {
     videoPartExtra,
     videoInlineMaxMb,
     videoUrlPassthrough,
+    authMode,
+    project,
+    location,
+    serviceAccountJson,
+    providerPresets,
+    selectedPreset,
+    onApplyPreset,
     fetchedModels,
     isFetching,
     providerConfigOptions,
@@ -200,6 +237,10 @@ export function CreateConfigDialog(props: CreateConfigDialogProps) {
     onChangeVideoPartExtra,
     onChangeVideoInlineMaxMb,
     onChangeVideoUrlPassthrough,
+    onChangeAuthMode,
+    onChangeProject,
+    onChangeLocation,
+    onChangeServiceAccountJson,
     onReset,
     onSubmit,
   } = props;
@@ -208,6 +249,53 @@ export function CreateConfigDialog(props: CreateConfigDialogProps) {
   useEffect(() => {
     setConfigName(props.configName);
   }, [props.configName]);
+  const [presetCategory, setPresetCategory] = useState<string>('all');
+  const [presetSearch, setPresetSearch] = useState('');
+  const [showEndpointOverride, setShowEndpointOverride] = useState(false);
+  const selectedPresetId = selectedPreset?.id ?? null;
+  useEffect(() => {
+    if (selectedPresetId !== null) {
+      setShowEndpointOverride(false);
+    }
+  }, [selectedPresetId]);
+  useEffect(() => {
+    if (!open) {
+      setPresetCategory('all');
+      setPresetSearch('');
+      setShowEndpointOverride(false);
+    }
+  }, [open]);
+
+  const presetCategories = useMemo(
+    () => [
+      { id: 'all', label: t('aiConfig.serviceProvider.presetCategoryAll') },
+      { id: 'coding_plan', label: t('aiConfig.serviceProvider.presetCategoryCodingPlan') },
+      { id: 'china_cloud', label: t('aiConfig.serviceProvider.presetCategoryChinaCloud') },
+      { id: 'china_vendor', label: t('aiConfig.serviceProvider.presetCategoryChinaVendor') },
+      { id: 'aggregator', label: t('aiConfig.serviceProvider.presetCategoryAggregator') },
+      { id: 'global_official', label: t('aiConfig.serviceProvider.presetCategoryGlobalOfficial') },
+    ],
+    [t],
+  );
+  const categoryLabelMap = useMemo(
+    () => new Map(presetCategories.map((c) => [c.id, c.label])),
+    [presetCategories],
+  );
+  const filteredPresets = useMemo(() => {
+    const kw = presetSearch.trim().toLowerCase();
+    return providerPresets.filter((item) => {
+      if (presetCategory !== 'all' && item.category !== presetCategory) return false;
+      if (!kw) return true;
+      return (
+        item.name.toLowerCase().includes(kw) ||
+        item.vendor.toLowerCase().includes(kw) ||
+        item.default_model.toLowerCase().includes(kw) ||
+        item.recommended_models.some((m) => m.toLowerCase().includes(kw))
+      );
+    });
+  }, [providerPresets, presetCategory, presetSearch]);
+  const showManualProtocol = !selectedPreset || showEndpointOverride;
+
   const { language } = useLanguage();
   const showRaw = language !== 'en-US';
 
@@ -215,21 +303,40 @@ export function CreateConfigDialog(props: CreateConfigDialogProps) {
   const showBaseUrlWarning = baseUrlHasTrailingSlash(baseUrl);
   const isAnthropic = provider === 'anthropic';
   const isGemini = provider === 'gemini';
-  const isOpenAISeries = !isAnthropic && !isGemini;
+  const isVertex = provider === 'vertex';
+  const isOpenAISeries = !isAnthropic && !isGemini && !isVertex;
+  const vertexAuthMode = authMode || 'api_key';
   const showGeminiBaseUrlSuffixHint = isGemini && hasGeminiBaseUrlSuffix(baseUrl);
-  const baseUrlPlaceholder = isGemini
-    ? 'https://generativelanguage.googleapis.com'
-    : isAnthropic
-      ? 'https://api.anthropic.com'
-      : 'https://api.openai.com/v1';
-  const modelPlaceholder = isGemini
-    ? 'gemini-2.5-flash'
-    : isAnthropic
-      ? 'claude-sonnet-4-6'
-      : 'gpt-4o-mini';
+  const baseUrlPlaceholder = isVertex
+    ? t('aiConfig.serviceProvider.vertexBaseUrlPlaceholder')
+    : isGemini
+      ? 'https://generativelanguage.googleapis.com'
+      : isAnthropic
+        ? 'https://api.anthropic.com'
+        : 'https://api.openai.com/v1';
+  const modelPlaceholder =
+    isGemini || isVertex ? 'gemini-2.5-flash' : isAnthropic ? 'claude-sonnet-4-6' : 'gpt-4o-mini';
   const hasVideoCapability = modelSupport.includes('video');
 
   const options = providerConfigOptions?.options;
+  const mergedModelPresets = useMemo(() => {
+    const base = options?.model_name || [];
+    if (!selectedPreset || selectedPreset.recommended_models.length === 0) return base;
+    const seen = new Set<string>();
+    const out: string[] = [];
+    for (const m of [...selectedPreset.recommended_models, ...base]) {
+      if (m && !seen.has(m)) {
+        seen.add(m);
+        out.push(m);
+      }
+    }
+    return out;
+  }, [options?.model_name, selectedPreset]);
+
+  const apiKeyHintPrefixes = useMemo(() => {
+    if (selectedPreset?.key_prefix_hint) return [selectedPreset.key_prefix_hint];
+    return options?.api_key && options.api_key.length > 0 ? options.api_key : [];
+  }, [selectedPreset?.key_prefix_hint, options?.api_key]);
   const modelEffortOptions =
     options?.model_effort && options.model_effort.length > 0
       ? options.model_effort
@@ -279,6 +386,24 @@ export function CreateConfigDialog(props: CreateConfigDialogProps) {
     options?.video_inline_max_mb && options.video_inline_max_mb.length > 0
       ? options.video_inline_max_mb
       : [6, 12, 20, 50, 100];
+  const vertexAuthModeOptions =
+    options?.auth_mode && options.auth_mode.length > 0
+      ? options.auth_mode
+      : ['api_key', 'service_account'];
+  const vertexLocationOptions =
+    options?.location && options.location.length > 0
+      ? options.location
+      : [
+          'global',
+          'us-central1',
+          'us-east5',
+          'us-west1',
+          'asia-northeast1',
+          'asia-southeast1',
+          'europe-west4',
+          'us',
+          'eu',
+        ];
 
   return (
     <Dialog
@@ -301,53 +426,208 @@ export function CreateConfigDialog(props: CreateConfigDialogProps) {
 
         <div className="flex-1 min-h-0 overflow-y-auto pr-2 py-3 space-y-6">
           <div className="space-y-5">
-            {/* Provider 切换 */}
-            <div className="space-y-1.5">
-              <Label className="text-xs font-medium text-muted-foreground">
-                {t('aiConfig.providerConfig.provider')}
-              </Label>
-              <div className="grid grid-cols-3 gap-2">
-                <Button
-                  type="button"
-                  variant={provider === 'openai' ? 'default' : 'outline'}
-                  size="sm"
-                  className="gap-2 h-9 text-xs justify-center"
-                  onClick={() => {
-                    onChangeProvider('openai');
-                    onFetchProviderConfigOptions('openai');
-                  }}
-                >
-                  <ProviderBrandIcon provider="openai" size={15} className="shrink-0" />
-                  <span className="truncate">OpenAI 兼容</span>
-                </Button>
-                <Button
-                  type="button"
-                  variant={provider === 'anthropic' ? 'default' : 'outline'}
-                  size="sm"
-                  className="gap-2 h-9 text-xs justify-center"
-                  onClick={() => {
-                    onChangeProvider('anthropic');
-                    onFetchProviderConfigOptions('anthropic');
-                  }}
-                >
-                  <ProviderBrandIcon provider="anthropic" size={15} className="shrink-0" />
-                  <span className="truncate">Anthropic</span>
-                </Button>
-                <Button
-                  type="button"
-                  variant={provider === 'gemini' ? 'default' : 'outline'}
-                  size="sm"
-                  className="gap-2 h-9 text-xs justify-center"
-                  onClick={() => {
-                    onChangeProvider('gemini');
-                    onFetchProviderConfigOptions('gemini');
-                  }}
-                >
-                  <ProviderBrandIcon provider="gemini" size={15} className="shrink-0" />
-                  <span className="truncate">Gemini</span>
-                </Button>
+            {/* 快速选择厂商 / 套餐预设 */}
+            {providerPresets.length > 0 && (
+              <div className="space-y-2.5 rounded-lg border border-border/50 bg-muted/20 p-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 text-xs font-medium text-foreground">
+                    <Sparkles className="w-3.5 h-3.5 text-primary shrink-0" />
+                    <span>{t('aiConfig.serviceProvider.presetPickerTitle')}</span>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    {selectedPreset && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="h-7 px-2 text-xs gap-1"
+                        onClick={() => setShowEndpointOverride((v) => !v)}
+                      >
+                        <SlidersHorizontal className="w-3 h-3" />
+                        {showEndpointOverride
+                          ? t('aiConfig.serviceProvider.presetHideEndpoint')
+                          : t('aiConfig.serviceProvider.presetOverrideEndpoint')}
+                        {showEndpointOverride ? (
+                          <ChevronUp className="w-3 h-3" />
+                        ) : (
+                          <ChevronDown className="w-3 h-3" />
+                        )}
+                      </Button>
+                    )}
+                    <Button
+                      type="button"
+                      variant={selectedPreset ? 'outline' : 'secondary'}
+                      size="sm"
+                      className="h-7 px-2.5 text-xs"
+                      onClick={() => {
+                        onApplyPreset(null);
+                        setShowEndpointOverride(true);
+                      }}
+                    >
+                      {selectedPreset
+                        ? t('aiConfig.serviceProvider.presetSwitch')
+                        : t('aiConfig.serviceProvider.presetCustomProtocol')}
+                    </Button>
+                  </div>
+                </div>
+
+                {selectedPreset ? (
+                  <div className="space-y-2">
+                    <div className="flex flex-wrap items-center gap-2 rounded-md border border-primary/30 bg-background/70 px-3 py-2">
+                      <ModelBrandIcon
+                        modelName={selectedPreset.icon_model_hint}
+                        provider={selectedPreset.provider}
+                        size={20}
+                        className="shrink-0"
+                      />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="text-xs font-semibold text-foreground truncate">
+                            {selectedPreset.name}
+                          </span>
+                          <Badge variant="outline" className="h-4 px-1.5 text-[10px]">
+                            {getProviderLabel(selectedPreset.provider)}
+                          </Badge>
+                        </div>
+                        <p className="text-[11px] font-mono text-muted-foreground truncate">
+                          {selectedPreset.base_url || baseUrlPlaceholder}
+                        </p>
+                      </div>
+                    </div>
+                    {selectedPreset.note && (
+                      <p className="flex items-start gap-1.5 text-[11px] leading-relaxed text-amber-700 dark:text-amber-300 bg-amber-500/10 border border-amber-500/30 rounded-md px-2.5 py-1.5">
+                        <Info className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                        <span>{selectedPreset.note}</span>
+                      </p>
+                    )}
+                  </div>
+                ) : (
+                  <div className="space-y-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap gap-1">
+                        {presetCategories.map((cat) => (
+                          <Button
+                            key={cat.id}
+                            type="button"
+                            variant={presetCategory === cat.id ? 'default' : 'outline'}
+                            size="sm"
+                            className="h-6 px-2 text-[11px]"
+                            onClick={() => setPresetCategory(cat.id)}
+                          >
+                            {cat.label}
+                          </Button>
+                        ))}
+                      </div>
+                      <div className="relative w-full sm:w-44">
+                        <Search className="w-3 h-3 absolute left-2 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none" />
+                        <Input
+                          value={presetSearch}
+                          onChange={(e) => setPresetSearch(e.target.value)}
+                          placeholder={t('aiConfig.serviceProvider.presetSearchPlaceholder')}
+                          className="h-7 pl-6 text-xs"
+                        />
+                      </div>
+                    </div>
+
+                    {filteredPresets.length === 0 ? (
+                      <p className="text-xs text-muted-foreground text-center py-4">
+                        {t('aiConfig.serviceProvider.presetEmpty')}
+                      </p>
+                    ) : (
+                      <div className="max-h-48 overflow-y-auto grid grid-cols-2 sm:grid-cols-3 gap-1.5 pr-1">
+                        {filteredPresets.map((preset) => (
+                          <button
+                            key={preset.id}
+                            type="button"
+                            onClick={() => onApplyPreset(preset)}
+                            className="flex items-center gap-2 rounded-md border border-border/50 bg-background/60 px-2.5 py-2 text-left transition-colors hover:border-primary/60 hover:bg-primary/5 min-w-0"
+                          >
+                            <ModelBrandIcon
+                              modelName={preset.icon_model_hint}
+                              provider={preset.provider}
+                              size={18}
+                              className="shrink-0"
+                            />
+                            <div className="min-w-0 flex-1">
+                              <div className="text-[11px] font-medium text-foreground truncate">
+                                {preset.name}
+                              </div>
+                              <div className="text-[10px] text-muted-foreground truncate">
+                                {categoryLabelMap.get(preset.category) ?? preset.vendor} ·{' '}
+                                {getProviderLabel(preset.provider)}
+                              </div>
+                            </div>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
-            </div>
+            )}
+
+            {/* Provider 切换 */}
+            {showManualProtocol && (
+              <div className="space-y-1.5">
+                <Label className="text-xs font-medium text-muted-foreground">
+                  {t('aiConfig.providerConfig.provider')}
+                </Label>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  <Button
+                    type="button"
+                    variant={provider === 'openai' ? 'default' : 'outline'}
+                    size="sm"
+                    className="gap-2 h-9 text-xs justify-center"
+                    onClick={() => {
+                      onChangeProvider('openai');
+                      onFetchProviderConfigOptions('openai');
+                    }}
+                  >
+                    <ProviderBrandIcon provider="openai" size={15} className="shrink-0" />
+                    <span className="truncate">OpenAI 兼容</span>
+                  </Button>
+                  <Button
+                    type="button"
+                    variant={provider === 'anthropic' ? 'default' : 'outline'}
+                    size="sm"
+                    className="gap-2 h-9 text-xs justify-center"
+                    onClick={() => {
+                      onChangeProvider('anthropic');
+                      onFetchProviderConfigOptions('anthropic');
+                    }}
+                  >
+                    <ProviderBrandIcon provider="anthropic" size={15} className="shrink-0" />
+                    <span className="truncate">Anthropic</span>
+                  </Button>
+                  <Button
+                    type="button"
+                    variant={provider === 'gemini' ? 'default' : 'outline'}
+                    size="sm"
+                    className="gap-2 h-9 text-xs justify-center"
+                    onClick={() => {
+                      onChangeProvider('gemini');
+                      onFetchProviderConfigOptions('gemini');
+                    }}
+                  >
+                    <ProviderBrandIcon provider="gemini" size={15} className="shrink-0" />
+                    <span className="truncate">Gemini</span>
+                  </Button>
+                  <Button
+                    type="button"
+                    variant={provider === 'vertex' ? 'default' : 'outline'}
+                    size="sm"
+                    className="gap-2 h-9 text-xs justify-center"
+                    onClick={() => {
+                      onChangeProvider('vertex');
+                      onFetchProviderConfigOptions('vertex');
+                    }}
+                  >
+                    <ProviderBrandIcon provider="vertex" size={15} className="shrink-0" />
+                    <span className="truncate">Vertex AI</span>
+                  </Button>
+                </div>
+              </div>
+            )}
 
             {/* 配置名称 */}
             <div className="space-y-1.5">
@@ -366,61 +646,143 @@ export function CreateConfigDialog(props: CreateConfigDialogProps) {
               />
             </div>
 
+            {/* Vertex AI：认证方式与 IAM 参数 */}
+            {isVertex && (
+              <>
+                <div className="space-y-1.5">
+                  <LabelWithHelp
+                    icon={<KeyRound className="w-3.5 h-3.5" />}
+                    label={t('aiConfig.serviceProvider.vertexAuthMode')}
+                    description={getVertexAuthModeDescription(t, vertexAuthMode)}
+                  />
+                  <InputWithDropdown
+                    value={vertexAuthMode}
+                    onChange={onChangeAuthMode}
+                    options={vertexAuthModeOptions}
+                    formatLabel={(raw) => getVertexAuthModeLabel(t, raw)}
+                    placeholder={t('aiConfig.serviceProvider.vertexAuthMode')}
+                    inputPlaceholder={t('aiConfig.serviceProvider.vertexAuthMode')}
+                  />
+                </div>
+
+                {vertexAuthMode === 'service_account' && (
+                  <>
+                    <div className="grid grid-cols-2 gap-4 sm:gap-5">
+                      <div className="space-y-1.5">
+                        <LabelWithHelp
+                          icon={<Hash className="w-3.5 h-3.5" />}
+                          label={t('aiConfig.serviceProvider.vertexProject')}
+                          description={t('aiConfig.serviceProvider.vertexProjectDesc')}
+                        />
+                        <Input
+                          value={project}
+                          onChange={(e) => onChangeProject(e.target.value)}
+                          placeholder={t('aiConfig.serviceProvider.vertexProjectPlaceholder')}
+                          className="h-9 text-sm"
+                        />
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <LabelWithHelp
+                          icon={<Network className="w-3.5 h-3.5" />}
+                          label={t('aiConfig.serviceProvider.vertexLocation')}
+                          description={t('aiConfig.serviceProvider.vertexLocationDesc')}
+                        />
+                        <InputWithDropdown
+                          value={location || 'global'}
+                          onChange={onChangeLocation}
+                          options={vertexLocationOptions}
+                          placeholder={t('aiConfig.serviceProvider.vertexLocation')}
+                          inputPlaceholder="global"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <LabelWithHelp
+                        icon={<Key className="w-3.5 h-3.5" />}
+                        label={t('aiConfig.serviceProvider.vertexServiceAccountJson')}
+                        description={t('aiConfig.serviceProvider.vertexServiceAccountJsonDesc')}
+                      />
+                      <ConfigField
+                        fieldKey="service_account_json"
+                        field={{
+                          type: 'password',
+                          label: 'service_account_json',
+                          value: serviceAccountJson,
+                          placeholder: t(
+                            'aiConfig.serviceProvider.vertexServiceAccountJsonPlaceholder',
+                          ),
+                          description: '',
+                        }}
+                        showLabel={false}
+                        onChange={(_k, v) => onChangeServiceAccountJson(v as string)}
+                      />
+                    </div>
+                  </>
+                )}
+              </>
+            )}
+
             {/* API Base URL */}
-            <div className="space-y-1.5">
-              <LabelWithHelp
-                icon={<Server className="w-3.5 h-3.5" />}
-                label={t('aiConfig.serviceProvider.apiBaseUrl')}
-                description={getApiBaseUrlDescription(t, provider)}
-              />
-              <InputWithDropdown
-                value={baseUrl}
-                onChange={onChangeBaseUrl}
-                options={options?.base_url || []}
-                placeholder="选择或输入 API Base URL"
-                inputPlaceholder={baseUrlPlaceholder}
-                className={
-                  showBaseUrlWarning ? 'border-red-500 text-red-600 dark:text-red-400' : undefined
-                }
-              />
-              {showBaseUrlWarning && (
-                <p className="text-xs text-red-600 dark:text-red-400 flex items-center gap-1 mt-1">
-                  <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-                  {t('aiConfig.openaiConfig.baseUrlTrailingSlashWarning')}
-                </p>
-              )}
-              {showGeminiBaseUrlSuffixHint && (
-                <p className="text-xs text-amber-600 dark:text-amber-400 flex items-center gap-1 mt-1">
-                  <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-                  {t('aiConfig.openaiConfig.geminiBaseUrlSuffixWarning')}
-                </p>
-              )}
-            </div>
+            {showManualProtocol && (
+              <div className="space-y-1.5">
+                <LabelWithHelp
+                  icon={<Server className="w-3.5 h-3.5" />}
+                  label={t('aiConfig.serviceProvider.apiBaseUrl')}
+                  description={getApiBaseUrlDescription(t, provider)}
+                />
+                <InputWithDropdown
+                  value={baseUrl}
+                  onChange={onChangeBaseUrl}
+                  options={options?.base_url || []}
+                  placeholder={isVertex ? baseUrlPlaceholder : '选择或输入 API Base URL'}
+                  inputPlaceholder={baseUrlPlaceholder}
+                  className={
+                    showBaseUrlWarning ? 'border-red-500 text-red-600 dark:text-red-400' : undefined
+                  }
+                />
+                {showBaseUrlWarning && (
+                  <p className="text-xs text-red-600 dark:text-red-400 flex items-center gap-1 mt-1">
+                    <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                    {t('aiConfig.openaiConfig.baseUrlTrailingSlashWarning')}
+                  </p>
+                )}
+                {showGeminiBaseUrlSuffixHint && (
+                  <p className="text-xs text-amber-600 dark:text-amber-400 flex items-center gap-1 mt-1">
+                    <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                    {t('aiConfig.openaiConfig.geminiBaseUrlSuffixWarning')}
+                  </p>
+                )}
+              </div>
+            )}
 
             {/* API 密钥 */}
-            <div className="space-y-1.5">
-              <LabelWithHelp
-                icon={<Key className="w-3.5 h-3.5" />}
-                label={t('aiConfig.serviceProvider.apiKey')}
-                description={
-                  options?.api_key && options.api_key.length > 0
-                    ? `输入调用凭证。支持配置多个密钥以均衡调用。${t('aiConfig.serviceProvider.apiKeyHint', { prefixes: options.api_key.join(', ') })}`
-                    : '输入调用凭据，按回车添加多个密钥，支持多 Key 轮换与负载。'
-                }
-              />
-              <ConfigField
-                fieldKey="api_key"
-                field={{
-                  type: 'tags',
-                  label: 'api_key',
-                  value: apiKeys,
-                  placeholder: '输入 API 密钥（回车添加，支持多个）',
-                  description: '',
-                }}
-                showLabel={false}
-                onChange={(_k, v) => onChangeApiKeys(v as string[])}
-              />
-            </div>
+            {(!isVertex || vertexAuthMode !== 'service_account') && (
+              <div className="space-y-1.5">
+                <LabelWithHelp
+                  icon={<Key className="w-3.5 h-3.5" />}
+                  label={t('aiConfig.serviceProvider.apiKey')}
+                  description={
+                    apiKeyHintPrefixes.length > 0
+                      ? `输入调用凭证。支持配置多个密钥以均衡调用。${t('aiConfig.serviceProvider.apiKeyHint', { prefixes: apiKeyHintPrefixes.join(', ') })}`
+                      : '输入调用凭据，按回车添加多个密钥，支持多 Key 轮换与负载。'
+                  }
+                />
+                <ConfigField
+                  fieldKey="api_key"
+                  field={{
+                    type: 'tags',
+                    label: 'api_key',
+                    value: apiKeys,
+                    placeholder: '输入 API 密钥（回车添加，支持多个）',
+                    description: '',
+                  }}
+                  showLabel={false}
+                  onChange={(_k, v) => onChangeApiKeys(v as string[])}
+                />
+              </div>
+            )}
 
             {/* 调用模型名称 */}
             <div className="space-y-1.5">
@@ -432,7 +794,7 @@ export function CreateConfigDialog(props: CreateConfigDialogProps) {
               <ModelSelectDropdown
                 value={model}
                 onChange={onChangeModel}
-                presetOptions={options?.model_name || []}
+                presetOptions={mergedModelPresets}
                 discoveredModels={fetchedModels}
                 isFetching={isFetching}
                 placeholder="选择或输入模型名称"
@@ -729,8 +1091,8 @@ export function CreateConfigDialog(props: CreateConfigDialogProps) {
               </div>
             )}
 
-            {/* Gemini：调用方标识透传 */}
-            {isGemini && (
+            {/* Gemini / Vertex AI：调用方标识透传 */}
+            {(isGemini || isVertex) && (
               <div className="space-y-1.5">
                 <LabelWithHelp
                   icon={<Fingerprint className="w-3.5 h-3.5" />}
