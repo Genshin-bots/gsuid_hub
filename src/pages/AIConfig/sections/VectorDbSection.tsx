@@ -4,6 +4,7 @@ import {
   Cpu,
   Database,
   Globe,
+  HardDrive,
   Key,
   Search,
   Server,
@@ -12,6 +13,7 @@ import {
   Cog,
   SlidersHorizontal,
 } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 import { GlassAlert } from '@/components/ui/glass-alert';
 import { pageGapClass, pageStackClass } from '@/components/layout/PinnedPage';
 import { cn } from '@/lib/utils';
@@ -36,6 +38,7 @@ import {
 } from '../shared';
 import type { EmbeddingExtraProviderConfig, PluginConfigItem } from '@/lib/api';
 import { type EmbeddingConfigField, getEmbeddingModalities } from '../constants.tsx';
+import { EmbeddingStorageDialog } from './EmbeddingStorageDialog';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -139,6 +142,9 @@ export function VectorDbSection({
   const [pendingEmbeddingValue, setPendingEmbeddingValue] = useState('');
   const [embeddingChanged, setEmbeddingChanged] = useState(false);
 
+  // —— 向量存储与孤儿缓存管理弹窗 ——
+  const [isStorageDialogOpen, setIsStorageDialogOpen] = useState(false);
+
   const handleQdrantProviderChange = (newValue: string[]) => {
     const target = newValue[0] || '';
     if (target && target !== qdrantProvider) {
@@ -205,6 +211,17 @@ export function VectorDbSection({
             icon={<Server className="w-5 h-5 text-primary" />}
             title={t('aiConfig.vectorDb.qdrantProvider')}
             description={qdrantProviderDesc || t('aiConfig.vectorDb.qdrantProviderDesc')}
+            actions={
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setIsStorageDialogOpen(true)}
+                className="gap-1.5"
+              >
+                <HardDrive className="w-3.5 h-3.5" />
+                {t('aiConfig.vectorDb.storage.manageBtn')}
+              </Button>
+            }
           >
             <TabButtonGroup
               size="sm"
@@ -574,6 +591,12 @@ export function VectorDbSection({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      <EmbeddingStorageDialog
+        open={isStorageDialogOpen}
+        onOpenChange={setIsStorageDialogOpen}
+        t={t}
+      />
     </div>
   );
 }

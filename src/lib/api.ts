@@ -2038,6 +2038,97 @@ export interface EmbeddingConfigSummary {
   extra_providers?: Record<string, EmbeddingExtraProviderConfig>;
 }
 
+export type EmbeddingStorageEntryCategory =
+  | 'embedding_cache'
+  | 'rerank_cache'
+  | 'orphan_lock'
+  | 'local_qdrant_db'
+  | 'migration_backup'
+  | 'deprecated_collection'
+  | 'unknown_collection';
+
+export interface EmbeddingStorageEntry {
+  id: string;
+  name: string;
+  path: string;
+  category: EmbeddingStorageEntryCategory | string;
+  model_name: string;
+  modified_at: string;
+  size_bytes: number;
+  active: boolean;
+  deletable: boolean;
+  reason: string;
+}
+
+export type EmbeddingCollectionCategory =
+  | 'active_collection'
+  | 'deprecated_collection'
+  | 'unknown_collection';
+
+export interface EmbeddingCollectionInfo {
+  name: string;
+  category: EmbeddingCollectionCategory | string;
+  size_bytes?: number;
+  points_count: number;
+  sql_row_count: number | null;
+  vectors: Record<string, number>;
+  sparse_enabled: boolean;
+  recorded_fingerprint: string;
+  recorded_model: string;
+  recorded_dimension: number;
+  expected_dimension: number;
+  dimension_mismatch: boolean;
+  model_mismatch: boolean;
+  pending_backfill: boolean;
+  underpopulated: boolean;
+  deletable: boolean;
+  clearable: boolean;
+  can_backfill: boolean;
+  reason: string;
+}
+
+export interface EmbeddingStorageReport {
+  active_provider: string;
+  active_model: string;
+  active_dimension: number;
+  active_fingerprint: string;
+  qdrant_provider: string;
+  pending_backfill: string[];
+  total_reclaimable_bytes: number;
+  entries: EmbeddingStorageEntry[];
+  collections: EmbeddingCollectionInfo[];
+}
+
+export interface EmbeddingStorageCleanupPayload {
+  clean_stale_models?: boolean;
+  clean_deprecated_collections?: boolean;
+  clean_disabled_rerank?: boolean;
+  clean_unused_local_qdrant?: boolean;
+  clean_orphan_locks?: boolean;
+  clean_unknown_collections?: boolean;
+}
+
+export interface EmbeddingStorageCleanupResult {
+  removed_paths: string[];
+  removed_collections: string[];
+  freed_bytes: number;
+  errors: string[];
+}
+
+export interface EmbeddingCollectionClearResult {
+  collection_name: string;
+  points_before: number;
+  points_after: number;
+  cleared: boolean;
+  pending_backfill: boolean;
+  error: string;
+}
+
+export interface EmbeddingBackfillTriggerResult {
+  queued: string[];
+  skipped: string[];
+}
+
 // ============================================================================
 // 按任务覆盖模型（AI 配置 → 任务配置 → 高级面板）
 // ============================================================================
@@ -2175,6 +2266,34 @@ export const embeddingConfigApi = {
 
   // 获取嵌入模型配置摘要（一次性获取所有配置）
   getSummary: () => api.get<EmbeddingConfigSummary>('/api/embedding_config/summary'),
+
+  getStorage: () => api.get<EmbeddingStorageReport>('/api/embedding_config/storage'),
+
+  cleanupStorage: (payload: EmbeddingStorageCleanupPayload) =>
+    api.post<EmbeddingStorageCleanupResult>('/api/embedding_config/storage/cleanup', payload),
+
+  deleteStorageEntry: (entry_id: string, force = false) =>
+    api.post<EmbeddingStorageCleanupResult>('/api/embedding_config/storage/entry/delete', {
+      entry_id,
+      force,
+    }),
+
+  deleteCollection: (collection_name: string, force = false) =>
+    api.post<EmbeddingStorageCleanupResult>('/api/embedding_config/storage/collection/delete', {
+      collection_name,
+      force,
+    }),
+
+  clearCollection: (collection_name: string, mark_pending_backfill = false) =>
+    api.post<EmbeddingCollectionClearResult>('/api/embedding_config/storage/collection/clear', {
+      collection_name,
+      mark_pending_backfill,
+    }),
+
+  triggerBackfill: (collections: string[] = []) =>
+    api.post<EmbeddingBackfillTriggerResult>('/api/embedding_config/storage/backfill', {
+      collections,
+    }),
 };
 
 // ===================
