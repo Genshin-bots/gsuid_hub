@@ -102,6 +102,7 @@ import {
   type MemoryThread,
   type MemoryThreadDetail as ThreadDetail,
   type MemoryConfig,
+  type MemoryEpisodeRechunkStatus,
   type MemoryHierGraphStatus as HierGraphStatus,
   type MemoryPreference as Preference,
   type MemoryEntityDetail as EntityDetailData,
@@ -1661,6 +1662,10 @@ export default function AIMemoryPage() {
   const [invalidateEdgeLoading, setInvalidateEdgeLoading] = useState(false);
   const [clearMemoryDialogOpen, setClearMemoryDialogOpen] = useState(false);
   const [clearMemoryLoading, setClearMemoryLoading] = useState(false);
+  const [rechunkStatus, setRechunkStatus] = useState<MemoryEpisodeRechunkStatus | null>(null);
+  const [rechunkDialogOpen, setRechunkDialogOpen] = useState(false);
+  const [rechunkStarting, setRechunkStarting] = useState(false);
+  const prevRechunkRunningRef = useRef(false);
   const [cognitionNodes, setCognitionNodes] = useState<CognitionNode[]>([]);
   const [previewArticle, setPreviewArticle] = useState<CognitionAttachment | null>(null);
 
@@ -1728,9 +1733,14 @@ export default function AIMemoryPage() {
         void Promise.all([
           memoryApi.getHierGraphStatus({}).catch(() => null),
           memoryApi.getConfig().catch(() => null),
-        ]).then(([hierData, configData]) => {
+          memoryApi.getEpisodeRechunkStatus().catch(() => null),
+        ]).then(([hierData, configData, rechunkData]) => {
           if (hierData) setHierGraphStatus(hierData);
           if (configData) setConfig(configData);
+          if (rechunkData) {
+            setRechunkStatus(rechunkData);
+            prevRechunkRunningRef.current = rechunkData.running;
+          }
         });
       } catch (err) {
         setError(err instanceof Error ? err.message : t('aiMemory.loadFailed'));
@@ -2313,6 +2323,77 @@ export default function AIMemoryPage() {
     }
   };
 
+  useEffect(() => {
+    if (!rechunkStatus?.running) return;
+    let active = true;
+    const poll = async () => {
+      try {
+        const next = await memoryApi.getEpisodeRechunkStatus();
+        if (!active || !next) return;
+        const wasRunning = prevRechunkRunningRef.current;
+        prevRechunkRunningRef.current = next.running;
+        setRechunkStatus(next);
+        if (wasRunning && !next.running) {
+          if (next.last_error) {
+            toast.error(t('aiMemory.rechunkFailed', { error: next.last_error }));
+          } else {
+            toast.success(
+              t('aiMemory.rechunkDone', { repaired: next.repaired_episodes.toLocaleString() }),
+            );
+            void memoryApi
+              .getStats()
+              .then((statsData) => {
+                if (active && statsData) setStats(statsData);
+              })
+              .catch(() => {});
+          }
+        }
+      } catch {
+        // 轮询瞬时抖动忽略，下个周期继续
+      }
+    };
+    const timer = window.setInterval(() => {
+      void poll();
+    }, 2000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [rechunkStatus?.running, t]);
+
+  const handleStartEpisodeRechunk = async () => {
+    try {
+      setRechunkStarting(true);
+      const next = await memoryApi.startEpisodeRechunk();
+      if (next) {
+        prevRechunkRunningRef.current = next.running;
+        setRechunkStatus(next);
+        if (next.last_error) {
+          toast.error(t('aiMemory.rechunkFailed', { error: next.last_error }));
+        } else if (next.running) {
+          toast.success(t('aiMemory.rechunkStarted'));
+        } else {
+          toast.success(
+            t('aiMemory.rechunkDone', { repaired: next.repaired_episodes.toLocaleString() }),
+          );
+        }
+      }
+      setRechunkDialogOpen(false);
+    } catch (err) {
+      toast.error(
+        t('aiMemory.rechunkFailed', {
+          error: err instanceof Error ? err.message : t('aiMemory.reconcileFailed'),
+        }),
+      );
+    } finally {
+      setRechunkStarting(false);
+    }
+  };
+
+  const rechunkCountLabel = rechunkStatus
+    ? `${rechunkStatus.stale_episodes.toLocaleString()}${rechunkStatus.stale_has_more ? '+' : ''}`
+    : '0';
+
   const handleReconcileIndex = async () => {
     if (!selectedScope || selectedScope === 'all') {
       toast.error(t('aiMemory.reconcileFailed'));
@@ -2571,6 +2652,66 @@ export default function AIMemoryPage() {
             <p className="text-muted-foreground mt-1">{t('aiMemory.description')}</p>
           </div>
           <div className={headerActionRowClass}>
+            {rechunkStatus?.qdrant_ready && (
+              <Button
+                variant="outline"
+                className={cn(
+                  tabToolbarControlClass,
+                  'w-full sm:w-auto sm:shrink-0 transition-all',
+                  rechunkStatus.running
+                    ? 'border-blue-500/60 bg-blue-500/15 text-blue-700 dark:text-blue-300 font-medium'
+                    : rechunkStatus.needed
+                      ? 'border-amber-500/70 bg-amber-500/15 text-amber-700 dark:text-amber-300 hover:bg-amber-500/25 shadow-sm ring-1 ring-amber-500/40 font-medium'
+                      : 'opacity-65',
+                )}
+                disabled={rechunkStarting || (!rechunkStatus.needed && !rechunkStatus.running)}
+                title={
+                  rechunkStatus.running
+                    ? t('aiMemory.rechunkRunningTitle')
+                    : rechunkStatus.needed
+                      ? t('aiMemory.rechunkButtonNeedTip', { count: rechunkCountLabel })
+                      : t('aiMemory.rechunkButtonIdleTip')
+                }
+                onClick={() => {
+                  if (rechunkStatus.needed && !rechunkStatus.running) {
+                    setRechunkDialogOpen(true);
+                  }
+                }}
+              >
+                {rechunkStatus.running ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <>
+                    {rechunkStatus.needed && (
+                      <span className="h-2 w-2 rounded-full bg-amber-500 animate-pulse" />
+                    )}
+                    <Layers className="w-4 h-4" />
+                  </>
+                )}
+                <span>
+                  {rechunkStatus.running
+                    ? `${Math.min(
+                        100,
+                        Math.round(
+                          (rechunkStatus.processed_episodes /
+                            Math.max(rechunkStatus.total_episodes, 1)) *
+                            100,
+                        ),
+                      )}%`
+                    : rechunkStatus.needed
+                      ? t('aiMemory.rechunkButton')
+                      : t('aiMemory.rechunkButtonIdle')}
+                </span>
+                {rechunkStatus.needed && !rechunkStatus.running && (
+                  <Badge
+                    variant="secondary"
+                    className="h-5 px-1.5 text-[11px] bg-amber-500/20 text-amber-800 dark:text-amber-200 border-0"
+                  >
+                    {rechunkCountLabel}
+                  </Badge>
+                )}
+              </Button>
+            )}
             <Button
               variant="outline"
               className={cn(tabToolbarControlClass, 'w-full sm:w-auto sm:shrink-0')}
@@ -2626,6 +2767,58 @@ export default function AIMemoryPage() {
       {error && (
         <GlassAlert tone="danger" icon={AlertCircle}>
           {error}
+        </GlassAlert>
+      )}
+      {rechunkStatus?.qdrant_ready && rechunkStatus.needed && !rechunkStatus.running && (
+        <GlassAlert tone="warning" icon={Layers}>
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <div className="space-y-0.5">
+              <div className="font-medium">
+                {t('aiMemory.rechunkBannerTitle', { count: rechunkCountLabel })}
+              </div>
+              <p className="text-xs opacity-90">{t('aiMemory.rechunkBannerDesc')}</p>
+            </div>
+            <Button
+              size="sm"
+              className="shrink-0 bg-amber-500 text-white hover:bg-amber-600 dark:bg-amber-500 dark:text-slate-950 dark:hover:bg-amber-400"
+              disabled={rechunkStarting}
+              onClick={() => setRechunkDialogOpen(true)}
+            >
+              <Layers className="w-3.5 h-3.5" />
+              {t('aiMemory.rechunkStartNow')}
+            </Button>
+          </div>
+        </GlassAlert>
+      )}
+      {rechunkStatus?.running && (
+        <GlassAlert tone="info" icon={Loader2}>
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-sm font-medium">
+              <span>{t('aiMemory.rechunkRunningTitle')}</span>
+              <span className="font-mono text-xs">
+                {t('aiMemory.rechunkRunningProgress', {
+                  processed: rechunkStatus.processed_episodes.toLocaleString(),
+                  total: rechunkStatus.total_episodes.toLocaleString(),
+                  repaired: rechunkStatus.repaired_episodes.toLocaleString(),
+                })}
+              </span>
+            </div>
+            <div className="h-1.5 w-full overflow-hidden rounded-full bg-blue-500/15">
+              <div
+                className="h-full rounded-full bg-blue-500 transition-all duration-300"
+                style={{
+                  width: `${Math.min(
+                    100,
+                    Math.round(
+                      (rechunkStatus.processed_episodes /
+                        Math.max(rechunkStatus.total_episodes, 1)) *
+                        100,
+                    ),
+                  )}%`,
+                }}
+              />
+            </div>
+          </div>
         </GlassAlert>
       )}
 
@@ -4586,6 +4779,47 @@ export default function AIMemoryPage() {
               disabled={clearMemoryLoading}
             >
               {clearMemoryLoading ? t('common.loading') : t('common.confirm')}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Episode Role-Split Rechunk Confirmation Dialog */}
+      <AlertDialog
+        open={rechunkDialogOpen}
+        onOpenChange={(open) => !rechunkStarting && setRechunkDialogOpen(open)}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle className="flex items-center gap-2">
+              <Layers className="h-5 w-5 text-amber-500" />
+              {t('aiMemory.rechunkConfirmTitle')}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {t('aiMemory.rechunkConfirmDesc', {
+                count: rechunkCountLabel,
+                total: (rechunkStatus?.total_episodes ?? 0).toLocaleString(),
+              })}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={rechunkStarting}>{t('common.cancel')}</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={(e) => {
+                e.preventDefault();
+                void handleStartEpisodeRechunk();
+              }}
+              disabled={rechunkStarting}
+              className="bg-amber-500 text-white hover:bg-amber-600 dark:bg-amber-500 dark:text-slate-950 dark:hover:bg-amber-400"
+            >
+              {rechunkStarting ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  {t('common.loading')}
+                </>
+              ) : (
+                t('aiMemory.rechunkStartNow')
+              )}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

@@ -151,13 +151,6 @@ export interface UseProviderConfigReturn {
 
   // --- 异步动作 ---
   fetchProviderConfigOptions: (provider: string) => Promise<void>;
-  fetchProviderModels: (
-    provider: string,
-    baseUrl: string,
-    apiKeys: string[],
-    onSuccess: (models: string[]) => void,
-    setLoading: (loading: boolean) => void,
-  ) => Promise<void>;
   fetchConfigDetailForEdit: (provider: string, configName: string) => Promise<void>;
   refreshAllConfigs: () => Promise<void>;
   handleCreateOpenaiConfig: () => Promise<void>;
@@ -1008,7 +1001,6 @@ export function useProviderConfig(options?: UseProviderConfigOptions): UseProvid
 
     // async actions
     fetchProviderConfigOptions,
-    fetchProviderModels,
     fetchConfigDetailForEdit,
     refreshAllConfigs,
     handleCreateOpenaiConfig,

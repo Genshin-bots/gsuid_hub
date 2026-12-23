@@ -8039,6 +8039,21 @@ export interface MemoryRebuildResponse {
   elapsed_ms: number;
 }
 
+export interface MemoryEpisodeRechunkStatus {
+  needed: boolean;
+  qdrant_ready: boolean;
+  running: boolean;
+  stale_episodes: number;
+  stale_has_more: boolean;
+  total_episodes: number;
+  processed_episodes: number;
+  repaired_episodes: number;
+  schema_version: string;
+  last_checked_at: string | null;
+  last_finished_at: string | null;
+  last_error: string | null;
+}
+
 export const memoryApi = {
   getStats: (params?: { group_id?: string; scope_key?: string }) => {
     const query = new URLSearchParams();
@@ -8172,16 +8187,25 @@ export const memoryApi = {
       deleted_preferences?: number;
     }>(`/api/ai/memory/scopes/${encodeURIComponent(scopeKey)}`),
   /** 零 LLM 索引对账重建。scope_key 是 query 参数（POST body 传不进去，后端只认 query）。 */
-  rebuildHierGraph: (params?: { group_id?: string; scope_key?: string }) => {
+  rebuildHierGraph: (params?: { group_id?: string; scope_key?: string; vectors_only?: boolean }) => {
     const query = new URLSearchParams();
     if (params?.group_id) query.set('group_id', params.group_id);
     if (params?.scope_key) query.set('scope_key', params.scope_key);
+    if (params?.vectors_only) query.set('vectors_only', 'true');
     const qs = query.toString();
     return api.post<MemoryRebuildResponse>(
       `/api/ai/memory/hiergraph/rebuild${qs ? `?${qs}` : ''}`,
       {},
     );
   },
+  /** 探测历史长混装 Episode 是否需要全库角色重切（零 LLM）。 */
+  getEpisodeRechunkStatus: (force = false) =>
+    api.get<MemoryEpisodeRechunkStatus>(
+      `/api/ai/memory/episode_rechunk/status${force ? '?force=true' : ''}`,
+    ),
+  /** 后台触发全库历史 Episode 角色重切（零 LLM、单实例互斥）。 */
+  startEpisodeRechunk: () =>
+    api.post<MemoryEpisodeRechunkStatus>('/api/ai/memory/episode_rechunk/start', {}),
   clearMemory: (params: { scope_key?: string; scope_pattern?: string; dry_run?: boolean }) =>
     api.post<{
       affected_scope_keys: string[];
