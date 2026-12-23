@@ -2,7 +2,7 @@
  * 消息流里的一条。
  *
  * 机器人自己发的靠右，别人靠左。消息头（头像 + 昵称 + 群身份 + 时间）在气泡上方，
- * 操作收敛到右键菜单：@提及 / 复制 / 查看原始消息 / 引用回复。点头像弹出这个人的信息卡。
+ * 操作收敛到右键菜单：@提及 / 复读 / 复制 / 复制到输入框 / 查看原始消息 / 引用回复。点头像弹出这个人的信息卡。
  */
 import { useState } from 'react';
 import {
@@ -58,6 +58,8 @@ interface MessageRowProps {
   onReply: (msg: ChatMsg) => void;
   /** 右键「@提及」：把发送者塞进输入框的 @ 列表 */
   onAt: (msg: ChatMsg) => void;
+  /** 右键「复读」：把这条消息原样发给当前会话 */
+  onRepeat?: (msg: ChatMsg) => void;
   /**
    * 虚拟会话视角反转：
    * - false（默认）：右侧为机器人（assistant），左侧为用户（user）
@@ -185,6 +187,7 @@ export function MessageRow({
   msg,
   onReply,
   onAt,
+  onRepeat,
   invertPerspective = false,
   onRetry,
   onPlusOne,
@@ -420,11 +423,17 @@ export function MessageRow({
               <AtSign className="mr-2 h-3.5 w-3.5" />
               {t('sessionManagement.mention')}
             </ContextMenuItem>
+            {!invertPerspective && !isBotSender && onRepeat && (
+              <ContextMenuItem onSelect={() => onRepeat(msg)}>
+                <Repeat className="mr-2 h-3.5 w-3.5" />
+                {t('sessionManagement.repeat')}
+              </ContextMenuItem>
+            )}
             <ContextMenuItem onSelect={() => void copyMessage()}>
               <Copy className="mr-2 h-3.5 w-3.5" />
               {t('sessionManagement.copy')}
             </ContextMenuItem>
-            {invertPerspective && onCopyToInput && (
+            {onCopyToInput && (
               <ContextMenuItem onSelect={() => onCopyToInput(msg)}>
                 <ClipboardPaste className="mr-2 h-3.5 w-3.5" />
                 {t('liveChat.copyToInput')}

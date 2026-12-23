@@ -426,6 +426,8 @@ export interface SendPayload {
   at?: string;
   reply?: string;
   images?: File[];
+  /** 图片地址，复读原消息时直接带上 */
+  imageSrcs?: string[];
   records?: File[];
   videos?: File[];
   files?: File[];
@@ -664,6 +666,31 @@ export function messageToText(msg: ChatMsg): string {
     }
   }
   return out.trim();
+}
+
+/** 复读用图片地址：取图片段的展示地址，转成后端 / 虚拟会话可回传的形态 */
+export function messageRepeatImages(msg: ChatMsg): string[] {
+  const out: string[] = [];
+  for (const seg of msg.segments ?? []) {
+    if (seg.type !== 'image') continue;
+    const raw = (seg.url ?? '').trim();
+    if (!raw) continue;
+    if (raw.startsWith('link://')) out.push(raw.slice('link://'.length));
+    else if (/^(https?:\/\/|data:image\/)/i.test(raw)) out.push(raw);
+  }
+  return out;
+}
+
+/** 复读用文本：只取正文段（文本 / markdown），没有正文返回空串 */
+export function messageRepeatText(msg: ChatMsg): string {
+  let out = '';
+  for (const seg of msg.segments ?? []) {
+    if (seg.type === 'text') out += seg.text ?? '';
+    else if (seg.type === 'markdown') out += seg.content ?? '';
+  }
+  const body = out.trim();
+  if (body || (msg.segments ?? []).length > 0) return body;
+  return (msg.content ?? '').trim();
 }
 
 /** 资源地址：直链原样用，`/api/...` 在自定义后端时补 host（实现见 `lib/api`） */

@@ -84,6 +84,8 @@ import {
   formatDay,
   isVirtualSessionId,
   liveChatMessageToChatMsg,
+  messageRepeatImages,
+  messageRepeatText,
   messageToText,
   needDayDivider,
   SessionChatWs,
@@ -793,9 +795,7 @@ export default function SessionManagementPage() {
         const data = await sessionChatApi.getSessions(size, cursor, {
           bot: scopeBotKey !== 'all' ? scopeBotKey : undefined,
           type:
-            scopeChatType === 'group' || scopeChatType === 'private'
-              ? scopeChatType
-              : undefined,
+            scopeChatType === 'group' || scopeChatType === 'private' ? scopeChatType : undefined,
         });
         // 期间又切了筛选 / 刷新过，这份响应已经过期
         if (seq !== sessionsReqSeqRef.current) return [];
@@ -823,7 +823,9 @@ export default function SessionManagementPage() {
           // 切换筛选后：当前会话还在新列表里就保留，否则桌面端选第一条、移动端回列表屏
           setActiveId((prev) => {
             if (prev && list.some((item) => item.session_id === prev)) return prev;
-            return window.matchMedia('(min-width: 640px)').matches ? (list[0]?.session_id ?? '') : '';
+            return window.matchMedia('(min-width: 640px)').matches
+              ? (list[0]?.session_id ?? '')
+              : '';
           });
         }
         return list;
@@ -1375,6 +1377,17 @@ export default function SessionManagementPage() {
     }
   };
 
+  const handleRepeatMessage = async (msg: ChatMsg) => {
+    if (!activeId || sending) return;
+    const text = messageRepeatText(msg);
+    const imageSrcs = messageRepeatImages(msg);
+    if (!text && imageSrcs.length === 0) {
+      toast.info(t('sessionManagement.nothingToRepeat'));
+      return;
+    }
+    await handleSend({ mode: 'plain', text, ...(imageSrcs.length ? { imageSrcs } : {}) });
+  };
+
   const handleVirtualRetry = useCallback(
     (msg: ChatMsg) => {
       if (!activeVirtualConv || !msg.rawSegments?.length) return;
@@ -1433,7 +1446,7 @@ export default function SessionManagementPage() {
     [activeVirtualConv, sendSegmentsToConv, t],
   );
 
-  const handleVirtualCopyToInput = useCallback(
+  const handleCopyToInput = useCallback(
     (msg: ChatMsg) => {
       const text = messageToText(msg).trim();
       if (!text) {
@@ -2028,7 +2041,7 @@ export default function SessionManagementPage() {
                           invertPerspective={isVirtualActive}
                           onRetry={isVirtualActive ? handleVirtualRetry : undefined}
                           onPlusOne={isVirtualActive ? handleVirtualPlusOne : undefined}
-                          onCopyToInput={isVirtualActive ? handleVirtualCopyToInput : undefined}
+                          onCopyToInput={handleCopyToInput}
                           onButtonClick={isVirtualActive ? handleVirtualButtonClick : undefined}
                           onReply={(target) => {
                             if (!target.msg_id) {
@@ -2037,6 +2050,7 @@ export default function SessionManagementPage() {
                             }
                             setReplyTo(target);
                           }}
+                          onRepeat={isVirtualActive ? undefined : handleRepeatMessage}
                           onAt={(target) =>
                             setMention({
                               userId: target.user_id,

@@ -5372,6 +5372,9 @@ export const sessionChatApi = {
     payload.images?.forEach((file) => {
       form.append('images', file);
     });
+    payload.imageSrcs?.forEach((src) => {
+      form.append('image_srcs', src);
+    });
     payload.records?.forEach((file) => {
       form.append('records', file);
     });
