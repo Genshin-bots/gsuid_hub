@@ -8,6 +8,7 @@ import { Loader2, Maximize2, RefreshCw, Search, X, ZoomIn, ZoomOut } from 'lucid
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useLanguage } from '@/contexts/LanguageContext';
 import type { CognitionAttachment, CognitionNode } from '@/lib/api';
 import { articleGraphId, worldGraphId } from '@/lib/cognition';
@@ -568,17 +569,21 @@ export function WorldHubGraph({
 
         {onRefresh && (
           <div className="glass-float flex items-center rounded-lg p-1 border border-border/50 shadow-sm shrink-0">
-            <Button
-              variant="ghost"
-              size="sm"
-              className="h-8 px-2.5 text-xs text-muted-foreground hover:text-foreground"
-              onClick={onRefresh}
-              title={t('common.refresh')}
-              aria-label={t('common.refresh')}
-            >
-              <RefreshCw className="w-3.5 h-3.5 sm:mr-1" />
-              <span className="hidden sm:inline">{t('common.refresh')}</span>
-            </Button>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="h-8 px-2.5 text-xs text-muted-foreground hover:text-foreground"
+                  onClick={onRefresh}
+                  aria-label={t('common.refresh')}
+                >
+                  <RefreshCw className="w-3.5 h-3.5 sm:mr-1" />
+                  <span className="hidden sm:inline">{t('common.refresh')}</span>
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>{t('common.refresh')}</TooltipContent>
+            </Tooltip>
           </div>
         )}
       </div>

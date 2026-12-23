@@ -10,6 +10,8 @@ import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { TruncatedText } from '@/components/ui/truncated-text';
 import { Separator } from '@/components/ui/separator';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -538,12 +540,10 @@ const MemeCard = memo(function MemeCard({
       </div>
       {/* Clean semantic info area */}
       <CardContent className="flex flex-col gap-1.5 p-3 sm:p-3">
-        <p
-          className="min-w-0 truncate text-xs font-semibold leading-4 text-foreground"
-          title={cardTitle}
-        >
-          {cardTitle}
-        </p>
+        <TruncatedText
+          text={cardTitle}
+          className="text-xs font-semibold leading-4 text-foreground"
+        />
         <p className="min-w-0 line-clamp-2 min-h-[2rem] text-[11px] leading-4 text-muted-foreground">
           {cardSummary}
         </p>
@@ -1337,9 +1337,7 @@ function UploadDialog({
                       ) : (
                         <FileUp className="w-4 h-4 text-muted-foreground shrink-0" />
                       )}
-                      <span className="text-xs truncate flex-1 min-w-0" title={f.name}>
-                        {f.name}
-                      </span>
+                      <TruncatedText text={f.name} className="flex-1 text-xs" />
                       <span className="text-[10px] text-muted-foreground whitespace-nowrap shrink-0 tabular-nums">
                         {formatFileSize(f.size)}
                       </span>
@@ -2158,23 +2156,29 @@ export default function AIMemePage() {
             <h1 className="flex items-center gap-3 text-3xl font-bold sm:whitespace-nowrap">
               <ImageIcon className="h-8 w-8 shrink-0" />
               {t('aiMeme.title')}
-              <Button
-                variant="ghost"
-                size="icon"
-                aria-label={t('aiMeme.refresh')}
-                title={t('aiMeme.refresh')}
-                disabled={isLoading || isLoadingStats}
-                onClick={() => {
-                  fetchMemes();
-                  fetchStats();
-                  fetchPersonas();
-                }}
-                className="page-title-action h-8 w-8 shrink-0 text-muted-foreground hover:text-foreground"
-              >
-                <RefreshCw
-                  className={cn('h-4 w-4', (isLoading || isLoadingStats) && 'animate-spin')}
-                />
-              </Button>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <span className="inline-flex shrink-0">
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      aria-label={t('aiMeme.refresh')}
+                      disabled={isLoading || isLoadingStats}
+                      onClick={() => {
+                        fetchMemes();
+                        fetchStats();
+                        fetchPersonas();
+                      }}
+                      className="page-title-action h-8 w-8 shrink-0 text-muted-foreground hover:text-foreground"
+                    >
+                      <RefreshCw
+                        className={cn('h-4 w-4', (isLoading || isLoadingStats) && 'animate-spin')}
+                      />
+                    </Button>
+                  </span>
+                </TooltipTrigger>
+                <TooltipContent>{t('aiMeme.refresh')}</TooltipContent>
+              </Tooltip>
             </h1>
             <p className="mt-1 text-muted-foreground sm:whitespace-nowrap">
               {t('aiMeme.description')}

@@ -1,6 +1,7 @@
 import { Key, HelpCircle, SlidersHorizontal, Search, Globe, Cog } from 'lucide-react';
 import { Label } from '@/components/ui/label';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { TruncatedText } from '@/components/ui/truncated-text';
 import {
   ConfigField,
   type ConfigValue,
@@ -298,9 +299,7 @@ export function DynamicConfigPanel({
         {/* 标题永远单行：过长用省略号截断，绝不折行（折行会把同排控件顶歪） */}
         <Label className="text-xs text-muted-foreground flex min-w-0 items-center gap-1.5">
           <span className="flex shrink-0 items-center">{icon}</span>
-          <span className="min-w-0 truncate" title={safeTitle}>
-            {safeTitle}
-          </span>
+          <TruncatedText text={safeTitle} />
           {item.desc && (
             <TooltipProvider delayDuration={100}>
               <Tooltip openOnClick>

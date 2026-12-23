@@ -3,6 +3,8 @@ import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { TruncatedText } from '@/components/ui/truncated-text';
 import { Terminal, Trash2, Download, Circle, Check, Minus } from 'lucide-react';
 import {
   remoteCommandApi,
@@ -607,9 +609,7 @@ export default function ConsolePage() {
               <Terminal className="w-8 h-8 shrink-0" />
               <span className="truncate">{t('console.title')}</span>
             </h1>
-            <p className="truncate text-muted-foreground mt-1" title={t('console.description')}>
-              {t('console.description')}
-            </p>
+            <TruncatedText text={t('console.description')} className="text-muted-foreground mt-1" />
           </div>
           {/* 日志级别过滤并入标题栏右侧（宽屏与标题/操作按钮同排底对齐），节省整行纵向空间 */}
           <div className="order-3 w-full min-w-0 min-[1360px]:order-2 min-[1360px]:w-auto min-[1360px]:shrink-0 glass-card flex flex-wrap items-center gap-1.5 min-h-10 px-2.5 py-1">
@@ -673,13 +673,15 @@ export default function ConsolePage() {
             admin@server:~
           </span>
           <div className="ml-auto flex shrink-0 items-center gap-2 sm:gap-3">
-            <span
-              className="flex items-center gap-1.5 text-xs text-muted-foreground whitespace-nowrap"
-              title={t('console.connected')}
-            >
-              <Circle className="w-2 h-2 fill-green-500 text-green-500 animate-pulse" />
-              <span className="hidden sm:inline">{t('console.connected')}</span>
-            </span>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <span className="flex items-center gap-1.5 text-xs text-muted-foreground whitespace-nowrap">
+                  <Circle className="w-2 h-2 fill-green-500 text-green-500 animate-pulse" />
+                  <span className="hidden sm:inline">{t('console.connected')}</span>
+                </span>
+              </TooltipTrigger>
+              <TooltipContent>{t('console.connected')}</TooltipContent>
+            </Tooltip>
             <span className="flex items-center gap-1.5 whitespace-nowrap">
               <span className="text-xs text-muted-foreground">{t('console.autoScroll')}</span>
               <Switch

@@ -886,19 +886,31 @@ export default function AIHistoryPage() {
                                 {/* min-w-0 必不可少：flex 子项默认 min-width:auto 会让长 session_id
                                   撑破容器（无省略号、把时间挤出视口）；加上后才真正省略截断。
                                   title 原生 tooltip 让超长的子/看板 Agent 名可 hover 看全。 */}
-                                <span
-                                  className="text-sm font-medium truncate min-w-0"
-                                  title={log.session_id}
-                                >
-                                  {displayName}
-                                </span>
+                                <Tooltip openOnClick={false}>
+                                  <TooltipTrigger asChild>
+                                    <span className="text-sm font-medium truncate min-w-0">
+                                      {displayName}
+                                    </span>
+                                  </TooltipTrigger>
+                                  <TooltipContent className="max-w-sm break-words">
+                                    {log.session_id}
+                                  </TooltipContent>
+                                </Tooltip>
                                 <ChatTypeBadge sessionId={log.session_id} t={t} />
-                                <span
-                                  className="ml-auto shrink-0 text-[10px] text-muted-foreground/70 font-mono tabular-nums"
-                                  title={timeTooltip || undefined}
-                                >
-                                  {shortTime}
-                                </span>
+                                {timeTooltip ? (
+                                  <Tooltip openOnClick={false}>
+                                    <TooltipTrigger asChild>
+                                      <span className="ml-auto shrink-0 text-[10px] text-muted-foreground/70 font-mono tabular-nums">
+                                        {shortTime}
+                                      </span>
+                                    </TooltipTrigger>
+                                    <TooltipContent>{timeTooltip}</TooltipContent>
+                                  </Tooltip>
+                                ) : (
+                                  <span className="ml-auto shrink-0 text-[10px] text-muted-foreground/70 font-mono tabular-nums">
+                                    {shortTime}
+                                  </span>
+                                )}
                               </div>
                               {/* 行2：人格 · 条数（+ 分段/子Agent 紧凑徽章） */}
                               <div className="flex items-center gap-1.5 mt-0.5 text-xs text-muted-foreground min-w-0">
@@ -998,12 +1010,17 @@ export default function AIHistoryPage() {
                     </Avatar>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-1.5 min-w-0">
-                        <h2
-                          className="font-semibold text-sm truncate min-w-0"
-                          title={mainDetail.session_id}
-                        >
-                          {detailDesc?.name || parseSessionId(mainDetail.session_id).displayName}
-                        </h2>
+                        <Tooltip openOnClick={false}>
+                          <TooltipTrigger asChild>
+                            <h2 className="font-semibold text-sm truncate min-w-0">
+                              {detailDesc?.name ||
+                                parseSessionId(mainDetail.session_id).displayName}
+                            </h2>
+                          </TooltipTrigger>
+                          <TooltipContent className="max-w-sm break-words">
+                            {mainDetail.session_id}
+                          </TooltipContent>
+                        </Tooltip>
                         <ChatTypeBadge sessionId={mainDetail.session_id} t={t} />
                       </div>
                       <p className="text-xs text-muted-foreground truncate">

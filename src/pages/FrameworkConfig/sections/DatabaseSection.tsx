@@ -11,6 +11,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { pageStackClass } from '@/components/layout/PinnedPage';
 import { cn } from '@/lib/utils';
@@ -163,6 +164,13 @@ export function DatabaseSection({
     return displayName;
   };
 
+  const dsnTooltip = isSqlite
+    ? 'sqlite+aiosqlite:///data/GsData.db'
+    : isServerDb
+      ? dsnText
+      : customUrl;
+  const dsnDisplay = isSqlite ? 'data/GsData.db' : isServerDb ? dsnText : '';
+
   return (
     <div className={pageStackClass}>
       <ProgressiveSectionCard
@@ -171,14 +179,20 @@ export function DatabaseSection({
         help={t('frameworkConfig.database.engineCardHelp')}
         changedCount={expectedModifiedCount}
         headerExtra={
-          <code
-            className="hidden max-w-xs truncate font-mono text-xs text-muted-foreground md:inline"
-            title={
-              isSqlite ? 'sqlite+aiosqlite:///data/GsData.db' : isServerDb ? dsnText : customUrl
-            }
-          >
-            {isSqlite ? 'data/GsData.db' : isServerDb ? dsnText : ''}
-          </code>
+          dsnTooltip ? (
+            <Tooltip openOnClick={false}>
+              <TooltipTrigger asChild>
+                <code className="hidden max-w-xs truncate font-mono text-xs text-muted-foreground md:inline">
+                  {dsnDisplay}
+                </code>
+              </TooltipTrigger>
+              <TooltipContent className="max-w-sm break-words">{dsnTooltip}</TooltipContent>
+            </Tooltip>
+          ) : (
+            <code className="hidden max-w-xs truncate font-mono text-xs text-muted-foreground md:inline">
+              {dsnDisplay}
+            </code>
+          )
         }
         onResetSection={() => {
           DB_EXPECTED_KEYS.forEach((k) => {

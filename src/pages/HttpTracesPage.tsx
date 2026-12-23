@@ -11,6 +11,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
 import { tabToolbarControlClass } from '@/components/ui/TabButtonGroup';
 import {
@@ -308,9 +309,14 @@ export function HttpTracesPanel({
                           {trace.method}
                         </Badge>
                       </div>
-                      <div className="truncate font-mono text-sm min-w-0" title={pathTitle}>
-                        {trace.path}
-                      </div>
+                      <Tooltip openOnClick={false}>
+                        <TooltipTrigger asChild>
+                          <div className="truncate font-mono text-sm min-w-0">{trace.path}</div>
+                        </TooltipTrigger>
+                        <TooltipContent className="max-w-sm break-words">
+                          {pathTitle}
+                        </TooltipContent>
+                      </Tooltip>
                       <div className={cn('text-xs font-mono', statusCodeClass(trace.status_code))}>
                         {trace.status_code ?? '—'}
                       </div>
@@ -349,18 +355,23 @@ export function HttpTracesPanel({
                         {trace.trace_id.slice(0, 8)}
                       </div>
                       <div className="flex items-center justify-center">
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="h-8 w-8"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            void handleDownloadTrace(trace);
-                          }}
-                          title={t('httpTraces.downloadTrace')}
-                        >
-                          <Download className="w-4 h-4" />
-                        </Button>
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-8 w-8"
+                              aria-label={t('httpTraces.downloadTrace')}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                void handleDownloadTrace(trace);
+                              }}
+                            >
+                              <Download className="w-4 h-4" />
+                            </Button>
+                          </TooltipTrigger>
+                          <TooltipContent>{t('httpTraces.downloadTrace')}</TooltipContent>
+                        </Tooltip>
                       </div>
                     </button>
 
@@ -379,12 +390,16 @@ export function HttpTracesPanel({
                         <Badge variant="outline" className="text-xs font-mono">
                           {trace.method}
                         </Badge>
-                        <span
-                          className="truncate font-mono text-sm flex-1 min-w-0"
-                          title={pathTitle}
-                        >
-                          {trace.path}
-                        </span>
+                        <Tooltip openOnClick={false}>
+                          <TooltipTrigger asChild>
+                            <span className="truncate font-mono text-sm flex-1 min-w-0">
+                              {trace.path}
+                            </span>
+                          </TooltipTrigger>
+                          <TooltipContent className="max-w-sm break-words">
+                            {pathTitle}
+                          </TooltipContent>
+                        </Tooltip>
                       </div>
                       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground pl-6">
                         <span className={cn('font-mono', statusCodeClass(trace.status_code))}>

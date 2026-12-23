@@ -19,6 +19,7 @@ import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Label } from '@/components/ui/label';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { TruncatedText } from '@/components/ui/truncated-text';
 import {
   Table,
@@ -820,15 +821,22 @@ export default function BackupPage() {
                       </TableCell>
                       <TableCell className="text-right">
                         <div className="flex justify-end gap-2">
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => openRestorePreview(backup.fileName)}
-                            disabled={backup.status !== 'completed'}
-                            title={t('backup.restoreAction')}
-                          >
-                            <RotateCcw className="w-4 h-4" />
-                          </Button>
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <span className="inline-flex">
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  onClick={() => openRestorePreview(backup.fileName)}
+                                  disabled={backup.status !== 'completed'}
+                                  aria-label={t('backup.restoreAction')}
+                                >
+                                  <RotateCcw className="w-4 h-4" />
+                                </Button>
+                              </span>
+                            </TooltipTrigger>
+                            <TooltipContent>{t('backup.restoreAction')}</TooltipContent>
+                          </Tooltip>
                           <Button
                             variant="outline"
                             size="sm"

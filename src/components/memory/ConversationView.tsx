@@ -8,6 +8,8 @@ import {
   Smile,
   Video,
 } from 'lucide-react';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { TruncatedText } from '@/components/ui/truncated-text';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { cn } from '@/lib/utils';
 import {
@@ -243,18 +245,14 @@ export function ConversationView({
                       isSelf && 'flex-row-reverse',
                     )}
                   >
-                    <span
-                      className={cn('max-w-[160px] truncate font-medium', accent.name)}
-                      title={speaker?.name ?? msg.name}
-                    >
-                      {speaker?.name ?? msg.name}
-                    </span>
-                    <span
-                      className="max-w-[110px] truncate font-mono text-[10px] opacity-70"
-                      title={msg.userId}
-                    >
-                      {msg.userId}
-                    </span>
+                    <TruncatedText
+                      text={speaker?.name ?? msg.name}
+                      className={cn('max-w-[160px] font-medium', accent.name)}
+                    />
+                    <TruncatedText
+                      text={msg.userId}
+                      className="max-w-[110px] font-mono text-[10px] opacity-70"
+                    />
                     {msg.time && <span className="shrink-0">{timePart(msg.time)}</span>}
                   </div>
                 )}
@@ -284,13 +282,14 @@ export function ConversationView({
                   {msg.mentions && msg.mentions.length > 0 && (
                     <div className="mb-1 flex flex-wrap gap-1">
                       {msg.mentions.map((mention) => (
-                        <span
-                          key={mention}
-                          title={mention}
-                          className="inline-flex max-w-full items-center truncate rounded bg-primary/15 px-1 text-xs font-medium text-primary"
-                        >
-                          @{nameById.get(mention) ?? mention}
-                        </span>
+                        <Tooltip key={mention} openOnClick={false}>
+                          <TooltipTrigger asChild>
+                            <span className="inline-flex max-w-full items-center truncate rounded bg-primary/15 px-1 text-xs font-medium text-primary">
+                              @{nameById.get(mention) ?? mention}
+                            </span>
+                          </TooltipTrigger>
+                          <TooltipContent>{mention}</TooltipContent>
+                        </Tooltip>
                       ))}
                     </div>
                   )}
@@ -311,10 +310,9 @@ export function ConversationView({
                       {msg.attachments.map((attachment) => {
                         const meta = ATTACHMENT_META[attachment.kind];
                         const Icon = meta.icon;
-                        return (
+                        const chip = (
                           <span
-                            key={attachment.id}
-                            title={attachment.label}
+                            key={attachment.label ? undefined : attachment.id}
                             className="inline-flex max-w-full items-center gap-1 rounded-md border border-border/50 bg-muted/40 px-1.5 py-0.5 text-[11px] text-muted-foreground"
                           >
                             <Icon className="h-3 w-3 shrink-0" />
@@ -325,6 +323,15 @@ export function ConversationView({
                               </span>
                             )}
                           </span>
+                        );
+                        if (!attachment.label) return chip;
+                        return (
+                          <Tooltip key={attachment.id} openOnClick={false}>
+                            <TooltipTrigger asChild>{chip}</TooltipTrigger>
+                            <TooltipContent className="max-w-sm break-words">
+                              {attachment.label}
+                            </TooltipContent>
+                          </Tooltip>
                         );
                       })}
                     </div>

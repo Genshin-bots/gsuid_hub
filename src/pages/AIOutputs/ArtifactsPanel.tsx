@@ -132,9 +132,7 @@ export function ArtifactsFilters(props: ArtifactsPanelProps) {
         renderOption={(raw) => (
           <span className="flex min-w-0 items-center gap-2">
             <PluginIcon pluginName={profileIconPlugins[raw] ?? ''} className="h-4 w-4" />
-            <span className="truncate" title={raw}>
-              {raw}
-            </span>
+            <TruncatedText text={raw} />
           </span>
         )}
         className={cn(

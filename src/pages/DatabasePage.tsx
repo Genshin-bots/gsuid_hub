@@ -797,14 +797,19 @@ export default function DatabasePage() {
                           'min-w-0 flex-1 md:w-[150px] md:flex-none',
                         )}
                       />
-                      <Button
-                        variant="outline"
-                        onClick={addFilter}
-                        title={t('database.addFilter')}
-                        className={cn(tabToolbarIconButtonClass, 'shrink-0')}
-                      >
-                        <PlusCircle className="h-4 w-4" />
-                      </Button>
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <Button
+                            variant="outline"
+                            onClick={addFilter}
+                            aria-label={t('database.addFilter')}
+                            className={cn(tabToolbarIconButtonClass, 'shrink-0')}
+                          >
+                            <PlusCircle className="h-4 w-4" />
+                          </Button>
+                        </TooltipTrigger>
+                        <TooltipContent>{t('database.addFilter')}</TooltipContent>
+                      </Tooltip>
                     </div>
                   )}
                   <div
@@ -823,19 +828,26 @@ export default function DatabasePage() {
                         className={cn(tabToolbarControlClass, 'w-full pl-9')}
                       />
                     </div>
-                    <Button
-                      onClick={handleSearch}
-                      disabled={isSearching}
-                      title={t('database.search')}
-                      className={cn(tabToolbarIconButtonClass, 'shrink-0 md:w-auto md:px-3')}
-                    >
-                      {isSearching ? (
-                        <RefreshCw className="h-4 w-4 animate-spin" />
-                      ) : (
-                        <Search className="h-4 w-4" />
-                      )}
-                      <span className="hidden md:ml-1 md:inline">{t('database.search')}</span>
-                    </Button>
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <span className="inline-flex shrink-0">
+                          <Button
+                            onClick={handleSearch}
+                            disabled={isSearching}
+                            aria-label={t('database.search')}
+                            className={cn(tabToolbarIconButtonClass, 'md:w-auto md:px-3')}
+                          >
+                            {isSearching ? (
+                              <RefreshCw className="h-4 w-4 animate-spin" />
+                            ) : (
+                              <Search className="h-4 w-4" />
+                            )}
+                            <span className="hidden md:ml-1 md:inline">{t('database.search')}</span>
+                          </Button>
+                        </span>
+                      </TooltipTrigger>
+                      <TooltipContent>{t('database.search')}</TooltipContent>
+                    </Tooltip>
                   </div>
                 </div>
 
@@ -866,22 +878,28 @@ export default function DatabasePage() {
                 {/* CSV / 刷新 / 新增：窄屏三等分一行，桌面摊平随行 */}
                 <div className="col-span-2 grid grid-cols-3 gap-2 md:contents">
                   <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <Button
-                        variant="outline"
-                        className={cn(tabToolbarControlClass, 'w-full md:w-auto')}
-                        disabled={isExporting || isImporting}
-                        title={t('database.exportCsvHint')}
-                      >
-                        {isExporting || isImporting ? (
-                          <RefreshCw className="h-4 w-4 mr-1 animate-spin" />
-                        ) : (
-                          <FileSpreadsheet className="h-4 w-4 mr-1" />
-                        )}
-                        CSV
-                        <ChevronDown className="h-4 w-4 ml-1" />
-                      </Button>
-                    </DropdownMenuTrigger>
+                    <Tooltip openOnClick={false}>
+                      <TooltipTrigger asChild>
+                        <span className="inline-flex w-full md:w-auto">
+                          <DropdownMenuTrigger asChild>
+                            <Button
+                              variant="outline"
+                              className={cn(tabToolbarControlClass, 'w-full md:w-auto')}
+                              disabled={isExporting || isImporting}
+                            >
+                              {isExporting || isImporting ? (
+                                <RefreshCw className="h-4 w-4 mr-1 animate-spin" />
+                              ) : (
+                                <FileSpreadsheet className="h-4 w-4 mr-1" />
+                              )}
+                              CSV
+                              <ChevronDown className="h-4 w-4 ml-1" />
+                            </Button>
+                          </DropdownMenuTrigger>
+                        </span>
+                      </TooltipTrigger>
+                      <TooltipContent>{t('database.exportCsvHint')}</TooltipContent>
+                    </Tooltip>
                     <DropdownMenuContent
                       align="end"
                       className="w-[var(--radix-dropdown-menu-trigger-width)] min-w-max"

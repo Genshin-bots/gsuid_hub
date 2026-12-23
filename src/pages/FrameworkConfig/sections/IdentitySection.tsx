@@ -10,6 +10,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { InputWithDropdown } from '@/components/ui/input-with-dropdown';
 import { NumberInput } from '@/components/ui/number-input';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { pageStackClass } from '@/components/layout/PinnedPage';
 import { cn } from '@/lib/utils';
@@ -202,19 +203,23 @@ export function IdentitySection({
                       {themePresets.slice(0, 5).map((hex) => {
                         const active = currentThemeHex.toLowerCase() === hex.toLowerCase();
                         return (
-                          <button
-                            key={hex}
-                            type="button"
-                            onClick={() => onUpdateField(stateGroup.id, 'CustomTheme', hex)}
-                            title={hex}
-                            style={{ backgroundColor: hex }}
-                            className={cn(
-                              'h-5 w-5 shrink-0 rounded-full border transition-transform',
-                              active
-                                ? 'scale-110 border-foreground ring-2 ring-primary/40'
-                                : 'border-border/60 opacity-80 hover:opacity-100',
-                            )}
-                          />
+                          <Tooltip key={hex}>
+                            <TooltipTrigger asChild>
+                              <button
+                                type="button"
+                                onClick={() => onUpdateField(stateGroup.id, 'CustomTheme', hex)}
+                                aria-label={hex}
+                                style={{ backgroundColor: hex }}
+                                className={cn(
+                                  'h-5 w-5 shrink-0 rounded-full border transition-transform',
+                                  active
+                                    ? 'scale-110 border-foreground ring-2 ring-primary/40'
+                                    : 'border-border/60 opacity-80 hover:opacity-100',
+                                )}
+                              />
+                            </TooltipTrigger>
+                            <TooltipContent>{hex}</TooltipContent>
+                          </Tooltip>
                         );
                       })}
                     </div>

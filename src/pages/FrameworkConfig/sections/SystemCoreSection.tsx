@@ -12,6 +12,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { pageStackClass } from '@/components/layout/PinnedPage';
 import { cn } from '@/lib/utils';
@@ -476,20 +477,23 @@ export function SystemCoreSection({
                       const active = logOutputValues.includes(opt);
                       const label = logOutputMeta.labels?.[opt] ?? opt;
                       return (
-                        <button
-                          key={opt}
-                          type="button"
-                          onClick={() => toggleLogOutput(opt)}
-                          title={label}
-                          className={cn(
-                            'h-10 min-w-0 truncate rounded-lg border px-3 text-xs font-medium transition-colors',
-                            active
-                              ? 'border-primary bg-primary/10 text-foreground'
-                              : 'border-border/60 bg-background/40 text-muted-foreground hover:border-primary/40 hover:text-foreground',
-                          )}
-                        >
-                          {label}
-                        </button>
+                        <Tooltip key={opt}>
+                          <TooltipTrigger asChild>
+                            <button
+                              type="button"
+                              onClick={() => toggleLogOutput(opt)}
+                              className={cn(
+                                'h-10 min-w-0 truncate rounded-lg border px-3 text-xs font-medium transition-colors',
+                                active
+                                  ? 'border-primary bg-primary/10 text-foreground'
+                                  : 'border-border/60 bg-background/40 text-muted-foreground hover:border-primary/40 hover:text-foreground',
+                              )}
+                            >
+                              {label}
+                            </button>
+                          </TooltipTrigger>
+                          <TooltipContent>{label}</TooltipContent>
+                        </Tooltip>
                       );
                     })}
                   </div>

@@ -7,6 +7,7 @@ import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { tabToolbarControlClass } from '@/components/ui/TabButtonGroup';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { TruncatedText } from '@/components/ui/truncated-text';
 import { useLanguage } from '@/contexts/LanguageContext';
 import {
   AlertDialog,
@@ -87,13 +88,17 @@ function TruncatedValue({ value }: { value: string }) {
 
   return (
     <>
-      <span
-        ref={ref}
-        className="min-w-0 flex-1 overflow-hidden whitespace-nowrap font-semibold"
-        title={value}
-      >
-        {value}
-      </span>
+      <Tooltip openOnClick={false}>
+        <TooltipTrigger asChild>
+          <span
+            ref={ref}
+            className="min-w-0 flex-1 overflow-hidden whitespace-nowrap font-semibold"
+          >
+            {value}
+          </span>
+        </TooltipTrigger>
+        {clipped ? <TooltipContent className="max-w-sm break-words">{value}</TooltipContent> : null}
+      </Tooltip>
       {clipped ? <span className="shrink-0 font-semibold">....</span> : null}
     </>
   );
@@ -245,7 +250,7 @@ export function ButtonConfigField({
                 </div>
               ) : null}
               {rows.map((row) => (
-                // 路径这类长值在 tooltip 里会撑破容器被裁掉，这里截断成省略号，完整值走 title 悬浮显示
+                // 路径这类长值在 tooltip 里会撑破容器被裁掉，这里截断成省略号，完整值走 Tooltip 悬浮显示
                 <div key={row.label} className="flex items-baseline text-xs">
                   <span className="shrink-0 text-muted-foreground">{row.label}</span>
                   <span className="ml-2 flex min-w-0 flex-1 items-baseline">
@@ -285,8 +290,8 @@ export function ButtonConfigField({
           {compactRows.map((row) => (
             <div key={row.label} className="min-w-0">
               <dt className="text-xs leading-4 text-muted-foreground">{row.label}</dt>
-              <dd className="truncate text-sm font-semibold leading-5" title={row.value}>
-                {row.value}
+              <dd className="min-w-0 text-sm font-semibold leading-5">
+                <TruncatedText text={row.value} />
               </dd>
             </div>
           ))}

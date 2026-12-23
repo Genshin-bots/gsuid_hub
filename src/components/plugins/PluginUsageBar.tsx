@@ -14,6 +14,7 @@ import { Button } from '@/components/ui/button';
 import { PluginIcon } from '@/components/ui/plugin-icon';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { tabToolbarControlClass } from '@/components/ui/TabButtonGroup';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useLanguage } from '@/contexts/LanguageContext';
 import {
   fetchSharedPluginPrefs,
@@ -80,6 +81,18 @@ const KBD_KEY_CLASS =
 function detectMacPlatform(): boolean {
   if (typeof navigator === 'undefined') return false;
   return /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent);
+}
+
+function extractWrapperLayoutClasses(className?: string): string {
+  if (!className) return '';
+  return className
+    .split(/\s+/)
+    .filter((token) =>
+      /^(?:(?:sm|md|lg|xl|2xl):)?(?:flex(?:-\S+)?|grow(?:-\S+)?|shrink(?:-\S+)?|basis-\S+|w-\S+|min-w-\S+|max-w-\S+|self-\S+)$/.test(
+        token,
+      ),
+    )
+    .join(' ');
 }
 
 /**
@@ -303,23 +316,26 @@ export function PluginSelectorPanel({
                 const isCurrent = item.id === value;
                 const iconKey = item.iconName ?? item.name;
                 return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    title={item.name}
-                    onClick={() => handleSelectPlugin(item)}
-                    className={cn(
-                      'inline-flex h-8 max-w-[156px] min-w-0 cursor-pointer items-center gap-2 rounded-md border px-2.5 text-xs font-medium transition-colors duration-150 outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                      isCurrent
-                        ? 'border-primary/65 bg-primary/12 text-foreground'
-                        : 'border-border/70 bg-muted/25 text-foreground/90 hover:border-primary/40 hover:bg-accent/65 hover:text-accent-foreground',
-                    )}
-                  >
-                    <span className="flex h-5 w-5 shrink-0 items-center justify-center overflow-hidden rounded-full">
-                      <PluginIcon pluginName={iconKey} variant="avatar" className="h-5 w-5" />
-                    </span>
-                    <span className="min-w-0 truncate">{item.name}</span>
-                  </button>
+                  <Tooltip key={item.id} openOnClick={false}>
+                    <TooltipTrigger asChild>
+                      <button
+                        type="button"
+                        onClick={() => handleSelectPlugin(item)}
+                        className={cn(
+                          'inline-flex h-8 max-w-[156px] min-w-0 cursor-pointer items-center gap-2 rounded-md border px-2.5 text-xs font-medium transition-colors duration-150 outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                          isCurrent
+                            ? 'border-primary/65 bg-primary/12 text-foreground'
+                            : 'border-border/70 bg-muted/25 text-foreground/90 hover:border-primary/40 hover:bg-accent/65 hover:text-accent-foreground',
+                        )}
+                      >
+                        <span className="flex h-5 w-5 shrink-0 items-center justify-center overflow-hidden rounded-full">
+                          <PluginIcon pluginName={iconKey} variant="avatar" className="h-5 w-5" />
+                        </span>
+                        <span className="min-w-0 truncate">{item.name}</span>
+                      </button>
+                    </TooltipTrigger>
+                    <TooltipContent>{item.name}</TooltipContent>
+                  </Tooltip>
                 );
               })}
             </div>
@@ -345,64 +361,74 @@ export function PluginSelectorPanel({
                 const iconKey = plugin.iconName ?? plugin.name;
                 const isDisabledPlugin = plugin.enabled === false || plugin.disabled === true;
 
+                const pluginTitle =
+                  plugin.enabled === false
+                    ? `${plugin.name} (${t('plugins.pluginDisabled')})`
+                    : plugin.name;
+
                 return (
-                  <button
-                    ref={(el) => {
-                      cellRefs.current[index] = el;
-                    }}
-                    key={plugin.id}
-                    type="button"
-                    disabled={plugin.disabled}
-                    aria-pressed={isSelected}
-                    title={
-                      plugin.enabled === false
-                        ? `${plugin.name} (${t('plugins.pluginDisabled')})`
-                        : plugin.name
-                    }
-                    onMouseEnter={() => {
-                      if (!plugin.disabled) setHighlightedIndex(index);
-                    }}
-                    onClick={() => handleSelectPlugin(plugin)}
-                    className={cn(
-                      'group flex h-12 min-w-0 items-center gap-2.5 rounded-md border px-3 text-left transition-colors duration-150 outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                      plugin.disabled
-                        ? 'cursor-not-allowed border-border/40 bg-muted/15 text-muted-foreground/60 opacity-55'
-                        : 'cursor-pointer active:scale-[0.99]',
-                      isSelected
-                        ? 'border-primary/70 bg-primary/12 font-semibold text-foreground'
-                        : isHighlighted
-                          ? 'border-primary/45 bg-accent/70 text-accent-foreground'
-                          : !plugin.disabled &&
-                            'border-border/65 bg-muted/25 text-foreground/90 hover:border-primary/40 hover:bg-accent/65 hover:text-accent-foreground',
-                    )}
-                  >
-                    <span className="relative flex h-7 w-7 shrink-0 items-center justify-center">
-                      <span
-                        className={cn(
-                          'flex h-7 w-7 items-center justify-center overflow-hidden rounded-full',
-                          isDisabledPlugin && !isSelected && 'opacity-70 grayscale-[30%]',
-                        )}
-                      >
-                        <PluginIcon pluginName={iconKey} variant="avatar" className="h-7 w-7" />
+                  <Tooltip key={plugin.id} openOnClick={false}>
+                    <TooltipTrigger asChild>
+                      <span className="inline-flex w-full min-w-0">
+                        <button
+                          ref={(el) => {
+                            cellRefs.current[index] = el;
+                          }}
+                          type="button"
+                          disabled={plugin.disabled}
+                          aria-pressed={isSelected}
+                          onMouseEnter={() => {
+                            if (!plugin.disabled) setHighlightedIndex(index);
+                          }}
+                          onClick={() => handleSelectPlugin(plugin)}
+                          className={cn(
+                            'group flex h-12 w-full min-w-0 items-center gap-2.5 rounded-md border px-3 text-left transition-colors duration-150 outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                            plugin.disabled
+                              ? 'cursor-not-allowed border-border/40 bg-muted/15 text-muted-foreground/60 opacity-55'
+                              : 'cursor-pointer active:scale-[0.99]',
+                            isSelected
+                              ? 'border-primary/70 bg-primary/12 font-semibold text-foreground'
+                              : isHighlighted
+                                ? 'border-primary/45 bg-accent/70 text-accent-foreground'
+                                : !plugin.disabled &&
+                                  'border-border/65 bg-muted/25 text-foreground/90 hover:border-primary/40 hover:bg-accent/65 hover:text-accent-foreground',
+                          )}
+                        >
+                          <span className="relative flex h-7 w-7 shrink-0 items-center justify-center">
+                            <span
+                              className={cn(
+                                'flex h-7 w-7 items-center justify-center overflow-hidden rounded-full',
+                                isDisabledPlugin && !isSelected && 'opacity-70 grayscale-[30%]',
+                              )}
+                            >
+                              <PluginIcon
+                                pluginName={iconKey}
+                                variant="avatar"
+                                className="h-7 w-7"
+                              />
+                            </span>
+                            {plugin.enabled === false && (
+                              <span
+                                aria-hidden
+                                className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-[1.5px] border-popover bg-zinc-400 dark:bg-zinc-500"
+                              />
+                            )}
+                          </span>
+
+                          <span className="min-w-0 flex-1 truncate text-sm">{plugin.name}</span>
+
+                          {plugin.count !== undefined && (
+                            <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
+                              {plugin.count}
+                            </span>
+                          )}
+
+                          {isSelected && <Check className="h-4 w-4 shrink-0 text-primary" />}
+                        </button>
                       </span>
-                      {plugin.enabled === false && (
-                        <span
-                          aria-hidden
-                          className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-[1.5px] border-popover bg-zinc-400 dark:bg-zinc-500"
-                        />
-                      )}
-                    </span>
-
-                    <span className="min-w-0 flex-1 truncate text-sm">{plugin.name}</span>
-
-                    {plugin.count !== undefined && (
-                      <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
-                        {plugin.count}
-                      </span>
-                    )}
-
-                    {isSelected && <Check className="h-4 w-4 shrink-0 text-primary" />}
-                  </button>
+                    </TooltipTrigger>
+                    <TooltipContent>{pluginTitle}</TooltipContent>
+                  </Tooltip>
                 );
               })}
             </div>
@@ -555,65 +581,76 @@ export function PluginGridSelector({
 
   return (
     <Popover open={open} onOpenChange={handleOpenChange}>
-      <PopoverTrigger asChild disabled={disabled}>
-        {appearance === 'field' ? (
-          <button
-            type="button"
-            role="combobox"
-            aria-expanded={open}
-            aria-haspopup="dialog"
-            aria-label={t('plugins.pluginSelection')}
-            disabled={disabled}
-            title={triggerTitle}
+      <Tooltip openOnClick={false}>
+        <TooltipTrigger asChild>
+          <span
             className={cn(
-              'ui-field-trigger flex h-10 w-full min-w-0 items-center justify-between gap-2 rounded-md border border-input bg-background px-2.5 text-base ring-offset-background md:text-sm',
-              'focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2',
-              'disabled:cursor-not-allowed disabled:opacity-50',
-              open && 'border-primary/50',
-              className,
+              'inline-flex min-w-0 w-full',
+              appearance === 'outline' && 'sm:w-auto',
+              appearance === 'outline' && extractWrapperLayoutClasses(className),
             )}
           >
-            {triggerLeft}
-            <ChevronDown
-              className={cn(
-                'h-4 w-4 shrink-0 opacity-50 transition-transform duration-200',
-                open && 'rotate-180',
+            <PopoverTrigger asChild disabled={disabled}>
+              {appearance === 'field' ? (
+                <button
+                  type="button"
+                  role="combobox"
+                  aria-expanded={open}
+                  aria-haspopup="dialog"
+                  aria-label={t('plugins.pluginSelection')}
+                  disabled={disabled}
+                  className={cn(
+                    'ui-field-trigger flex h-10 w-full min-w-0 items-center justify-between gap-2 rounded-md border border-input bg-background px-2.5 text-base ring-offset-background md:text-sm',
+                    'focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2',
+                    'disabled:cursor-not-allowed disabled:opacity-50',
+                    open && 'border-primary/50',
+                    className,
+                  )}
+                >
+                  {triggerLeft}
+                  <ChevronDown
+                    className={cn(
+                      'h-4 w-4 shrink-0 opacity-50 transition-transform duration-200',
+                      open && 'rotate-180',
+                    )}
+                  />
+                </button>
+              ) : (
+                <Button
+                  type="button"
+                  variant="outline"
+                  aria-expanded={open}
+                  aria-haspopup="dialog"
+                  aria-label={t('plugins.pluginSelection')}
+                  disabled={disabled}
+                  className={cn(
+                    tabToolbarControlClass,
+                    'w-full min-w-0 justify-between gap-2.5 px-3 sm:w-auto sm:max-w-[20rem]',
+                    open && 'border-primary/50',
+                    className,
+                  )}
+                >
+                  {triggerLeft}
+                  <span className="flex shrink-0 items-center gap-1.5">
+                    {enableShortcut && (
+                      <kbd className="hidden h-5 items-center rounded-sm border border-border/75 bg-muted/65 px-1.5 font-sans text-[11px] font-medium text-muted-foreground sm:inline-flex">
+                        {shortcutLabel}
+                      </kbd>
+                    )}
+                    <ChevronDown
+                      className={cn(
+                        'h-4 w-4 shrink-0 opacity-70 transition-transform duration-200',
+                        open && 'rotate-180',
+                      )}
+                    />
+                  </span>
+                </Button>
               )}
-            />
-          </button>
-        ) : (
-          <Button
-            type="button"
-            variant="outline"
-            aria-expanded={open}
-            aria-haspopup="dialog"
-            aria-label={t('plugins.pluginSelection')}
-            disabled={disabled}
-            title={triggerTitle}
-            className={cn(
-              tabToolbarControlClass,
-              'w-full min-w-0 justify-between gap-2.5 px-3 sm:w-auto sm:max-w-[20rem]',
-              open && 'border-primary/50',
-              className,
-            )}
-          >
-            {triggerLeft}
-            <span className="flex shrink-0 items-center gap-1.5">
-              {enableShortcut && (
-                <kbd className="hidden h-5 items-center rounded-sm border border-border/75 bg-muted/65 px-1.5 font-sans text-[11px] font-medium text-muted-foreground sm:inline-flex">
-                  {shortcutLabel}
-                </kbd>
-              )}
-              <ChevronDown
-                className={cn(
-                  'h-4 w-4 shrink-0 opacity-70 transition-transform duration-200',
-                  open && 'rotate-180',
-                )}
-              />
-            </span>
-          </Button>
-        )}
-      </PopoverTrigger>
+            </PopoverTrigger>
+          </span>
+        </TooltipTrigger>
+        <TooltipContent>{triggerTitle}</TooltipContent>
+      </Tooltip>
 
       <PopoverContent
         side="bottom"

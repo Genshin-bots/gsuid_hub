@@ -18,6 +18,7 @@ import {
 } from '@/components/charts';
 import { Skeleton } from '@/components/ui/skeleton';
 import { TabButtonGroup } from '@/components/ui/TabButtonGroup';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { aiPerformanceApi, aiStatisticsApi } from '@/lib/api';
 import type { TokenRangeDailyItem, TokenTrendBreakdownData } from '@/lib/api';
@@ -310,8 +311,17 @@ export function DataDetailDialog({
                 const label = item.type ? typeLabel(item.type) : '-';
                 return (
                   <tr key={`${item.type}-${i}`} className="transition-colors hover:bg-muted/25">
-                    <td className={cn(DETAIL_TD, 'font-medium')} title={item.type}>
-                      {label}
+                    <td className={cn(DETAIL_TD, 'font-medium')}>
+                      {item.type ? (
+                        <Tooltip openOnClick={false}>
+                          <TooltipTrigger asChild>
+                            <span>{label}</span>
+                          </TooltipTrigger>
+                          <TooltipContent>{item.type}</TooltipContent>
+                        </Tooltip>
+                      ) : (
+                        label
+                      )}
                     </td>
                     <td className={DETAIL_TD_NUM}>{reqs > 0 ? reqs.toLocaleString() : '—'}</td>
                     <td className={DETAIL_TD_NUM}>{inp.toLocaleString()}</td>
@@ -717,8 +727,17 @@ export function CacheDetailDialog({
             const cr = item.cache_read_tokens ?? 0;
             return (
               <tr key={`${item.type}-${idx}`} className="transition-colors hover:bg-muted/25">
-                <td className={cn(DETAIL_TD, 'font-medium')} title={item.type}>
-                  {item.type ? typeLabel(item.type) : '-'}
+                <td className={cn(DETAIL_TD, 'font-medium')}>
+                  {item.type ? (
+                    <Tooltip openOnClick={false}>
+                      <TooltipTrigger asChild>
+                        <span>{typeLabel(item.type)}</span>
+                      </TooltipTrigger>
+                      <TooltipContent>{item.type}</TooltipContent>
+                    </Tooltip>
+                  ) : (
+                    '-'
+                  )}
                 </td>
                 <td className={DETAIL_TD_NUM}>{inp.toLocaleString()}</td>
                 <td className={DETAIL_TD_NUM}>{cr.toLocaleString()}</td>
@@ -1630,8 +1649,17 @@ export function TypeTokenDetailDialog({
                 const tot = inp + outp;
                 return (
                   <tr key={`${item.type}-${idx}`} className="transition-colors hover:bg-muted/25">
-                    <td className={cn(DETAIL_TD, 'font-medium')} title={item.type}>
-                      {item.type ? typeLabel(item.type) : '-'}
+                    <td className={cn(DETAIL_TD, 'font-medium')}>
+                      {item.type ? (
+                        <Tooltip openOnClick={false}>
+                          <TooltipTrigger asChild>
+                            <span>{typeLabel(item.type)}</span>
+                          </TooltipTrigger>
+                          <TooltipContent>{item.type}</TooltipContent>
+                        </Tooltip>
+                      ) : (
+                        '-'
+                      )}
                     </td>
                     <td className={DETAIL_TD_NUM}>{reqs > 0 ? reqs.toLocaleString() : '—'}</td>
                     <td className={DETAIL_TD_NUM}>{inp.toLocaleString()}</td>

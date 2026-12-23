@@ -35,6 +35,8 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { LanguageFlag } from '@/components/ui/language-flag';
 import { LiquidSegmentThumb } from '@/components/ui/LiquidSegmentThumb';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { TruncatedText } from '@/components/ui/truncated-text';
 import { useAIStatus } from '@/contexts/AIStatusContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { useBrand } from '@/contexts/BrandContext';
@@ -231,50 +233,58 @@ export function MobileTabBar() {
           <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[inherit]">
             {/* 顶部：品牌信息 + 当前用户，左右与下方网格边界 px-3 严格对齐 */}
             <div className="flex items-center justify-between gap-2 border-b border-border/30 px-3 py-2.5">
-              <button
-                type="button"
-                onClick={() => {
-                  setMenuOpen(false);
-                  setShowBrandDialog(true);
-                }}
-                title={t('brand.editBrand')}
-                className="flex h-9 min-w-0 items-center gap-2 rounded-md px-2.5 text-left transition-colors hover:bg-foreground/[0.06]"
-              >
-                <img
-                  src={brandIconUrl}
-                  alt={brandTitle}
-                  className="h-6 w-6 shrink-0 object-contain"
-                />
-                <span className="min-w-0 truncate text-sm font-semibold">{brandTitle}</span>
-                <Badge
-                  variant="secondary"
-                  className="shrink-0 border border-border/50 bg-muted/70 px-1.5 py-0 font-mono text-[10px] font-medium text-foreground"
-                >
-                  v{PACKAGE_VERSION}
-                </Badge>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => handleNavigate('/settings')}
-                title={t('sidebar.settings')}
-                className="flex h-9 min-w-0 max-w-[44%] shrink-0 items-center gap-2 rounded-md px-2.5 transition-colors hover:bg-foreground/[0.06]"
-              >
-                <Avatar className="h-6 w-6 shrink-0 ring-1 ring-primary/25">
-                  {user?.avatar ? (
+              <Tooltip openOnClick={false}>
+                <TooltipTrigger asChild>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      setShowBrandDialog(true);
+                    }}
+                    className="flex h-9 min-w-0 items-center gap-2 rounded-md px-2.5 text-left transition-colors hover:bg-foreground/[0.06]"
+                  >
                     <img
-                      src={resolveApiAssetUrl(user.avatar)}
-                      alt={user.name}
-                      className="h-full w-full rounded-full object-cover"
+                      src={brandIconUrl}
+                      alt={brandTitle}
+                      className="h-6 w-6 shrink-0 object-contain"
                     />
-                  ) : (
-                    <AvatarFallback className="bg-primary/20 text-[10px] font-medium text-primary">
-                      {user?.name?.charAt(0) || 'U'}
-                    </AvatarFallback>
-                  )}
-                </Avatar>
-                <span className="min-w-0 truncate text-xs font-medium">{user?.name}</span>
-              </button>
+                    <span className="min-w-0 truncate text-sm font-semibold">{brandTitle}</span>
+                    <Badge
+                      variant="secondary"
+                      className="shrink-0 border border-border/50 bg-muted/70 px-1.5 py-0 font-mono text-[10px] font-medium text-foreground"
+                    >
+                      v{PACKAGE_VERSION}
+                    </Badge>
+                  </button>
+                </TooltipTrigger>
+                <TooltipContent>{t('brand.editBrand')}</TooltipContent>
+              </Tooltip>
+
+              <Tooltip openOnClick={false}>
+                <TooltipTrigger asChild>
+                  <button
+                    type="button"
+                    onClick={() => handleNavigate('/settings')}
+                    className="flex h-9 min-w-0 max-w-[44%] shrink-0 items-center gap-2 rounded-md px-2.5 transition-colors hover:bg-foreground/[0.06]"
+                  >
+                    <Avatar className="h-6 w-6 shrink-0 ring-1 ring-primary/25">
+                      {user?.avatar ? (
+                        <img
+                          src={resolveApiAssetUrl(user.avatar)}
+                          alt={user.name}
+                          className="h-full w-full rounded-full object-cover"
+                        />
+                      ) : (
+                        <AvatarFallback className="bg-primary/20 text-[10px] font-medium text-primary">
+                          {user?.name?.charAt(0) || 'U'}
+                        </AvatarFallback>
+                      )}
+                    </Avatar>
+                    <span className="min-w-0 truncate text-xs font-medium">{user?.name}</span>
+                  </button>
+                </TooltipTrigger>
+                <TooltipContent>{t('sidebar.settings')}</TooltipContent>
+              </Tooltip>
             </div>
 
             {/* 中部：已排除底栏已有入口，单项与折叠分组标题统一 h-9 + px-2.5 */}
@@ -286,24 +296,27 @@ export function MobileTabBar() {
                       {run.items.map((item) => {
                         const active = isNavItemActive(item, location.pathname);
                         return (
-                          <button
-                            key={item.id}
-                            type="button"
-                            onClick={() => handleNavigate(item.url)}
-                            title={item.title}
-                            className={cn(
-                              hoverIconGroupClass,
-                              'flex h-9 min-w-0 items-center gap-2 rounded-md border px-2.5 text-left text-xs transition-colors [&:last-child:nth-child(odd)]:col-span-2',
-                              active
-                                ? 'border-primary/35 bg-primary/15 font-medium text-primary'
-                                : 'border-border/25 bg-foreground/[0.03] text-foreground hover:bg-foreground/[0.07]',
-                            )}
-                          >
-                            {item.icon && (
-                              <SidebarHoverIcon icon={item.icon} className="h-4 w-4 shrink-0" />
-                            )}
-                            <span className="min-w-0 flex-1 truncate">{item.title}</span>
-                          </button>
+                          <Tooltip key={item.id} openOnClick={false}>
+                            <TooltipTrigger asChild>
+                              <button
+                                type="button"
+                                onClick={() => handleNavigate(item.url)}
+                                className={cn(
+                                  hoverIconGroupClass,
+                                  'flex h-9 min-w-0 items-center gap-2 rounded-md border px-2.5 text-left text-xs transition-colors [&:last-child:nth-child(odd)]:col-span-2',
+                                  active
+                                    ? 'border-primary/35 bg-primary/15 font-medium text-primary'
+                                    : 'border-border/25 bg-foreground/[0.03] text-foreground hover:bg-foreground/[0.07]',
+                                )}
+                              >
+                                {item.icon && (
+                                  <SidebarHoverIcon icon={item.icon} className="h-4 w-4 shrink-0" />
+                                )}
+                                <span className="min-w-0 flex-1 truncate">{item.title}</span>
+                              </button>
+                            </TooltipTrigger>
+                            <TooltipContent>{item.title}</TooltipContent>
+                          </Tooltip>
                         );
                       })}
                     </div>
@@ -332,9 +345,7 @@ export function MobileTabBar() {
                       {groupItem.icon && (
                         <SidebarHoverIcon icon={groupItem.icon} className="h-4 w-4 shrink-0" />
                       )}
-                      <span className="min-w-0 flex-1 truncate" title={groupItem.title}>
-                        {groupItem.title}
-                      </span>
+                      <TruncatedText text={groupItem.title} className="flex-1" />
                       <ChevronRight
                         className={cn(
                           'h-3.5 w-3.5 shrink-0 opacity-70 transition-transform duration-200 ease-out-soft',
@@ -358,28 +369,31 @@ export function MobileTabBar() {
                             {groupItem.children.map((child) => {
                               const childActive = isNavItemActive(child, location.pathname);
                               return (
-                                <button
-                                  key={child.id}
-                                  type="button"
-                                  tabIndex={isExpanded ? 0 : -1}
-                                  onClick={() => handleNavigate(child.url)}
-                                  title={child.title}
-                                  className={cn(
-                                    hoverIconGroupClass,
-                                    'flex h-8 min-w-0 items-center gap-2 rounded-sm border px-2 text-left text-xs transition-colors [&:last-child:nth-child(odd)]:col-span-2',
-                                    childActive
-                                      ? 'border-primary/35 bg-primary/15 font-medium text-primary'
-                                      : 'border-border/20 bg-foreground/[0.03] text-foreground/90 hover:bg-foreground/[0.07]',
-                                  )}
-                                >
-                                  {child.icon && (
-                                    <SidebarHoverIcon
-                                      icon={child.icon}
-                                      className="h-3.5 w-3.5 shrink-0"
-                                    />
-                                  )}
-                                  <span className="min-w-0 flex-1 truncate">{child.title}</span>
-                                </button>
+                                <Tooltip key={child.id} openOnClick={false}>
+                                  <TooltipTrigger asChild>
+                                    <button
+                                      type="button"
+                                      tabIndex={isExpanded ? 0 : -1}
+                                      onClick={() => handleNavigate(child.url)}
+                                      className={cn(
+                                        hoverIconGroupClass,
+                                        'flex h-8 min-w-0 items-center gap-2 rounded-sm border px-2 text-left text-xs transition-colors [&:last-child:nth-child(odd)]:col-span-2',
+                                        childActive
+                                          ? 'border-primary/35 bg-primary/15 font-medium text-primary'
+                                          : 'border-border/20 bg-foreground/[0.03] text-foreground/90 hover:bg-foreground/[0.07]',
+                                      )}
+                                    >
+                                      {child.icon && (
+                                        <SidebarHoverIcon
+                                          icon={child.icon}
+                                          className="h-3.5 w-3.5 shrink-0"
+                                        />
+                                      )}
+                                      <span className="min-w-0 flex-1 truncate">{child.title}</span>
+                                    </button>
+                                  </TooltipTrigger>
+                                  <TooltipContent>{child.title}</TooltipContent>
+                                </Tooltip>
                               );
                             })}
                             {groupItem.id === 'aiConfig' && !isAIEnabled && !isAIStatusLoaded && (
@@ -403,17 +417,23 @@ export function MobileTabBar() {
             {/* 底部工具条：左对齐语言选择器，右对齐系统操作与退出，统一 h-9 与 px-3 边距 */}
             <div className="flex items-center justify-between gap-2 border-t border-border/30 px-3 py-2.5">
               <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <button
-                    type="button"
-                    className="flex h-9 min-w-0 items-center gap-2 rounded-md border border-border/25 bg-foreground/[0.03] px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-foreground/[0.07]"
-                    title={currentLanguage?.name ?? language}
-                  >
-                    {currentLanguage && <LanguageFlag code={currentLanguage.flagCode} />}
-                    <span className="min-w-0 truncate">{currentLanguage?.name ?? language}</span>
-                    <ChevronDown className="h-3.5 w-3.5 shrink-0 opacity-60" />
-                  </button>
-                </DropdownMenuTrigger>
+                <Tooltip openOnClick={false}>
+                  <TooltipTrigger asChild>
+                    <DropdownMenuTrigger asChild>
+                      <button
+                        type="button"
+                        className="flex h-9 min-w-0 items-center gap-2 rounded-md border border-border/25 bg-foreground/[0.03] px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-foreground/[0.07]"
+                      >
+                        {currentLanguage && <LanguageFlag code={currentLanguage.flagCode} />}
+                        <span className="min-w-0 truncate">
+                          {currentLanguage?.name ?? language}
+                        </span>
+                        <ChevronDown className="h-3.5 w-3.5 shrink-0 opacity-60" />
+                      </button>
+                    </DropdownMenuTrigger>
+                  </TooltipTrigger>
+                  <TooltipContent>{currentLanguage?.name ?? language}</TooltipContent>
+                </Tooltip>
                 <DropdownMenuContent side="top" align="start" className="z-50">
                   {availableLanguages.map((lang) => (
                     <DropdownMenuItem
@@ -430,56 +450,73 @@ export function MobileTabBar() {
 
               <div className="flex shrink-0 items-center gap-1.5">
                 {isAdmin && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMenuOpen(false);
-                      setShowPauseDialog(true);
-                    }}
-                    title={isPaused ? t('sidebar.resumeGsCore') : t('sidebar.pauseGsCore')}
-                    aria-label={isPaused ? t('sidebar.resumeGsCore') : t('sidebar.pauseGsCore')}
-                    className={cn(
-                      hoverIconGroupClass,
-                      'flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-border/25 bg-foreground/[0.03] text-yellow-500 transition-colors hover:bg-yellow-500/10',
-                    )}
-                  >
-                    <SidebarHoverIcon icon={isPaused ? Play : Pause} className="h-4 w-4 shrink-0" />
-                  </button>
+                  <Tooltip openOnClick={false}>
+                    <TooltipTrigger asChild>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMenuOpen(false);
+                          setShowPauseDialog(true);
+                        }}
+                        aria-label={isPaused ? t('sidebar.resumeGsCore') : t('sidebar.pauseGsCore')}
+                        className={cn(
+                          hoverIconGroupClass,
+                          'flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-border/25 bg-foreground/[0.03] text-yellow-500 transition-colors hover:bg-yellow-500/10',
+                        )}
+                      >
+                        <SidebarHoverIcon
+                          icon={isPaused ? Play : Pause}
+                          className="h-4 w-4 shrink-0"
+                        />
+                      </button>
+                    </TooltipTrigger>
+                    <TooltipContent>
+                      {isPaused ? t('sidebar.resumeGsCore') : t('sidebar.pauseGsCore')}
+                    </TooltipContent>
+                  </Tooltip>
                 )}
 
                 {isAdmin && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMenuOpen(false);
-                      setShowRestartDialog(true);
-                    }}
-                    title={t('sidebar.restartGsCore')}
-                    aria-label={t('sidebar.restartGsCore')}
-                    className={cn(
-                      hoverIconGroupClass,
-                      'flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-border/25 bg-foreground/[0.03] text-orange-500 transition-colors hover:bg-orange-500/10',
-                    )}
-                  >
-                    <SidebarHoverIcon icon={RotateCw} className="h-4 w-4 shrink-0" />
-                  </button>
+                  <Tooltip openOnClick={false}>
+                    <TooltipTrigger asChild>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMenuOpen(false);
+                          setShowRestartDialog(true);
+                        }}
+                        aria-label={t('sidebar.restartGsCore')}
+                        className={cn(
+                          hoverIconGroupClass,
+                          'flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-border/25 bg-foreground/[0.03] text-orange-500 transition-colors hover:bg-orange-500/10',
+                        )}
+                      >
+                        <SidebarHoverIcon icon={RotateCw} className="h-4 w-4 shrink-0" />
+                      </button>
+                    </TooltipTrigger>
+                    <TooltipContent>{t('sidebar.restartGsCore')}</TooltipContent>
+                  </Tooltip>
                 )}
 
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMenuOpen(false);
-                    logout();
-                  }}
-                  title={t('sidebar.logout')}
-                  className={cn(
-                    hoverIconGroupClass,
-                    'flex h-9 min-w-0 shrink-0 items-center gap-1.5 rounded-md border border-destructive/25 bg-destructive/10 px-2.5 text-xs font-medium text-destructive transition-colors hover:bg-destructive/15',
-                  )}
-                >
-                  <SidebarHoverIcon icon={LogOut} className="h-4 w-4 shrink-0" />
-                  <span className="truncate">{t('sidebar.logout')}</span>
-                </button>
+                <Tooltip openOnClick={false}>
+                  <TooltipTrigger asChild>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMenuOpen(false);
+                        logout();
+                      }}
+                      className={cn(
+                        hoverIconGroupClass,
+                        'flex h-9 min-w-0 shrink-0 items-center gap-1.5 rounded-md border border-destructive/25 bg-destructive/10 px-2.5 text-xs font-medium text-destructive transition-colors hover:bg-destructive/15',
+                      )}
+                    >
+                      <SidebarHoverIcon icon={LogOut} className="h-4 w-4 shrink-0" />
+                      <span className="truncate">{t('sidebar.logout')}</span>
+                    </button>
+                  </TooltipTrigger>
+                  <TooltipContent>{t('sidebar.logout')}</TooltipContent>
+                </Tooltip>
               </div>
             </div>
           </div>
@@ -519,12 +556,7 @@ export function MobileTabBar() {
                 )}
               >
                 <SidebarHoverIcon icon={tab.icon} className="h-[18px] w-[18px] shrink-0" />
-                <span
-                  className="min-w-0 max-w-full truncate text-[11px] font-medium leading-tight"
-                  title={tab.label}
-                >
-                  {tab.label}
-                </span>
+                <TruncatedText text={tab.label} className="text-[11px] font-medium leading-tight" />
               </button>
             );
           })}

@@ -29,6 +29,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Separator } from '@/components/ui/separator';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { InputWithDropdown } from '@/components/ui/input-with-dropdown';
 import { Textarea } from '@/components/ui/textarea';
 import {
@@ -211,22 +212,23 @@ function ScopeSpeakerPreviews({ scope }: { scope: MemoryScope }) {
   return (
     <div className="mt-1 flex items-center -space-x-1.5">
       {speakers.map((speaker) => (
-        <Avatar
-          key={speaker.user_id}
-          title={`${speaker.name} (${speaker.user_id})`}
-          className="h-4 w-4 border border-background bg-primary/10"
-        >
-          <AvatarImage
-            src={resolveMemoryAssetUrl(speaker.avatar_url)}
-            alt={speaker.name}
-            referrerPolicy="no-referrer"
-            className="object-cover"
-            loading="lazy"
-          />
-          <AvatarFallback className="bg-primary/15 text-[8px] text-primary">
-            {speaker.name.slice(0, 1)}
-          </AvatarFallback>
-        </Avatar>
+        <Tooltip key={speaker.user_id} openOnClick={false}>
+          <TooltipTrigger asChild>
+            <Avatar className="h-4 w-4 border border-background bg-primary/10">
+              <AvatarImage
+                src={resolveMemoryAssetUrl(speaker.avatar_url)}
+                alt={speaker.name}
+                referrerPolicy="no-referrer"
+                className="object-cover"
+                loading="lazy"
+              />
+              <AvatarFallback className="bg-primary/15 text-[8px] text-primary">
+                {speaker.name.slice(0, 1)}
+              </AvatarFallback>
+            </Avatar>
+          </TooltipTrigger>
+          <TooltipContent>{`${speaker.name} (${speaker.user_id})`}</TooltipContent>
+        </Tooltip>
       ))}
     </div>
   );
@@ -996,31 +998,41 @@ function KnowledgeGraph({
         {(onClearMemory || onRefresh) && (
           <div className="glass-float flex items-center gap-1 rounded-lg p-1 border border-border/50 shadow-sm shrink-0">
             {onClearMemory && (
-              <Button
-                variant="ghost"
-                size="sm"
-                className="h-8 px-2.5 text-xs text-muted-foreground hover:text-destructive"
-                onClick={onClearMemory}
-                disabled={selectedScope === 'all' || !selectedScope}
-                title={t('aiMemory.clearMemory')}
-                aria-label={t('aiMemory.clearMemory')}
-              >
-                <Trash2 className="w-3.5 h-3.5 sm:mr-1 text-destructive/80" />
-                <span className="hidden sm:inline">{t('aiMemory.clearMemory')}</span>
-              </Button>
+              <Tooltip openOnClick={false}>
+                <TooltipTrigger asChild>
+                  <span className="inline-flex">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="h-8 px-2.5 text-xs text-muted-foreground hover:text-destructive"
+                      onClick={onClearMemory}
+                      disabled={selectedScope === 'all' || !selectedScope}
+                      aria-label={t('aiMemory.clearMemory')}
+                    >
+                      <Trash2 className="w-3.5 h-3.5 sm:mr-1 text-destructive/80" />
+                      <span className="hidden sm:inline">{t('aiMemory.clearMemory')}</span>
+                    </Button>
+                  </span>
+                </TooltipTrigger>
+                <TooltipContent>{t('aiMemory.clearMemory')}</TooltipContent>
+              </Tooltip>
             )}
             {onRefresh && (
-              <Button
-                variant="ghost"
-                size="sm"
-                className="h-8 px-2.5 text-xs text-muted-foreground hover:text-foreground"
-                onClick={onRefresh}
-                title={t('common.refresh')}
-                aria-label={t('common.refresh')}
-              >
-                <RefreshCw className="w-3.5 h-3.5 sm:mr-1" />
-                <span className="hidden sm:inline">{t('common.refresh')}</span>
-              </Button>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-8 px-2.5 text-xs text-muted-foreground hover:text-foreground"
+                    onClick={onRefresh}
+                    aria-label={t('common.refresh')}
+                  >
+                    <RefreshCw className="w-3.5 h-3.5 sm:mr-1" />
+                    <span className="hidden sm:inline">{t('common.refresh')}</span>
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>{t('common.refresh')}</TooltipContent>
+              </Tooltip>
             )}
           </div>
         )}
@@ -2653,75 +2665,91 @@ export default function AIMemoryPage() {
           </div>
           <div className={headerActionRowClass}>
             {rechunkStatus?.qdrant_ready && (
-              <Button
-                variant="outline"
-                className={cn(
-                  tabToolbarControlClass,
-                  'w-full sm:w-auto sm:shrink-0 transition-all',
-                  rechunkStatus.running
-                    ? 'border-blue-500/60 bg-blue-500/15 text-blue-700 dark:text-blue-300 font-medium'
-                    : rechunkStatus.needed
-                      ? 'border-amber-500/70 bg-amber-500/15 text-amber-700 dark:text-amber-300 hover:bg-amber-500/25 shadow-sm ring-1 ring-amber-500/40 font-medium'
-                      : 'opacity-65',
-                )}
-                disabled={rechunkStarting || (!rechunkStatus.needed && !rechunkStatus.running)}
-                title={
-                  rechunkStatus.running
+              <Tooltip openOnClick={false}>
+                <TooltipTrigger asChild>
+                  <span className="inline-flex w-full sm:w-auto sm:shrink-0">
+                    <Button
+                      variant="outline"
+                      className={cn(
+                        tabToolbarControlClass,
+                        'w-full transition-all',
+                        rechunkStatus.running
+                          ? 'border-blue-500/60 bg-blue-500/15 text-blue-700 dark:text-blue-300 font-medium'
+                          : rechunkStatus.needed
+                            ? 'border-amber-500/70 bg-amber-500/15 text-amber-700 dark:text-amber-300 hover:bg-amber-500/25 shadow-sm ring-1 ring-amber-500/40 font-medium'
+                            : 'opacity-65',
+                      )}
+                      disabled={
+                        rechunkStarting || (!rechunkStatus.needed && !rechunkStatus.running)
+                      }
+                      onClick={() => {
+                        if (rechunkStatus.needed && !rechunkStatus.running) {
+                          setRechunkDialogOpen(true);
+                        }
+                      }}
+                    >
+                      {rechunkStatus.running ? (
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                      ) : (
+                        <>
+                          {rechunkStatus.needed && (
+                            <span className="h-2 w-2 rounded-full bg-amber-500 animate-pulse" />
+                          )}
+                          <Layers className="w-4 h-4" />
+                        </>
+                      )}
+                      <span>
+                        {rechunkStatus.running
+                          ? `${Math.min(
+                              100,
+                              Math.round(
+                                (rechunkStatus.processed_episodes /
+                                  Math.max(rechunkStatus.total_episodes, 1)) *
+                                  100,
+                              ),
+                            )}%`
+                          : rechunkStatus.needed
+                            ? t('aiMemory.rechunkButton')
+                            : t('aiMemory.rechunkButtonIdle')}
+                      </span>
+                      {rechunkStatus.needed && !rechunkStatus.running && (
+                        <Badge
+                          variant="secondary"
+                          className="h-5 px-1.5 text-[11px] bg-amber-500/20 text-amber-800 dark:text-amber-200 border-0"
+                        >
+                          {rechunkCountLabel}
+                        </Badge>
+                      )}
+                    </Button>
+                  </span>
+                </TooltipTrigger>
+                <TooltipContent className="max-w-xs">
+                  {rechunkStatus.running
                     ? t('aiMemory.rechunkRunningTitle')
                     : rechunkStatus.needed
                       ? t('aiMemory.rechunkButtonNeedTip', { count: rechunkCountLabel })
-                      : t('aiMemory.rechunkButtonIdleTip')
-                }
-                onClick={() => {
-                  if (rechunkStatus.needed && !rechunkStatus.running) {
-                    setRechunkDialogOpen(true);
-                  }
-                }}
-              >
-                {rechunkStatus.running ? (
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                ) : (
-                  <>
-                    {rechunkStatus.needed && (
-                      <span className="h-2 w-2 rounded-full bg-amber-500 animate-pulse" />
-                    )}
-                    <Layers className="w-4 h-4" />
-                  </>
-                )}
-                <span>
-                  {rechunkStatus.running
-                    ? `${Math.min(
-                        100,
-                        Math.round(
-                          (rechunkStatus.processed_episodes /
-                            Math.max(rechunkStatus.total_episodes, 1)) *
-                            100,
-                        ),
-                      )}%`
-                    : rechunkStatus.needed
-                      ? t('aiMemory.rechunkButton')
-                      : t('aiMemory.rechunkButtonIdle')}
-                </span>
-                {rechunkStatus.needed && !rechunkStatus.running && (
-                  <Badge
-                    variant="secondary"
-                    className="h-5 px-1.5 text-[11px] bg-amber-500/20 text-amber-800 dark:text-amber-200 border-0"
-                  >
-                    {rechunkCountLabel}
-                  </Badge>
-                )}
-              </Button>
+                      : t('aiMemory.rechunkButtonIdleTip')}
+                </TooltipContent>
+              </Tooltip>
             )}
-            <Button
-              variant="outline"
-              className={cn(tabToolbarControlClass, 'w-full sm:w-auto sm:shrink-0')}
-              disabled={isReconciling || !selectedScope || selectedScope === 'all'}
-              title={selectedScope === 'all' ? t('aiMemory.allScopes') : t('aiMemory.reconcile')}
-              onClick={handleReconcileIndex}
-            >
-              <Zap className={cn('w-4 h-4', isReconciling && 'animate-spin')} />
-              {t('aiMemory.reconcile')}
-            </Button>
+            <Tooltip openOnClick={false}>
+              <TooltipTrigger asChild>
+                <span className="inline-flex w-full sm:w-auto sm:shrink-0">
+                  <Button
+                    variant="outline"
+                    className={cn(tabToolbarControlClass, 'w-full')}
+                    disabled={isReconciling || !selectedScope || selectedScope === 'all'}
+                    onClick={handleReconcileIndex}
+                  >
+                    <Zap className={cn('w-4 h-4', isReconciling && 'animate-spin')} />
+                    {t('aiMemory.reconcile')}
+                  </Button>
+                </span>
+              </TooltipTrigger>
+              <TooltipContent>
+                {selectedScope === 'all' ? t('aiMemory.allScopes') : t('aiMemory.reconcile')}
+              </TooltipContent>
+            </Tooltip>
             <Button
               variant="outline"
               className={cn(
@@ -3274,23 +3302,32 @@ export default function AIMemoryPage() {
                           </span>
                         </div>
                         <div className="flex flex-wrap items-center gap-1 shrink-0">
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => togglePreferenceActive(pref)}
-                            title={
-                              pref.is_active
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => togglePreferenceActive(pref)}
+                                aria-label={
+                                  pref.is_active
+                                    ? t('aiMemory.preferenceDisable')
+                                    : t('aiMemory.preferenceEnable')
+                                }
+                              >
+                                <Power
+                                  className={cn(
+                                    'w-4 h-4',
+                                    pref.is_active ? 'text-amber-500' : 'text-emerald-500',
+                                  )}
+                                />
+                              </Button>
+                            </TooltipTrigger>
+                            <TooltipContent>
+                              {pref.is_active
                                 ? t('aiMemory.preferenceDisable')
-                                : t('aiMemory.preferenceEnable')
-                            }
-                          >
-                            <Power
-                              className={cn(
-                                'w-4 h-4',
-                                pref.is_active ? 'text-amber-500' : 'text-emerald-500',
-                              )}
-                            />
-                          </Button>
+                                : t('aiMemory.preferenceEnable')}
+                            </TooltipContent>
+                          </Tooltip>
                           {isEditing ? (
                             <>
                               <Button
@@ -3318,24 +3355,34 @@ export default function AIMemoryPage() {
                               </Button>
                             </>
                           ) : (
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => startEditPreference(pref)}
-                              title={t('aiMemory.preferenceEdit')}
-                            >
-                              <Pencil className="w-4 h-4" />
-                            </Button>
+                            <Tooltip>
+                              <TooltipTrigger asChild>
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => startEditPreference(pref)}
+                                  aria-label={t('aiMemory.preferenceEdit')}
+                                >
+                                  <Pencil className="w-4 h-4" />
+                                </Button>
+                              </TooltipTrigger>
+                              <TooltipContent>{t('aiMemory.preferenceEdit')}</TooltipContent>
+                            </Tooltip>
                           )}
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            className="text-destructive hover:text-destructive"
-                            onClick={() => setDeletingPreference(pref)}
-                            title={t('common.delete')}
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </Button>
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                className="text-destructive hover:text-destructive"
+                                onClick={() => setDeletingPreference(pref)}
+                                aria-label={t('common.delete')}
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </Button>
+                            </TooltipTrigger>
+                            <TooltipContent>{t('common.delete')}</TooltipContent>
+                          </Tooltip>
                         </div>
                       </div>
 
@@ -3416,45 +3463,53 @@ export default function AIMemoryPage() {
                       )}
 
                       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
-                        <span
-                          title={`${userName} (${pref.user_id})`}
-                          className="inline-flex items-center gap-1.5 rounded-full border border-border/50 bg-muted/30 pl-0.5 pr-2 py-0.5 text-xs text-muted-foreground"
-                        >
-                          <ParticipantAvatar name={userName} avatarUrl={userAvatarUrl} />
-                          <span className="max-w-[96px] truncate">{userName}</span>
-                        </span>
-                        <span
-                          title={pref.scope_key}
-                          className="inline-flex items-center gap-1.5 rounded-full border border-border/50 bg-muted/30 pl-0.5 pr-2 py-0.5 text-xs text-muted-foreground"
-                        >
-                          {isDuplicateUserScope ? (
-                            <span className="text-muted-foreground">{scopeTypeLabel}</span>
-                          ) : (
-                            <>
-                              <ParticipantAvatar
-                                name={pref.scope_display_name || scopeId}
-                                avatarUrl={scopeAvatarUrl}
-                                fallbackIcon={scopeType === 'group' ? Users : undefined}
-                              />
-                              <span className="text-muted-foreground/80">{scopeTypeLabel}</span>
-                              <span className="max-w-[96px] truncate">
-                                {pref.scope_display_name || scopeId}
-                              </span>
-                            </>
-                          )}
-                        </span>
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <span className="inline-flex items-center gap-1.5 rounded-full border border-border/50 bg-muted/30 pl-0.5 pr-2 py-0.5 text-xs text-muted-foreground">
+                              <ParticipantAvatar name={userName} avatarUrl={userAvatarUrl} />
+                              <span className="max-w-[96px] truncate">{userName}</span>
+                            </span>
+                          </TooltipTrigger>
+                          <TooltipContent>{`${userName} (${pref.user_id})`}</TooltipContent>
+                        </Tooltip>
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <span className="inline-flex items-center gap-1.5 rounded-full border border-border/50 bg-muted/30 pl-0.5 pr-2 py-0.5 text-xs text-muted-foreground">
+                              {isDuplicateUserScope ? (
+                                <span className="text-muted-foreground">{scopeTypeLabel}</span>
+                              ) : (
+                                <>
+                                  <ParticipantAvatar
+                                    name={pref.scope_display_name || scopeId}
+                                    avatarUrl={scopeAvatarUrl}
+                                    fallbackIcon={scopeType === 'group' ? Users : undefined}
+                                  />
+                                  <span className="text-muted-foreground/80">{scopeTypeLabel}</span>
+                                  <span className="max-w-[96px] truncate">
+                                    {pref.scope_display_name || scopeId}
+                                  </span>
+                                </>
+                              )}
+                            </span>
+                          </TooltipTrigger>
+                          <TooltipContent>{pref.scope_key}</TooltipContent>
+                        </Tooltip>
                         <span className="flex items-center gap-1">
                           <Zap className="w-3 h-3" />
                           {t('aiMemory.preferenceMentionCount')}: {pref.mention_count}
                         </span>
                         {pref.source_episode_id && (
-                          <span
-                            className="flex items-center gap-1 font-mono truncate max-w-[200px]"
-                            title={pref.source_episode_id}
-                          >
-                            <GitBranch className="w-3 h-3" />
-                            {pref.source_episode_id}
-                          </span>
+                          <Tooltip openOnClick={false}>
+                            <TooltipTrigger asChild>
+                              <span className="flex items-center gap-1 font-mono truncate max-w-[200px]">
+                                <GitBranch className="w-3 h-3" />
+                                {pref.source_episode_id}
+                              </span>
+                            </TooltipTrigger>
+                            <TooltipContent className="max-w-sm break-words">
+                              {pref.source_episode_id}
+                            </TooltipContent>
+                          </Tooltip>
                         )}
                         <span className="flex items-center gap-1">
                           <Clock className="w-3 h-3" />
@@ -3599,17 +3654,18 @@ export default function AIMemoryPage() {
                           {episode.speakers?.length ? (
                             <>
                               {episode.speakers.slice(0, 5).map((speaker) => (
-                                <span
-                                  key={speaker.user_id}
-                                  title={`${speaker.name} (${speaker.user_id})`}
-                                  className="inline-flex items-center gap-1.5 rounded-full border border-border/50 bg-muted/30 pl-0.5 pr-2 py-0.5 text-xs text-muted-foreground"
-                                >
-                                  <ParticipantAvatar
-                                    name={speaker.name || speaker.user_id}
-                                    avatarUrl={speaker.avatar_url}
-                                  />
-                                  <span className="max-w-[96px] truncate">{speaker.name}</span>
-                                </span>
+                                <Tooltip key={speaker.user_id} openOnClick={false}>
+                                  <TooltipTrigger asChild>
+                                    <span className="inline-flex items-center gap-1.5 rounded-full border border-border/50 bg-muted/30 pl-0.5 pr-2 py-0.5 text-xs text-muted-foreground">
+                                      <ParticipantAvatar
+                                        name={speaker.name || speaker.user_id}
+                                        avatarUrl={speaker.avatar_url}
+                                      />
+                                      <span className="max-w-[96px] truncate">{speaker.name}</span>
+                                    </span>
+                                  </TooltipTrigger>
+                                  <TooltipContent>{`${speaker.name} (${speaker.user_id})`}</TooltipContent>
+                                </Tooltip>
                               ))}
                               {episode.speakers.length > 5 && (
                                 <span className="text-xs text-muted-foreground">
@@ -3934,18 +3990,23 @@ export default function AIMemoryPage() {
                 <Badge variant="secondary" className="gap-1 text-xs">
                   {t('aiMemory.filterByParticipant')}:{' '}
                   {selectedParticipantName || selectedParticipantUid}
-                  <button
-                    type="button"
-                    className="ml-1 hover:text-foreground"
-                    title={t('aiMemory.clearParticipantFilter')}
-                    onClick={() => {
-                      setSelectedParticipantUid('');
-                      setSelectedParticipantName('');
-                      void fetchThreads(1, selectedScope, { participantUid: '' });
-                    }}
-                  >
-                    <X className="w-3 h-3" />
-                  </button>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <button
+                        type="button"
+                        className="ml-1 hover:text-foreground"
+                        aria-label={t('aiMemory.clearParticipantFilter')}
+                        onClick={() => {
+                          setSelectedParticipantUid('');
+                          setSelectedParticipantName('');
+                          void fetchThreads(1, selectedScope, { participantUid: '' });
+                        }}
+                      >
+                        <X className="w-3 h-3" />
+                      </button>
+                    </TooltipTrigger>
+                    <TooltipContent>{t('aiMemory.clearParticipantFilter')}</TooltipContent>
+                  </Tooltip>
                 </Badge>
               )}
             </div>
@@ -4038,30 +4099,35 @@ export default function AIMemoryPage() {
                           {participants.slice(0, 8).map((p) => {
                             const isSelected = selectedParticipantUid === p.user_id;
                             return (
-                              <button
-                                key={p.user_id}
-                                type="button"
-                                title={`${p.name} (${p.user_id})`}
-                                onClick={() => {
-                                  const nextUid = isSelected ? '' : p.user_id;
-                                  const nextName = isSelected ? '' : p.name;
-                                  setSelectedParticipantUid(nextUid);
-                                  setSelectedParticipantName(nextName);
-                                  void fetchThreads(1, selectedScope, { participantUid: nextUid });
-                                }}
-                                className={cn(
-                                  'inline-flex items-center gap-1.5 rounded-full border pl-0.5 pr-2 py-0.5 text-xs transition-colors hover:bg-accent/60',
-                                  isSelected
-                                    ? 'border-primary bg-primary/15 text-primary'
-                                    : 'border-border/50 bg-muted/30 text-muted-foreground',
-                                )}
-                              >
-                                <ParticipantAvatar
-                                  name={p.name || p.user_id}
-                                  avatarUrl={p.avatar_url}
-                                />
-                                <span className="max-w-[96px] truncate">{p.name}</span>
-                              </button>
+                              <Tooltip key={p.user_id} openOnClick={false}>
+                                <TooltipTrigger asChild>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      const nextUid = isSelected ? '' : p.user_id;
+                                      const nextName = isSelected ? '' : p.name;
+                                      setSelectedParticipantUid(nextUid);
+                                      setSelectedParticipantName(nextName);
+                                      void fetchThreads(1, selectedScope, {
+                                        participantUid: nextUid,
+                                      });
+                                    }}
+                                    className={cn(
+                                      'inline-flex items-center gap-1.5 rounded-full border pl-0.5 pr-2 py-0.5 text-xs transition-colors hover:bg-accent/60',
+                                      isSelected
+                                        ? 'border-primary bg-primary/15 text-primary'
+                                        : 'border-border/50 bg-muted/30 text-muted-foreground',
+                                    )}
+                                  >
+                                    <ParticipantAvatar
+                                      name={p.name || p.user_id}
+                                      avatarUrl={p.avatar_url}
+                                    />
+                                    <span className="max-w-[96px] truncate">{p.name}</span>
+                                  </button>
+                                </TooltipTrigger>
+                                <TooltipContent>{`${p.name} (${p.user_id})`}</TooltipContent>
+                              </Tooltip>
                             );
                           })}
                         </div>
@@ -4475,16 +4541,20 @@ export default function AIMemoryPage() {
         >
           <DialogHeader className="shrink-0 flex-row items-center gap-2 space-y-0 border-b border-border/50 px-4 py-3 pr-12 text-left sm:px-6">
             {detailStack.length > 1 && (
-              <Button
-                variant="ghost"
-                size="icon"
-                className="h-8 w-8 shrink-0"
-                onClick={closeDetailView}
-                aria-label={t('aiMemory.detailBack')}
-                title={t('aiMemory.detailBack')}
-              >
-                <ArrowLeft className="h-4 w-4" />
-              </Button>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="h-8 w-8 shrink-0"
+                    onClick={closeDetailView}
+                    aria-label={t('aiMemory.detailBack')}
+                  >
+                    <ArrowLeft className="h-4 w-4" />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>{t('aiMemory.detailBack')}</TooltipContent>
+              </Tooltip>
             )}
             <div className="min-w-0 flex-1">
               <DialogTitle className="truncate">{detailTitle(topFrame)}</DialogTitle>
@@ -4492,14 +4562,18 @@ export default function AIMemoryPage() {
                 <nav className="mt-1 flex min-w-0 items-center gap-1 overflow-hidden text-xs text-muted-foreground">
                   {detailStack.slice(0, -1).map((frame) => (
                     <Fragment key={frame.uid}>
-                      <button
-                        type="button"
-                        onClick={() => jumpToFrame(frame.uid)}
-                        title={detailTitle(frame)}
-                        className="max-w-[9rem] truncate rounded px-1 py-0.5 transition-colors hover:bg-accent hover:text-foreground"
-                      >
-                        {detailTitle(frame)}
-                      </button>
+                      <Tooltip openOnClick={false}>
+                        <TooltipTrigger asChild>
+                          <button
+                            type="button"
+                            onClick={() => jumpToFrame(frame.uid)}
+                            className="max-w-[9rem] truncate rounded px-1 py-0.5 transition-colors hover:bg-accent hover:text-foreground"
+                          >
+                            {detailTitle(frame)}
+                          </button>
+                        </TooltipTrigger>
+                        <TooltipContent>{detailTitle(frame)}</TooltipContent>
+                      </Tooltip>
                       <ChevronRight className="h-3 w-3 shrink-0 opacity-60" />
                     </Fragment>
                   ))}

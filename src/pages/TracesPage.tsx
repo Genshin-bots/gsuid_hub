@@ -1,6 +1,7 @@
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
 import {
   RefreshCw,
@@ -281,18 +282,23 @@ export function TracesPanel({ controller }: { controller: TracesController }) {
 
                       {/* 下载 */}
                       <div className="flex items-center justify-center">
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="h-8 w-8"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            void handleDownloadTrace(trace);
-                          }}
-                          title={t('traces.downloadTrace') || '下载追踪'}
-                        >
-                          <Download className="w-4 h-4" />
-                        </Button>
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-8 w-8"
+                              aria-label={t('traces.downloadTrace') || '下载追踪'}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                void handleDownloadTrace(trace);
+                              }}
+                            >
+                              <Download className="w-4 h-4" />
+                            </Button>
+                          </TooltipTrigger>
+                          <TooltipContent>{t('traces.downloadTrace') || '下载追踪'}</TooltipContent>
+                        </Tooltip>
                       </div>
                     </button>
 

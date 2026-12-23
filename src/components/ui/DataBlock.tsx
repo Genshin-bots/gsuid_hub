@@ -2,6 +2,7 @@ import type { LucideIcon } from 'lucide-react';
 import { ChevronRight } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { TruncatedText } from '@/components/ui/truncated-text';
 import { cn } from '@/lib/utils';
 
 /**
@@ -56,8 +57,8 @@ export function DataBlock({
         <Icon className="w-5 h-5 shrink-0 text-muted-foreground" />
         {/* 标题必须 truncate：卡片压到 2~3 列宽时，「首字延迟 (TTFT)」加右侧读数
             放不下就换行，把整卡行高顶高一截，同排其他卡跟着错位。 */}
-        <CardTitle className="truncate text-sm font-semibold leading-tight" title={title}>
-          {title}
+        <CardTitle className="min-w-0 text-sm font-semibold leading-tight">
+          <TruncatedText text={title} />
         </CardTitle>
         {extra || onClick ? (
           <div className="ml-auto flex shrink-0 items-center gap-1">
@@ -151,25 +152,21 @@ export function StatStrip({ items, className }: { items: StatStripItem[]; classN
             }
           >
             <div>
-              <p
-                className="flex items-center gap-1 truncate text-[11px] font-medium text-muted-foreground"
-                title={item.title}
-              >
-                <span className="truncate">{item.title}</span>
+              <p className="flex min-w-0 items-center gap-1 text-[11px] font-medium text-muted-foreground">
+                <TruncatedText text={item.title} />
                 {item.onClick ? <ChevronRight className="h-3.5 w-3.5 shrink-0" /> : null}
               </p>
               {/* 读数不换行：「6032.8 ms」断成两行会把整格的行高顶起来，
                   连带把 sparkline 压扁，一排读数全乱。 */}
-              <p
-                className="mt-1 truncate whitespace-nowrap text-base font-bold leading-none tabular-nums tracking-tight sm:text-xl"
-                title={item.value}
-              >
-                {item.value}
-              </p>
+              <TruncatedText
+                text={item.value}
+                className="mt-1 whitespace-nowrap text-base font-bold leading-none tabular-nums tracking-tight sm:text-xl"
+              />
               {item.desc ? (
-                <p className="mt-1 truncate text-[10px] text-muted-foreground" title={item.desc}>
-                  {item.desc}
-                </p>
+                <TruncatedText
+                  text={item.desc}
+                  className="mt-1 text-[10px] text-muted-foreground"
+                />
               ) : null}
             </div>
             {item.spark ? (

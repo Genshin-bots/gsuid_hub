@@ -8,6 +8,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { cn } from '@/lib/utils';
+import { TruncatedText } from '@/components/ui/truncated-text';
 
 export const DETAIL_TH =
   'py-2 px-3 text-left text-[11px] font-medium text-muted-foreground whitespace-nowrap';
@@ -108,25 +109,19 @@ export function DetailKpiStrip({
     >
       {items.map((item, idx) => (
         <div key={item.label} className={cn('min-w-0 pr-3', idx > 0 && 'sm:pl-4')}>
-          <p className="truncate text-[11px] text-muted-foreground" title={item.label}>
-            {item.label}
-          </p>
-          <p
+          <TruncatedText text={item.label} className="text-[11px] text-muted-foreground" />
+          <TruncatedText
+            text={item.value}
             className={cn(
-              'mt-1 truncate text-xl font-bold leading-none tabular-nums tracking-tight sm:text-2xl',
+              'mt-1 text-xl font-bold leading-none tabular-nums tracking-tight sm:text-2xl',
               item.accentClass,
             )}
-            title={item.value}
-          >
-            {item.value}
-          </p>
+          />
           {item.sub ? (
-            <p
-              className="mt-1 truncate text-[11px] tabular-nums text-muted-foreground"
-              title={item.sub}
-            >
-              {item.sub}
-            </p>
+            <TruncatedText
+              text={item.sub}
+              className="mt-1 text-[11px] tabular-nums text-muted-foreground"
+            />
           ) : null}
         </div>
       ))}

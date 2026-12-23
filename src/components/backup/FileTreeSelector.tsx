@@ -16,6 +16,8 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { PluginIcon } from '@/components/ui/plugin-icon';
 import { TabButtonGroup } from '@/components/ui/TabButtonGroup';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { TruncatedText } from '@/components/ui/truncated-text';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -160,17 +162,18 @@ function TreeNode({
 
       {pluginOwner && <PluginIcon pluginName={pluginOwner} className="w-4 h-4 shrink-0" />}
 
-      <span className="text-sm select-none truncate" title={node.name}>
-        {node.name}
-      </span>
+      <TruncatedText text={node.name} className="text-sm select-none" />
       {node.hint ? (
-        <Badge
-          variant={HINT_BADGE_VARIANT[node.hint.kind]}
-          className="shrink-0"
-          title={`${node.hint.plugin} · ${node.hint.desc}`}
-        >
-          {t(HINT_KIND_KEYS[node.hint.kind])}
-        </Badge>
+        <Tooltip openOnClick={false}>
+          <TooltipTrigger asChild>
+            <Badge variant={HINT_BADGE_VARIANT[node.hint.kind]} className="shrink-0">
+              {t(HINT_KIND_KEYS[node.hint.kind])}
+            </Badge>
+          </TooltipTrigger>
+          <TooltipContent className="max-w-sm break-words">
+            {`${node.hint.plugin} · ${node.hint.desc}`}
+          </TooltipContent>
+        </Tooltip>
       ) : (
         isFolder &&
         (node.hint_count ?? 0) > 0 && (
@@ -297,9 +300,7 @@ function HintListView({ hints, selectedPaths, onSelectionChange }: HintListProps
                   />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2 min-w-0">
-                      <span className="text-sm font-mono truncate" title={h.path}>
-                        {h.path}
-                      </span>
+                      <TruncatedText text={h.path} className="text-sm font-mono" />
                       {!h.exists && (
                         <Badge variant="outline" className="shrink-0 text-muted-foreground">
                           {t('backup.hintNotExists')}
@@ -314,12 +315,10 @@ function HintListView({ hints, selectedPaths, onSelectionChange }: HintListProps
                           : '—'}
                       </span>
                     </div>
-                    <div
-                      className="text-xs text-muted-foreground truncate"
-                      title={`${h.plugin} · ${h.desc}`}
-                    >
-                      {h.plugin} · {h.desc}
-                    </div>
+                    <TruncatedText
+                      text={`${h.plugin} · ${h.desc}`}
+                      className="text-xs text-muted-foreground"
+                    />
                     {coverer && (
                       <div className="text-xs text-muted-foreground">
                         {t('backup.hintCoveredBy', { path: coverer })}
@@ -616,15 +615,11 @@ export function FileTreeSelector({
                   fallbackClassName="p-0.5"
                 />
                 <div className="min-w-0 flex-1">
-                  <div className="font-mono truncate" title={h.path}>
-                    {h.path}
-                  </div>
-                  <div
-                    className="text-xs text-muted-foreground truncate"
-                    title={`${h.plugin} · ${h.desc}`}
-                  >
-                    {h.plugin} · {h.desc}
-                  </div>
+                  <TruncatedText text={h.path} className="font-mono" />
+                  <TruncatedText
+                    text={`${h.plugin} · ${h.desc}`}
+                    className="text-xs text-muted-foreground"
+                  />
                 </div>
               </li>
             ))}

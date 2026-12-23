@@ -1158,16 +1158,20 @@ function EffortBadge({
 }) {
   if (!efforts || efforts.length === 0) return null;
   return (
-    <span
-      title={t('aiHistory.waterfall.thinkingEffort')}
-      className={cn(
-        'hidden md:inline-flex items-center gap-1 shrink-0 text-[10px] font-mono px-1.5 py-0.5 rounded-md bg-muted/60 text-muted-foreground border border-border/40',
-        className,
-      )}
-    >
-      <Lightbulb className="w-2.5 h-2.5 shrink-0 text-indigo-500 dark:text-indigo-400" />
-      {efforts.join(' · ')}
-    </span>
+    <Tooltip openOnClick={false}>
+      <TooltipTrigger asChild>
+        <span
+          className={cn(
+            'hidden md:inline-flex items-center gap-1 shrink-0 text-[10px] font-mono px-1.5 py-0.5 rounded-md bg-muted/60 text-muted-foreground border border-border/40',
+            className,
+          )}
+        >
+          <Lightbulb className="w-2.5 h-2.5 shrink-0 text-indigo-500 dark:text-indigo-400" />
+          {efforts.join(' · ')}
+        </span>
+      </TooltipTrigger>
+      <TooltipContent>{t('aiHistory.waterfall.thinkingEffort')}</TooltipContent>
+    </Tooltip>
   );
 }
 
@@ -1218,29 +1222,32 @@ function TimelineCell({ sp, ctx, strong }: { sp: TraceSpan; ctx: RowCtx; strong?
   const widthPct = Math.min(Math.max(rawWidth, 1.5), 100 - leftPct);
   const offset = sp.start - ctx.windowStart;
   const color = kindColor(sp);
+  const tooltipText = `${formatTimeOnly(sp.start)} · +${formatDuration(offset) || '0ms'}${dur > 0 ? ` · ${formatDuration(dur)}` : ''}`;
   return (
-    <div
-      className="hidden md:block relative h-5 w-40 lg:w-56 xl:w-72 shrink-0"
-      title={`${formatTimeOnly(sp.start)} · +${formatDuration(offset) || '0ms'}${dur > 0 ? ` · ${formatDuration(dur)}` : ''}`}
-    >
-      {/* 四分位参考线：给"条在窗口内的位置"提供刻度感 */}
-      {[25, 50, 75].map((p) => (
-        <span
-          key={p}
-          aria-hidden
-          className="absolute inset-y-1 w-px bg-border/50"
-          style={{ left: `${p}%` }}
-        />
-      ))}
-      <span
-        className={cn(
-          'absolute top-1/2 -translate-y-1/2 rounded-full',
-          strong ? 'h-2' : 'h-[5px]',
-          color.bar,
-        )}
-        style={{ left: `${leftPct}%`, width: `${widthPct}%` }}
-      />
-    </div>
+    <Tooltip openOnClick={false}>
+      <TooltipTrigger asChild>
+        <div className="hidden md:block relative h-5 w-40 lg:w-56 xl:w-72 shrink-0">
+          {/* 四分位参考线：给"条在窗口内的位置"提供刻度感 */}
+          {[25, 50, 75].map((p) => (
+            <span
+              key={p}
+              aria-hidden
+              className="absolute inset-y-1 w-px bg-border/50"
+              style={{ left: `${p}%` }}
+            />
+          ))}
+          <span
+            className={cn(
+              'absolute top-1/2 -translate-y-1/2 rounded-full',
+              strong ? 'h-2' : 'h-[5px]',
+              color.bar,
+            )}
+            style={{ left: `${leftPct}%`, width: `${widthPct}%` }}
+          />
+        </div>
+      </TooltipTrigger>
+      <TooltipContent>{tooltipText}</TooltipContent>
+    </Tooltip>
   );
 }
 
@@ -1337,9 +1344,14 @@ function SpanRow({ sp, depth, ctx }: { sp: TraceSpan; depth: number; ctx: RowCtx
             sp.model &&
             sp.model === ctx.runModel &&
             !(sp.tokensIn || sp.tokensOut) && (
-              <span className="hidden lg:inline-flex items-center shrink-0" title={sp.model}>
-                <ModelBrandIconIfKnown modelName={sp.model} size={12} />
-              </span>
+              <Tooltip openOnClick={false}>
+                <TooltipTrigger asChild>
+                  <span className="hidden lg:inline-flex items-center shrink-0">
+                    <ModelBrandIconIfKnown modelName={sp.model} size={12} />
+                  </span>
+                </TooltipTrigger>
+                <TooltipContent className="max-w-sm break-words">{sp.model}</TooltipContent>
+              </Tooltip>
             )}
           {sp.kind === 'chat' && (
             <TokenBadges

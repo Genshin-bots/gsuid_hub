@@ -4,6 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { PluginUsageBar } from '@/components/plugins/PluginUsageBar';
 import { TruncatedText } from '@/components/ui/truncated-text';
 import { tabToolbarControlClass } from '@/components/ui/TabButtonGroup';
@@ -860,18 +861,35 @@ export default function GitUpdatePage() {
                   <span className="truncate">{getPluginDisplayName(selectedPlugin)}</span>
                 </Badge>
               )}
-              {currentSourceBadge && (
-                <Badge
-                  variant="outline"
-                  title={currentSourceBadge.title}
-                  className={cn(
-                    'text-xs font-normal shrink-0',
-                    SOURCE_BADGE_CLASSES[currentSourceBadge.tone],
-                  )}
-                >
-                  {currentSourceBadge.label}
-                </Badge>
-              )}
+              {currentSourceBadge &&
+                (currentSourceBadge.title ? (
+                  <Tooltip openOnClick={false}>
+                    <TooltipTrigger asChild>
+                      <Badge
+                        variant="outline"
+                        className={cn(
+                          'text-xs font-normal shrink-0',
+                          SOURCE_BADGE_CLASSES[currentSourceBadge.tone],
+                        )}
+                      >
+                        {currentSourceBadge.label}
+                      </Badge>
+                    </TooltipTrigger>
+                    <TooltipContent className="max-w-sm break-words">
+                      {currentSourceBadge.title}
+                    </TooltipContent>
+                  </Tooltip>
+                ) : (
+                  <Badge
+                    variant="outline"
+                    className={cn(
+                      'text-xs font-normal shrink-0',
+                      SOURCE_BADGE_CLASSES[currentSourceBadge.tone],
+                    )}
+                  >
+                    {currentSourceBadge.label}
+                  </Badge>
+                ))}
             </CardTitle>
           </CardHeader>
           <CardContent className="min-w-0">
@@ -918,17 +936,20 @@ export default function GitUpdatePage() {
                 {currentMirrorInfo?.remote_url && (
                   <div className="flex items-center gap-2 min-w-0">
                     <Link className="w-4 h-4 text-muted-foreground shrink-0" />
-                    <Badge
-                      variant="outline"
-                      className="text-xs font-mono whitespace-nowrap"
-                      title={currentMirrorInfo.remote_url}
-                    >
-                      {currentMirrorInfo.remote_url
-                        .replace(/^https?:\/\//, '')
-                        .split('/')
-                        .slice(-2)
-                        .join('/')}
-                    </Badge>
+                    <Tooltip openOnClick={false}>
+                      <TooltipTrigger asChild>
+                        <Badge variant="outline" className="text-xs font-mono whitespace-nowrap">
+                          {currentMirrorInfo.remote_url
+                            .replace(/^https?:\/\//, '')
+                            .split('/')
+                            .slice(-2)
+                            .join('/')}
+                        </Badge>
+                      </TooltipTrigger>
+                      <TooltipContent className="max-w-sm break-words">
+                        {currentMirrorInfo.remote_url}
+                      </TooltipContent>
+                    </Tooltip>
                   </div>
                 )}
                 {currentMirrorInfo?.remote_url && (

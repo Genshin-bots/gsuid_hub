@@ -9,6 +9,7 @@ import { useState } from 'react';
 import { format } from 'date-fns';
 
 import { Calendar } from '@/components/ui/calendar';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 
 import { cn } from '@/lib/utils';
 
@@ -285,51 +286,80 @@ export function MetricDayCalendar({
 
                 {showPrimary &&
                   (isSub ? (
-                    <span
-                      className={cn(
-                        'tabular-nums font-medium truncate max-w-full px-0.5',
+                    <Tooltip openOnClick={false}>
+                      <TooltipTrigger asChild>
+                        <span
+                          className={cn(
+                            'tabular-nums font-medium truncate max-w-full px-0.5',
 
-                        viewMode === 'both' ? 'text-[0.66rem]' : 'text-[0.74rem]',
+                            viewMode === 'both' ? 'text-[0.66rem]' : 'text-[0.74rem]',
 
-                        isSelected ? 'text-primary-foreground/90' : 'text-muted-foreground',
-                      )}
-                      title={String(value)}
-                    >
-                      {formatMetric(value)}
-                    </span>
+                            isSelected ? 'text-primary-foreground/90' : 'text-muted-foreground',
+                          )}
+                        >
+                          {formatMetric(value)}
+                        </span>
+                      </TooltipTrigger>
+                      <TooltipContent>{String(value)}</TooltipContent>
+                    </Tooltip>
+                  ) : (
+                    <Tooltip openOnClick={false}>
+                      <TooltipTrigger asChild>
+                        <span
+                          className={cn(
+                            'tabular-nums font-semibold truncate max-w-full px-1.5 py-0.5 rounded-md leading-none text-[0.68rem]',
+
+                            isSelected
+                              ? 'bg-primary-foreground/15 text-primary-foreground ring-1 ring-inset ring-primary-foreground/25'
+                              : 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 ring-1 ring-inset ring-emerald-500/20',
+                          )}
+                        >
+                          {formatMetric(value)}
+                        </span>
+                      </TooltipTrigger>
+                      <TooltipContent>{String(value)}</TooltipContent>
+                    </Tooltip>
+                  ))}
+
+                {showSecondary &&
+                  (subValue !== undefined ? (
+                    <Tooltip openOnClick={false}>
+                      <TooltipTrigger asChild>
+                        <span
+                          className={cn(
+                            'tabular-nums font-semibold truncate max-w-full px-1.5 py-0.5 rounded-md leading-none',
+
+                            viewMode === 'both' ? 'text-[0.62rem]' : 'text-[0.72rem]',
+
+                            isSelected
+                              ? 'bg-primary-foreground/15 text-primary-foreground ring-1 ring-inset ring-primary-foreground/25'
+                              : hasSubData
+                                ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 ring-1 ring-inset ring-emerald-500/20'
+                                : 'text-muted-foreground/60',
+                          )}
+                        >
+                          {formatSubMetric!(subValue)}
+                        </span>
+                      </TooltipTrigger>
+                      <TooltipContent>{String(subValue)}</TooltipContent>
+                    </Tooltip>
                   ) : (
                     <span
                       className={cn(
-                        'tabular-nums font-semibold truncate max-w-full px-1.5 py-0.5 rounded-md leading-none text-[0.68rem]',
+                        'tabular-nums font-semibold truncate max-w-full px-1.5 py-0.5 rounded-md leading-none',
+
+                        viewMode === 'both' ? 'text-[0.62rem]' : 'text-[0.72rem]',
 
                         isSelected
                           ? 'bg-primary-foreground/15 text-primary-foreground ring-1 ring-inset ring-primary-foreground/25'
-                          : 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 ring-1 ring-inset ring-emerald-500/20',
+                          : hasSubData
+                            ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 ring-1 ring-inset ring-emerald-500/20'
+                            : 'text-muted-foreground/60',
                       )}
-                      title={String(value)}
                     >
-                      {formatMetric(value)}
+                      {formatSubMetric!(0)}
                     </span>
                   ))}
-
-                {showSecondary && (
-                  <span
-                    className={cn(
-                      'tabular-nums font-semibold truncate max-w-full px-1.5 py-0.5 rounded-md leading-none',
-
-                      viewMode === 'both' ? 'text-[0.62rem]' : 'text-[0.72rem]',
-
-                      isSelected
-                        ? 'bg-primary-foreground/15 text-primary-foreground ring-1 ring-inset ring-primary-foreground/25'
-                        : hasSubData
-                          ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 ring-1 ring-inset ring-emerald-500/20'
-                          : 'text-muted-foreground/60',
-                    )}
-                    title={subValue !== undefined ? String(subValue) : undefined}
-                  >
-                    {formatSubMetric!(subValue ?? 0)}
-                  </span>
-                )}
               </div>
             );
           },

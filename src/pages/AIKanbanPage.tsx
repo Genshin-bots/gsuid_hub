@@ -99,6 +99,8 @@ import {
 import { Switch } from '@/components/ui/switch';
 import { Tabs, TabsContent } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { TruncatedText } from '@/components/ui/truncated-text';
 import { TabButtonGroup, tabToolbarControlClass } from '@/components/ui/TabButtonGroup';
 import StateStoreViewer, { type StateStoreViewerHandle } from '@/components/StateStoreViewer';
 import {
@@ -421,17 +423,21 @@ const KanbanBoardCard = memo(function KanbanBoardCard({
               {task.status}
             </Badge>
             {trigger && (
-              <Badge
-                variant="outline"
-                className={cn(
-                  'max-w-full gap-1 px-1.5 py-0 text-[10px]',
-                  trigger.automated && 'border-primary/40 text-primary',
-                )}
-                title={trigger.title}
-              >
-                <trigger.icon className="h-3 w-3 shrink-0" />
-                <span className="truncate">{t(trigger.labelKey)}</span>
-              </Badge>
+              <Tooltip openOnClick={false}>
+                <TooltipTrigger asChild>
+                  <Badge
+                    variant="outline"
+                    className={cn(
+                      'max-w-full gap-1 px-1.5 py-0 text-[10px]',
+                      trigger.automated && 'border-primary/40 text-primary',
+                    )}
+                  >
+                    <trigger.icon className="h-3 w-3 shrink-0" />
+                    <span className="truncate">{t(trigger.labelKey)}</span>
+                  </Badge>
+                </TooltipTrigger>
+                <TooltipContent>{trigger.title}</TooltipContent>
+              </Tooltip>
             )}
             {task.kind === 'root' && task.subtask_count > 0 && (
               <Badge variant="secondary" className="px-1.5 py-0 text-[10px]">
@@ -630,21 +636,27 @@ function KanbanColumn({
             {cards.length}
           </Badge>
         </div>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          title={t('aiKanban.bulkDelete.columnButton')}
-          aria-label={t('aiKanban.bulkDelete.columnButton')}
-          disabled={isBulkDeleting || rawCount === 0}
-          onClick={(event) => {
-            event.stopPropagation();
-            onBulkDelete();
-          }}
-          className="h-7 w-7 shrink-0 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-        >
-          <Trash2 className="h-3.5 w-3.5" />
-        </Button>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <span className="inline-flex shrink-0">
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                aria-label={t('aiKanban.bulkDelete.columnButton')}
+                disabled={isBulkDeleting || rawCount === 0}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onBulkDelete();
+                }}
+                className="h-7 w-7 shrink-0 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+              </Button>
+            </span>
+          </TooltipTrigger>
+          <TooltipContent>{t('aiKanban.bulkDelete.columnButton')}</TooltipContent>
+        </Tooltip>
       </div>
       <div ref={parentRef} className="min-h-0 flex-1 overflow-y-auto pr-1">
         {isInitialLoading ? (
@@ -1755,28 +1767,39 @@ export default function AIKanbanPage() {
                         </Label>
                         {detailSourceTrigger ? (
                           <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-                            <Badge
-                              variant="outline"
-                              className={cn(
-                                'max-w-full gap-1 px-1.5 py-0 text-[11px]',
-                                detailSourceTrigger.automated && 'border-primary/40 text-primary',
-                              )}
-                              title={detailSourceTrigger.title}
-                            >
-                              <detailSourceTrigger.icon className="h-3 w-3 shrink-0" />
-                              <span className="truncate">{t(detailSourceTrigger.labelKey)}</span>
-                            </Badge>
+                            <Tooltip openOnClick={false}>
+                              <TooltipTrigger asChild>
+                                <Badge
+                                  variant="outline"
+                                  className={cn(
+                                    'max-w-full gap-1 px-1.5 py-0 text-[11px]',
+                                    detailSourceTrigger.automated &&
+                                      'border-primary/40 text-primary',
+                                  )}
+                                >
+                                  <detailSourceTrigger.icon className="h-3 w-3 shrink-0" />
+                                  <span className="truncate">
+                                    {t(detailSourceTrigger.labelKey)}
+                                  </span>
+                                </Badge>
+                              </TooltipTrigger>
+                              <TooltipContent>{detailSourceTrigger.title}</TooltipContent>
+                            </Tooltip>
                           </div>
                         ) : detailTrigger ? (
                           <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-                            <Badge
-                              variant="outline"
-                              className="max-w-full gap-1 border-primary/40 px-1.5 py-0 text-[11px] text-primary"
-                              title={detailTrigger.title}
-                            >
-                              <detailTrigger.icon className="h-3 w-3 shrink-0" />
-                              <span className="truncate">{t(detailTrigger.labelKey)}</span>
-                            </Badge>
+                            <Tooltip openOnClick={false}>
+                              <TooltipTrigger asChild>
+                                <Badge
+                                  variant="outline"
+                                  className="max-w-full gap-1 border-primary/40 px-1.5 py-0 text-[11px] text-primary"
+                                >
+                                  <detailTrigger.icon className="h-3 w-3 shrink-0" />
+                                  <span className="truncate">{t(detailTrigger.labelKey)}</span>
+                                </Badge>
+                              </TooltipTrigger>
+                              <TooltipContent>{detailTrigger.title}</TooltipContent>
+                            </Tooltip>
                           </div>
                         ) : (
                           <p className="text-sm text-muted-foreground">
@@ -1784,28 +1807,28 @@ export default function AIKanbanPage() {
                           </p>
                         )}
                         {detail.task.trigger_actor && (
-                          <p
-                            className="mt-1 truncate text-xs text-muted-foreground"
-                            title={detail.task.trigger_actor}
-                          >
-                            {t('aiKanban.fields.triggerActor')}: {detail.task.trigger_actor}
-                          </p>
+                          <Tooltip openOnClick={false}>
+                            <TooltipTrigger asChild>
+                              <p className="mt-1 truncate text-xs text-muted-foreground">
+                                {t('aiKanban.fields.triggerActor')}: {detail.task.trigger_actor}
+                              </p>
+                            </TooltipTrigger>
+                            <TooltipContent className="max-w-sm break-words">
+                              {detail.task.trigger_actor}
+                            </TooltipContent>
+                          </Tooltip>
                         )}
                         {detail.task.trigger_ref && (
-                          <p
-                            className="mt-0.5 truncate font-mono text-[10px] text-muted-foreground"
-                            title={detail.task.trigger_ref}
-                          >
-                            {detail.task.trigger_ref}
-                          </p>
+                          <TruncatedText
+                            text={detail.task.trigger_ref}
+                            className="mt-0.5 font-mono text-[10px] text-muted-foreground"
+                          />
                         )}
                         {detail.task.recurring_trigger && (
-                          <p
-                            className="mt-0.5 truncate font-mono text-[10px] text-muted-foreground"
-                            title={detail.task.recurring_trigger}
-                          >
-                            {detail.task.recurring_trigger}
-                          </p>
+                          <TruncatedText
+                            text={detail.task.recurring_trigger}
+                            className="mt-0.5 font-mono text-[10px] text-muted-foreground"
+                          />
                         )}
                       </div>
                     </CardContent>

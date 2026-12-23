@@ -4,6 +4,7 @@ import { cn, copyTextToClipboard } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { Check, ChevronDown, Copy, X } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
 
@@ -244,18 +245,24 @@ export function InputWithDropdown({
                 </Button>
               )}
               {showClearValueAction && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  className="h-8 w-8 shrink-0 text-muted-foreground hover:text-destructive"
-                  disabled={!safeValue.trim()}
-                  onClick={handleClearValue}
-                  aria-label={resolvedClearValueLabel}
-                  title={resolvedClearValueLabel}
-                >
-                  <X className="h-3.5 w-3.5" />
-                </Button>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <span className="inline-flex shrink-0">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="h-8 w-8 shrink-0 text-muted-foreground hover:text-destructive"
+                        disabled={!safeValue.trim()}
+                        onClick={handleClearValue}
+                        aria-label={resolvedClearValueLabel}
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </Button>
+                    </span>
+                  </TooltipTrigger>
+                  <TooltipContent>{resolvedClearValueLabel}</TooltipContent>
+                </Tooltip>
               )}
             </div>
           )}

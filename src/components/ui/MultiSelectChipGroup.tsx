@@ -1,5 +1,6 @@
 import * as React from 'react';
 import { cn } from '@/lib/utils';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 
 export interface ChipOption {
   value: string;
@@ -122,22 +123,21 @@ export function ChipGroup({
             ? value.indexOf(option.value) + 1
             : 0;
 
-        return (
+        const tooltipText =
+          option.disabled && !isSelected
+            ? option.label
+            : option.conflict || isConflict
+              ? option.label
+              : orderIndex > 0
+                ? `#${orderIndex}`
+                : undefined;
+
+        const button = (
           <button
-            key={option.value}
             type="button"
             onClick={() => toggleOption(option.value)}
             disabled={isHardDisabled}
             aria-disabled={option.disabled || disabled || undefined}
-            title={
-              option.disabled && !isSelected
-                ? option.label
-                : option.conflict || isConflict
-                  ? option.label
-                  : orderIndex > 0
-                    ? `#${orderIndex}`
-                    : undefined
-            }
             className={cn(
               'p-2.5 rounded-lg border-2 transition-all flex min-w-0 sm:min-w-auto items-center gap-2',
               'active:scale-[0.98]',
@@ -211,6 +211,23 @@ export function ChipGroup({
               </span>
             )}
           </button>
+        );
+
+        if (!tooltipText) {
+          return <React.Fragment key={option.value}>{button}</React.Fragment>;
+        }
+
+        return (
+          <Tooltip key={option.value}>
+            <TooltipTrigger asChild>
+              {isHardDisabled ? (
+                <span className="inline-flex min-w-0 max-w-full">{button}</span>
+              ) : (
+                button
+              )}
+            </TooltipTrigger>
+            <TooltipContent>{tooltipText}</TooltipContent>
+          </Tooltip>
         );
       })}
     </div>

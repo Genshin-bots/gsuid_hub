@@ -48,6 +48,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { LabelWithHelp } from '@/components/ui/label-with-help';
 import { TargetAvatar } from '@/components/ui/target-avatar';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import {
   Select,
   SelectContent,
@@ -967,17 +968,23 @@ export default function BatchPushPage() {
                             >
                               {badgeText}
                             </Badge>
-                            <span
-                              className={
-                                isMacro
-                                  ? 'truncate flex-1 font-semibold text-primary'
-                                  : 'truncate flex-1'
-                              }
-                              title={it.name ? `${it.name} · ${it.label}` : it.label}
-                            >
-                              {it.name && <span className="font-medium">{it.name} · </span>}
-                              {it.label}
-                            </span>
+                            <Tooltip openOnClick={false}>
+                              <TooltipTrigger asChild>
+                                <span
+                                  className={
+                                    isMacro
+                                      ? 'truncate flex-1 font-semibold text-primary'
+                                      : 'truncate flex-1'
+                                  }
+                                >
+                                  {it.name && <span className="font-medium">{it.name} · </span>}
+                                  {it.label}
+                                </span>
+                              </TooltipTrigger>
+                              <TooltipContent className="max-w-sm break-words">
+                                {it.name ? `${it.name} · ${it.label}` : it.label}
+                              </TooltipContent>
+                            </Tooltip>
                             <span className="text-xs text-muted-foreground shrink-0 font-mono">
                               {it.value}
                             </span>

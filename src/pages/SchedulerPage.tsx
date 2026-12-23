@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { TruncatedText } from '@/components/ui/truncated-text';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import {
   Table,
   TableBody,
@@ -345,28 +346,44 @@ export default function SchedulerPage() {
                         className="flex items-center justify-end gap-1"
                         onClick={(e) => e.stopPropagation()}
                       >
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => toggleTaskStatus(task.id)}
-                          title={
-                            task.status === 'running' ? t('scheduler.pause') : t('scheduler.start')
-                          }
-                        >
-                          {task.status === 'running' ? (
-                            <Pause className="w-4 h-4" />
-                          ) : (
-                            <Play className="w-4 h-4" />
-                          )}
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => runTaskNow(task.id)}
-                          title={t('scheduler.runNow')}
-                        >
-                          <RefreshCw className="w-4 h-4" />
-                        </Button>
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => toggleTaskStatus(task.id)}
+                              aria-label={
+                                task.status === 'running'
+                                  ? t('scheduler.pause')
+                                  : t('scheduler.start')
+                              }
+                            >
+                              {task.status === 'running' ? (
+                                <Pause className="w-4 h-4" />
+                              ) : (
+                                <Play className="w-4 h-4" />
+                              )}
+                            </Button>
+                          </TooltipTrigger>
+                          <TooltipContent>
+                            {task.status === 'running'
+                              ? t('scheduler.pause')
+                              : t('scheduler.start')}
+                          </TooltipContent>
+                        </Tooltip>
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => runTaskNow(task.id)}
+                              aria-label={t('scheduler.runNow')}
+                            >
+                              <RefreshCw className="w-4 h-4" />
+                            </Button>
+                          </TooltipTrigger>
+                          <TooltipContent>{t('scheduler.runNow')}</TooltipContent>
+                        </Tooltip>
                       </div>
                     </TableCell>
                   </TableRow>

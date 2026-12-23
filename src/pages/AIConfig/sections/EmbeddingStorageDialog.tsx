@@ -33,6 +33,8 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { GlassAlert } from '@/components/ui/glass-alert';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { TruncatedText } from '@/components/ui/truncated-text';
 import {
   embeddingConfigApi,
   getApiErrorMessage,
@@ -679,12 +681,10 @@ export function EmbeddingStorageDialog({ open, onOpenChange, t }: EmbeddingStora
                                 </span>
                                 {renderCollectionBadge(col)}
                               </div>
-                              <p
-                                className="text-[11px] text-muted-foreground truncate"
-                                title={col.reason}
-                              >
-                                {col.reason}
-                              </p>
+                              <TruncatedText
+                                text={col.reason}
+                                className="text-[11px] text-muted-foreground"
+                              />
                             </div>
                             <div className="space-y-1 min-w-0">
                               <div className="flex flex-wrap items-center gap-1">
@@ -702,25 +702,30 @@ export function EmbeddingStorageDialog({ open, onOpenChange, t }: EmbeddingStora
                               {vectorEntries.length > 0 ? (
                                 <div className="space-y-0.5 text-[11px] font-mono text-muted-foreground leading-tight">
                                   {vectorEntries.map(([vecName, dim]) => (
-                                    <p
-                                      key={vecName}
-                                      className="truncate"
-                                      title={`${vecName}:${dim}`}
-                                    >
-                                      {vecName}:{dim}
-                                    </p>
+                                    <TruncatedText key={vecName} text={`${vecName}:${dim}`} />
                                   ))}
                                 </div>
                               ) : (
                                 <p className="text-[11px] font-mono text-muted-foreground">—</p>
                               )}
                             </div>
-                            <div
-                              className="text-[11px] font-mono text-muted-foreground break-words leading-snug"
-                              title={col.recorded_fingerprint || col.recorded_model}
-                            >
-                              {col.recorded_model || t('aiConfig.vectorDb.storage.unrecordedModel')}
-                            </div>
+                            {col.recorded_fingerprint || col.recorded_model ? (
+                              <Tooltip openOnClick={false}>
+                                <TooltipTrigger asChild>
+                                  <div className="text-[11px] font-mono text-muted-foreground break-words leading-snug">
+                                    {col.recorded_model ||
+                                      t('aiConfig.vectorDb.storage.unrecordedModel')}
+                                  </div>
+                                </TooltipTrigger>
+                                <TooltipContent className="max-w-xs break-all">
+                                  {col.recorded_fingerprint || col.recorded_model}
+                                </TooltipContent>
+                              </Tooltip>
+                            ) : (
+                              <div className="text-[11px] font-mono text-muted-foreground break-words leading-snug">
+                                {t('aiConfig.vectorDb.storage.unrecordedModel')}
+                              </div>
+                            )}
                             <div className="text-xs tabular-nums md:text-right text-foreground/90">
                               {colSize > 0 ? formatBytes(colSize) : '—'}
                             </div>

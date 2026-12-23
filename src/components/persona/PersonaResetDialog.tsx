@@ -27,6 +27,7 @@ import { GlassAlert } from '@/components/ui/glass-alert';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { LabelWithHelp } from '@/components/ui/label-with-help';
+import { TruncatedText } from '@/components/ui/truncated-text';
 import {
   getApiErrorMessage,
   personaResetApi,
@@ -75,12 +76,8 @@ function ResetItemRow({ item, checked, onToggle }: ItemRowProps) {
         onCheckedChange={(value) => onToggle(item.key, value === true)}
       />
       <Label htmlFor={id} className="flex min-w-0 flex-1 cursor-pointer flex-col gap-0.5">
-        <span className="truncate text-sm font-medium" title={name}>
-          {name}
-        </span>
-        <span className="truncate text-xs font-normal text-muted-foreground" title={desc}>
-          {desc}
-        </span>
+        <TruncatedText text={name} className="text-sm font-medium" />
+        <TruncatedText text={desc} className="text-xs font-normal text-muted-foreground" />
       </Label>
       <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
         {t(`personaReset.units.${item.unit}`, { count: item.count })}

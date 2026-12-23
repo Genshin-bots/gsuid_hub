@@ -56,6 +56,7 @@ import {
 import { SplitButton } from '@/components/ui/split-button';
 import { TabButtonGroup } from '@/components/ui/TabButtonGroup';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { TruncatedText } from '@/components/ui/truncated-text';
 import { useThemeMisc } from '@/contexts/ThemeContext';
 import { resolveKindTitle } from '@/lib/aiTaskKinds';
 import type { AITaskGraphHubNode, AITaskGraphPos, AllConfigItem } from '@/lib/api';
@@ -1839,14 +1840,20 @@ export function TaskRoutingGraphSection({
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/30 bg-destructive/10 px-3 sm:px-4 py-1.5 text-xs text-destructive">
             <span className="inline-flex items-center gap-1.5 min-w-0">
               <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
-              <span
-                className="truncate"
-                title={invalidConfigHubs.missingPrimary.map((item) => item.primary).join(', ')}
-              >
-                {t('aiConfig.starGraph.missingPrimaryBanner', {
-                  names: invalidConfigHubs.missingPrimary.map((item) => item.primary).join('、'),
-                })}
-              </span>
+              <Tooltip openOnClick={false}>
+                <TooltipTrigger asChild>
+                  <span className="truncate">
+                    {t('aiConfig.starGraph.missingPrimaryBanner', {
+                      names: invalidConfigHubs.missingPrimary
+                        .map((item) => item.primary)
+                        .join('、'),
+                    })}
+                  </span>
+                </TooltipTrigger>
+                <TooltipContent className="max-w-sm break-words">
+                  {invalidConfigHubs.missingPrimary.map((item) => item.primary).join(', ')}
+                </TooltipContent>
+              </Tooltip>
             </span>
             <div className="flex items-center gap-1.5 shrink-0">
               <Button
@@ -1882,16 +1889,20 @@ export function TaskRoutingGraphSection({
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/30 bg-amber-500/10 px-3 sm:px-4 py-1.5 text-xs text-amber-700 dark:text-amber-300">
             <span className="inline-flex items-center gap-1.5 min-w-0">
               <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
-              <span
-                className="truncate"
-                title={invalidConfigHubs.missingSecondary.map((item) => item.secondary).join(', ')}
-              >
-                {t('aiConfig.starGraph.missingSecondaryBanner', {
-                  names: invalidConfigHubs.missingSecondary
-                    .map((item) => item.secondary)
-                    .join('、'),
-                })}
-              </span>
+              <Tooltip openOnClick={false}>
+                <TooltipTrigger asChild>
+                  <span className="truncate">
+                    {t('aiConfig.starGraph.missingSecondaryBanner', {
+                      names: invalidConfigHubs.missingSecondary
+                        .map((item) => item.secondary)
+                        .join('、'),
+                    })}
+                  </span>
+                </TooltipTrigger>
+                <TooltipContent className="max-w-sm break-words">
+                  {invalidConfigHubs.missingSecondary.map((item) => item.secondary).join(', ')}
+                </TooltipContent>
+              </Tooltip>
             </span>
             <div className="flex items-center gap-1.5 shrink-0">
               <Button
@@ -2176,9 +2187,10 @@ export function TaskRoutingGraphSection({
                               size={16}
                             />
                             <div className="min-w-0 flex-1">
-                              <p className="truncate text-sm font-medium" title={cfg.config_name}>
-                                {cfg.config_name}
-                              </p>
+                              <TruncatedText
+                                text={cfg.config_name}
+                                className="text-sm font-medium"
+                              />
                               <div className="mt-0.5 flex min-w-0 items-center gap-1.5">
                                 <span className="inline-flex shrink-0 items-center gap-1 text-[10px] text-muted-foreground">
                                   <ProviderBrandIcon
@@ -2188,12 +2200,10 @@ export function TaskRoutingGraphSection({
                                   />
                                   {getProviderLabel(cfg.provider)}
                                 </span>
-                                <span
-                                  className="truncate text-[10px] text-muted-foreground"
-                                  title={cfg.model_name}
-                                >
-                                  {cfg.model_name}
-                                </span>
+                                <TruncatedText
+                                  text={cfg.model_name}
+                                  className="text-[10px] text-muted-foreground"
+                                />
                               </div>
                             </div>
                             {inGraph && (

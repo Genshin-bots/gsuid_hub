@@ -334,21 +334,33 @@ export default function Login() {
           )}
         >
           <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <button
-                type="button"
-                className="inline-flex h-full items-center gap-1.5 rounded-l-full px-4 text-sm font-medium text-card-foreground transition-colors hover:bg-foreground/[0.06] focus-visible:outline-none focus-visible:bg-foreground/[0.06]"
-                title={t('common.selectLanguage')}
-              >
-                {(() => {
-                  const currentLanguage = availableLanguages.find((lang) => lang.code === language);
-                  return currentLanguage ? <LanguageFlag code={currentLanguage.flagCode} /> : null;
-                })()}
-                <span className="text-xs font-medium">
-                  {availableLanguages.find((lang) => lang.code === language)?.shortName ?? language}
+            <Tooltip openOnClick={false}>
+              <TooltipTrigger asChild>
+                <span className="inline-flex h-full">
+                  <DropdownMenuTrigger asChild>
+                    <button
+                      type="button"
+                      aria-label={t('common.selectLanguage')}
+                      className="inline-flex h-full items-center gap-1.5 rounded-l-full px-4 text-sm font-medium text-card-foreground transition-colors hover:bg-foreground/[0.06] focus-visible:outline-none focus-visible:bg-foreground/[0.06]"
+                    >
+                      {(() => {
+                        const currentLanguage = availableLanguages.find(
+                          (lang) => lang.code === language,
+                        );
+                        return currentLanguage ? (
+                          <LanguageFlag code={currentLanguage.flagCode} />
+                        ) : null;
+                      })()}
+                      <span className="text-xs font-medium">
+                        {availableLanguages.find((lang) => lang.code === language)?.shortName ??
+                          language}
+                      </span>
+                    </button>
+                  </DropdownMenuTrigger>
                 </span>
-              </button>
-            </DropdownMenuTrigger>
+              </TooltipTrigger>
+              <TooltipContent>{t('common.selectLanguage')}</TooltipContent>
+            </Tooltip>
             <DropdownMenuContent align="center">
               {availableLanguages.map((lang) => (
                 <DropdownMenuItem
@@ -365,14 +377,19 @@ export default function Login() {
 
           <div className="h-4 w-px shrink-0 bg-border/50" aria-hidden />
 
-          <button
-            type="button"
-            className="inline-flex h-full w-9 items-center justify-center rounded-r-full text-card-foreground transition-colors hover:bg-foreground/[0.06] focus-visible:outline-none focus-visible:bg-foreground/[0.06]"
-            onClick={() => setShowSettings(true)}
-            title={t('login.settingsApiHost')}
-          >
-            <Settings className="h-4 w-4" />
-          </button>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <button
+                type="button"
+                className="inline-flex h-full w-9 items-center justify-center rounded-r-full text-card-foreground transition-colors hover:bg-foreground/[0.06] focus-visible:outline-none focus-visible:bg-foreground/[0.06]"
+                onClick={() => setShowSettings(true)}
+                aria-label={t('login.settingsApiHost')}
+              >
+                <Settings className="h-4 w-4" />
+              </button>
+            </TooltipTrigger>
+            <TooltipContent>{t('login.settingsApiHost')}</TooltipContent>
+          </Tooltip>
         </div>
 
         <Card

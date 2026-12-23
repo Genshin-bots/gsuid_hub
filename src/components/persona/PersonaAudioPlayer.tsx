@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Slider } from '@/components/ui/slider';
+import { TruncatedText } from '@/components/ui/truncated-text';
 import { cn } from '@/lib/utils';
 
 const WAVEFORM_BAR_COUNT = 44;
@@ -381,9 +382,7 @@ export function PersonaAudioPlayer({
           )}
         </div>
         {formatHint && (
-          <span className="truncate text-[11px] text-muted-foreground/80" title={formatHint}>
-            {formatHint}
-          </span>
+          <TruncatedText text={formatHint} className="text-[11px] text-muted-foreground/80" />
         )}
       </div>
     </div>

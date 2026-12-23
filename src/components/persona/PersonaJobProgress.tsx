@@ -14,6 +14,8 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { GlassAlert } from '@/components/ui/glass-alert';
 import { Progress } from '@/components/ui/progress';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { TruncatedText } from '@/components/ui/truncated-text';
 import type { PersonaJobStep, PersonaJobStepStatus, PersonaJobView } from '@/lib/api';
 import {
   countKeyLabel,
@@ -40,9 +42,7 @@ function StepRow({ step }: { step: PersonaJobStep }) {
     <li className={cn('flex flex-col gap-1.5', step.status === 'skipped' && 'opacity-60')}>
       <div className="flex min-w-0 items-center gap-2 text-sm">
         <Icon className={cn('h-4 w-4 shrink-0', className)} />
-        <span className="min-w-0 flex-1 truncate" title={name}>
-          {name}
-        </span>
+        <TruncatedText text={name} className="flex-1" />
         {step.total > 0 && (
           <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
             {step.done} / {step.total}
@@ -127,18 +127,21 @@ export function PersonaJobProgress({ job, onRetry, onResume, resuming }: Persona
               <ul className="grid grid-cols-1 gap-x-4 gap-y-0.5 sm:grid-cols-2">
                 {counts.map(([key, value]) => (
                   <li key={key} className="flex min-w-0 items-center gap-2">
-                    <span className="min-w-0 flex-1 truncate" title={countKeyLabel(t, key)}>
-                      {countKeyLabel(t, key)}
-                    </span>
+                    <TruncatedText text={countKeyLabel(t, key)} className="flex-1" />
                     <span className="shrink-0 tabular-nums">{value}</span>
                   </li>
                 ))}
               </ul>
             )}
             {job.backup_file && (
-              <span className="truncate" title={job.backup_file}>
-                {t('personaReset.backupFileSaved', { file: job.backup_file })}
-              </span>
+              <Tooltip openOnClick={false}>
+                <TooltipTrigger asChild>
+                  <span className="truncate">
+                    {t('personaReset.backupFileSaved', { file: job.backup_file })}
+                  </span>
+                </TooltipTrigger>
+                <TooltipContent className="max-w-sm break-words">{job.backup_file}</TooltipContent>
+              </Tooltip>
             )}
           </div>
         </GlassAlert>

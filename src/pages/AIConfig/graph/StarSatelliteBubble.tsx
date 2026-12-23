@@ -5,6 +5,7 @@ import { ModelBrandIcon } from '@/components/ui/model-brand-icon';
 import { PluginIcon } from '@/components/ui/plugin-icon';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { TruncatedText } from '@/components/ui/truncated-text';
 import {
   resolveKindTitle,
   resolveNodeSourceBadge,
@@ -408,9 +409,7 @@ export function StarSatelliteBubble({
         >
           <div className="space-y-1.5 min-w-0">
             <div className="flex items-center justify-between gap-2 min-w-0">
-              <span className="text-xs font-semibold truncate text-foreground" title={title}>
-                {title}
-              </span>
+              <TruncatedText text={title} className="text-xs font-semibold text-foreground" />
               {resolveNodeSourceBadge(kind, tr) ? (
                 <Badge variant="outline" className="h-4 px-1.5 text-[10px] shrink-0">
                   {resolveNodeSourceBadge(kind, tr)}

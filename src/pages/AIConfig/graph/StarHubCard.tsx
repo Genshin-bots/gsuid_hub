@@ -12,6 +12,7 @@ import {
 import { ModelBrandIcon, ProviderBrandIcon } from '@/components/ui/model-brand-icon';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { TruncatedText } from '@/components/ui/truncated-text';
 import type { AITaskGraphHubNode, AllConfigItem } from '@/lib/api';
 import { cn, formatTokens } from '@/lib/utils';
 import { formatUsageShare, type StarHubLayoutItem, type StarUsageMetric } from './starGraphModel';
@@ -191,20 +192,22 @@ export function StarHubCard({
                     </div>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-[6px] min-w-0">
-                        <span
-                          className="text-[12px] leading-[16px] font-semibold text-foreground truncate"
-                          title={rolePlaceholderTitle}
-                        >
-                          {rolePlaceholderTitle}
-                        </span>
+                        <TruncatedText
+                          text={rolePlaceholderTitle}
+                          className="text-[12px] leading-[16px] font-semibold text-foreground"
+                        />
                       </div>
-                      <p
-                        className="mt-[2px] text-[11px] text-primary/90 truncate"
-                        title={t('aiConfig.starGraph.clickToConfigure')}
-                      >
-                        {t('aiConfig.starGraph.clickToConfigure')} ·{' '}
-                        {t('aiConfig.starGraph.connectedCount', { count: connectedTaskCount })}
-                      </p>
+                      <Tooltip openOnClick={false}>
+                        <TooltipTrigger asChild>
+                          <p className="mt-[2px] text-[11px] text-primary/90 truncate">
+                            {t('aiConfig.starGraph.clickToConfigure')} ·{' '}
+                            {t('aiConfig.starGraph.connectedCount', { count: connectedTaskCount })}
+                          </p>
+                        </TooltipTrigger>
+                        <TooltipContent className="max-w-sm break-all">
+                          {t('aiConfig.starGraph.clickToConfigure')}
+                        </TooltipContent>
+                      </Tooltip>
                     </div>
                   </div>
                 ) : (
@@ -219,12 +222,10 @@ export function StarHubCard({
                       </div>
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-[6px] min-w-0">
-                          <span
-                            className="text-[14px] leading-[20px] font-semibold truncate text-foreground"
-                            title={primaryItem?.config_name ?? node.primary}
-                          >
-                            {primaryItem?.config_name ?? node.primary}
-                          </span>
+                          <TruncatedText
+                            text={primaryItem?.config_name ?? node.primary}
+                            className="text-[14px] leading-[20px] font-semibold text-foreground"
+                          />
                           {isHighDefault && (
                             <Badge
                               variant="outline"
@@ -250,9 +251,7 @@ export function StarHubCard({
                                 size={11}
                                 className="shrink-0"
                               />
-                              <span className="truncate" title={primaryItem.model_name}>
-                                {primaryItem.model_name}
-                              </span>
+                              <TruncatedText text={primaryItem.model_name} />
                             </>
                           ) : isMissingPrimary ? (
                             <span className="inline-flex items-center gap-[4px] text-destructive truncate">
@@ -260,9 +259,7 @@ export function StarHubCard({
                               {t('aiConfig.starGraph.configMissing')}
                             </span>
                           ) : (
-                            <span className="truncate" title={node.primary}>
-                              {node.primary}
-                            </span>
+                            <TruncatedText text={node.primary} />
                           )}
                         </div>
                       </div>
@@ -486,11 +483,18 @@ export function StarHubCard({
                     <div className="flex items-center justify-between gap-2 rounded-lg border border-amber-500/45 bg-amber-500/10 px-2 py-1.5 text-[11px] text-amber-700 dark:text-amber-300">
                       <span className="inline-flex min-w-0 items-center gap-1.5">
                         <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
-                        <span className="truncate" title={node.secondary}>
-                          {t('aiConfig.starGraph.missingSecondaryInPopover', {
-                            name: node.secondary,
-                          })}
-                        </span>
+                        <Tooltip openOnClick={false}>
+                          <TooltipTrigger asChild>
+                            <span className="truncate">
+                              {t('aiConfig.starGraph.missingSecondaryInPopover', {
+                                name: node.secondary,
+                              })}
+                            </span>
+                          </TooltipTrigger>
+                          <TooltipContent className="max-w-sm break-all">
+                            {node.secondary}
+                          </TooltipContent>
+                        </Tooltip>
                       </span>
                       <button
                         type="button"

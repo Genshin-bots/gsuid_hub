@@ -6,6 +6,7 @@ import { Card } from '@/components/ui/card';
 import { LabelWithHelp } from '@/components/ui/label-with-help';
 import { Switch } from '@/components/ui/switch';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { TruncatedText } from '@/components/ui/truncated-text';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { cn } from '@/lib/utils';
 import { isFieldModified, isNonEditableField } from '../classifyGroups';
@@ -61,10 +62,12 @@ export function FieldResetAction({
 
   return (
     <span className="inline-flex h-4 shrink-0 items-center gap-1">
-      <span
-        className="h-1.5 w-1.5 shrink-0 rounded-full bg-primary"
-        title={t('frameworkConfig.progressive.modifiedBadge')}
-      />
+      <Tooltip openOnClick={false}>
+        <TooltipTrigger asChild>
+          <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-primary" />
+        </TooltipTrigger>
+        <TooltipContent side="top">{t('frameworkConfig.progressive.modifiedBadge')}</TooltipContent>
+      </Tooltip>
       {onReset && (
         <Tooltip>
           <TooltipTrigger asChild>
@@ -133,11 +136,8 @@ export function ProgressiveSectionCard({
                 />
               </div>
             ) : (
-              <h2
-                className="min-w-0 truncate text-base font-semibold text-foreground"
-                title={title}
-              >
-                {title}
+              <h2 className="min-w-0 text-base font-semibold text-foreground">
+                <TruncatedText text={title} />
               </h2>
             )}
             {changedCount > 0 && (
@@ -176,12 +176,10 @@ export function ProgressiveSectionCard({
       </div>
 
       {masterSwitch && !masterSwitch.checked && masterSwitch.collapsedHint && (
-        <p
-          className="mt-1.5 truncate text-xs text-muted-foreground"
-          title={masterSwitch.collapsedHint}
-        >
-          {masterSwitch.collapsedHint}
-        </p>
+        <TruncatedText
+          text={masterSwitch.collapsedHint}
+          className="mt-1.5 text-xs text-muted-foreground"
+        />
       )}
 
       {isBodyVisible && (
@@ -233,12 +231,7 @@ export function FieldShell({
               />
             </div>
           ) : (
-            <span
-              className="min-w-0 truncate text-xs font-medium text-muted-foreground"
-              title={label}
-            >
-              {label}
-            </span>
+            <TruncatedText text={label} className="text-xs font-medium text-muted-foreground" />
           )}
           {badge}
         </div>
@@ -316,15 +309,13 @@ export function SwitchTile({
               />
             </div>
           ) : (
-            <span
+            <TruncatedText
+              text={label}
               className={cn(
-                'min-w-0 truncate text-sm font-medium',
+                'text-sm font-medium',
                 isWarnOn ? 'text-amber-700 dark:text-amber-300' : 'text-foreground',
               )}
-              title={label}
-            >
-              {label}
-            </span>
+            />
           )}
           {badge}
         </div>

@@ -1,7 +1,12 @@
-export { ConfigField } from './ConfigField';
+export { ConfigField, ConfigDividerHeading } from './ConfigField';
 export { ButtonConfigField } from './ButtonConfigField';
 export { SecretInput } from './SecretInput';
-export type { ConfigFieldType, ConfigValue, ConfigFieldDefinition } from './ConfigField';
+export type {
+  ConfigFieldType,
+  ConfigValue,
+  ConfigFieldDefinition,
+  ConfigDividerHeadingProps,
+} from './ConfigField';
 export { ConfigForm, ConfigGrid } from './ConfigForm';
 export type { ConfigFormData } from './ConfigForm';
 export { TagsInput } from './TagsInput';

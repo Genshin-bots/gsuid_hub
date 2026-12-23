@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { LabelWithHelp } from '@/components/ui/label-with-help';
 import { PluginGridSelector } from '@/components/plugins/PluginUsageBar';
 import { SearchableMenu } from '@/components/ui/searchable-menu';
@@ -285,6 +286,79 @@ export function CheckListField({
     else onChange(value.filter((n) => !scope.has(n)));
   };
 
+  const triggerTooltip = selectedLabels.length === 0 ? (placeholder ?? undefined) : summary;
+
+  const triggerButton = (
+    <Button
+      type="button"
+      variant="outline"
+      className="ui-field-trigger w-full justify-between gap-2 font-normal hover:text-foreground"
+    >
+      <span
+        ref={badgeBoxRef}
+        className="relative flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden"
+      >
+        {selectedLabels.length === 0 ? (
+          <span className="truncate text-left text-sm text-muted-foreground">
+            {placeholder ??
+              (isExclude
+                ? t('personaConfig.listExcludeAction')
+                : isAdd
+                  ? t('personaConfig.addModeAction')
+                  : t('personaConfig.listExpand', { count: 0 }))}
+          </span>
+        ) : (
+          <>
+            {selectedLabels.slice(0, shownBadgeCount).map(({ key, label }) => (
+              <Badge
+                key={key}
+                variant="secondary"
+                className="max-w-[10rem] shrink-0 truncate px-2 py-0 text-[11px] font-normal"
+              >
+                {label}
+              </Badge>
+            ))}
+            {hiddenBadgeCount > 0 && (
+              <Badge
+                variant="outline"
+                className="shrink-0 px-1.5 py-0 text-[10px] font-normal text-muted-foreground"
+              >
+                +{hiddenBadgeCount}
+              </Badge>
+            )}
+          </>
+        )}
+        {/* 量宽用：不参与布局，只测原始徽标宽度 */}
+        <span
+          ref={badgeGaugeRef}
+          aria-hidden
+          className="invisible pointer-events-none absolute left-0 top-0 flex w-max gap-1.5 whitespace-nowrap"
+        >
+          {selectedLabels.map(({ key, label }) => (
+            <Badge
+              key={`gauge-${key}`}
+              variant="secondary"
+              className="shrink-0 whitespace-nowrap px-2 py-0 text-[11px] font-normal"
+            >
+              {label}
+            </Badge>
+          ))}
+          {selectedLabels.length > 0 && (
+            <Badge
+              variant="outline"
+              className="shrink-0 whitespace-nowrap px-1.5 py-0 text-[10px] font-normal"
+            >
+              +{selectedLabels.length}
+            </Badge>
+          )}
+        </span>
+      </span>
+      <ChevronDown
+        className={cn('h-4 w-4 shrink-0 opacity-60 transition-transform', open && 'rotate-180')}
+      />
+    </Button>
+  );
+
   return (
     <div className="space-y-2">
       <div className="flex items-start justify-between gap-3">
@@ -326,80 +400,16 @@ export function CheckListField({
 
       {/* 收起态：已选项以徽标铺在 trigger 里，放不下就折成 +N */}
       <Popover open={open} onOpenChange={handleOpenChange}>
-        <PopoverTrigger asChild>
-          <Button
-            type="button"
-            variant="outline"
-            title={selectedLabels.length === 0 ? (placeholder ?? undefined) : summary}
-            className="ui-field-trigger w-full justify-between gap-2 font-normal hover:text-foreground"
-          >
-            <span
-              ref={badgeBoxRef}
-              className="relative flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden"
-            >
-              {selectedLabels.length === 0 ? (
-                <span className="truncate text-left text-sm text-muted-foreground">
-                  {placeholder ??
-                    (isExclude
-                      ? t('personaConfig.listExcludeAction')
-                      : isAdd
-                        ? t('personaConfig.addModeAction')
-                        : t('personaConfig.listExpand', { count: 0 }))}
-                </span>
-              ) : (
-                <>
-                  {selectedLabels.slice(0, shownBadgeCount).map(({ key, label }) => (
-                    <Badge
-                      key={key}
-                      variant="secondary"
-                      className="max-w-[10rem] shrink-0 truncate px-2 py-0 text-[11px] font-normal"
-                    >
-                      {label}
-                    </Badge>
-                  ))}
-                  {hiddenBadgeCount > 0 && (
-                    <Badge
-                      variant="outline"
-                      className="shrink-0 px-1.5 py-0 text-[10px] font-normal text-muted-foreground"
-                    >
-                      +{hiddenBadgeCount}
-                    </Badge>
-                  )}
-                </>
-              )}
-              {/* 量宽用：不参与布局，只测原始徽标宽度 */}
-              <span
-                ref={badgeGaugeRef}
-                aria-hidden
-                className="invisible pointer-events-none absolute left-0 top-0 flex w-max gap-1.5 whitespace-nowrap"
-              >
-                {selectedLabels.map(({ key, label }) => (
-                  <Badge
-                    key={`gauge-${key}`}
-                    variant="secondary"
-                    className="shrink-0 whitespace-nowrap px-2 py-0 text-[11px] font-normal"
-                  >
-                    {label}
-                  </Badge>
-                ))}
-                {selectedLabels.length > 0 && (
-                  <Badge
-                    variant="outline"
-                    className="shrink-0 whitespace-nowrap px-1.5 py-0 text-[10px] font-normal"
-                  >
-                    +{selectedLabels.length}
-                  </Badge>
-                )}
-              </span>
-            </span>
-            <ChevronDown
-              className={cn(
-                'h-4 w-4 shrink-0 opacity-60 transition-transform',
-                open && 'rotate-180',
-              )}
-            />
-          </Button>
-        </PopoverTrigger>
+        {triggerTooltip ? (
+          <Tooltip openOnClick={false}>
+            <PopoverTrigger asChild>
+              <TooltipTrigger asChild>{triggerButton}</TooltipTrigger>
+            </PopoverTrigger>
+            <TooltipContent className="max-w-xs break-words">{triggerTooltip}</TooltipContent>
+          </Tooltip>
+        ) : (
+          <PopoverTrigger asChild>{triggerButton}</PopoverTrigger>
+        )}
 
         <PopoverContent
           align="start"

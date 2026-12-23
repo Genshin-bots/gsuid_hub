@@ -288,16 +288,22 @@ function DayBlock({
           <span className="text-xs tabular-nums text-muted-foreground">
             {t('dashboard.itemCount', { count: rows })}
           </span>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="h-8 w-8 text-muted-foreground hover:text-foreground"
-            aria-label={t(expanded ? 'dashboard.collapseChart' : 'dashboard.expandChart')}
-            title={t(expanded ? 'dashboard.collapseChart' : 'dashboard.expandChart')}
-            onClick={() => onToggle(blockKey)}
-          >
-            {expanded ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
-          </Button>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-8 w-8 text-muted-foreground hover:text-foreground"
+                aria-label={t(expanded ? 'dashboard.collapseChart' : 'dashboard.expandChart')}
+                onClick={() => onToggle(blockKey)}
+              >
+                {expanded ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>
+              {t(expanded ? 'dashboard.collapseChart' : 'dashboard.expandChart')}
+            </TooltipContent>
+          </Tooltip>
         </div>
       }
     >

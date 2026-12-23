@@ -9,6 +9,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { tabToolbarControlClass, tabToolbarIconButtonClass } from '@/components/ui/TabButtonGroup';
 import { Input } from '@/components/ui/input';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { TruncatedText } from '@/components/ui/truncated-text';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
@@ -655,57 +656,82 @@ export function ScheduledTasksPanel({
                     >
                       <div className="flex items-center justify-end gap-1">
                         {task.status === 'pending' && (
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => handlePause(task)}
-                            title={t('aiScheduledTasks.pause')}
-                          >
-                            <Pause className="w-4 h-4" />
-                          </Button>
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                onClick={() => handlePause(task)}
+                                aria-label={t('aiScheduledTasks.pause')}
+                              >
+                                <Pause className="w-4 h-4" />
+                              </Button>
+                            </TooltipTrigger>
+                            <TooltipContent>{t('aiScheduledTasks.pause')}</TooltipContent>
+                          </Tooltip>
                         )}
                         {task.status === 'paused' && (
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => handleResume(task)}
-                            title={t('aiScheduledTasks.resume')}
-                          >
-                            <Play className="w-4 h-4" />
-                          </Button>
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                onClick={() => handleResume(task)}
+                                aria-label={t('aiScheduledTasks.resume')}
+                              >
+                                <Play className="w-4 h-4" />
+                              </Button>
+                            </TooltipTrigger>
+                            <TooltipContent>{t('aiScheduledTasks.resume')}</TooltipContent>
+                          </Tooltip>
                         )}
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => openEditDialog(task)}
-                          title={t('aiScheduledTasks.edit')}
-                        >
-                          <Edit className="w-4 h-4" />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => {
-                            setSelectedTask(task);
-                            setDeleteDialogOpen(true);
-                          }}
-                          title={t('aiScheduledTasks.delete')}
-                          className="text-orange-500 hover:text-orange-500"
-                        >
-                          <ArchiveX className="w-4 h-4" />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => {
-                            setSelectedTask(task);
-                            setHardDeleteDialogOpen(true);
-                          }}
-                          title={t('aiScheduledTasks.hardDelete')}
-                          className="text-destructive hover:text-destructive"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </Button>
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => openEditDialog(task)}
+                              aria-label={t('aiScheduledTasks.edit')}
+                            >
+                              <Edit className="w-4 h-4" />
+                            </Button>
+                          </TooltipTrigger>
+                          <TooltipContent>{t('aiScheduledTasks.edit')}</TooltipContent>
+                        </Tooltip>
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => {
+                                setSelectedTask(task);
+                                setDeleteDialogOpen(true);
+                              }}
+                              aria-label={t('aiScheduledTasks.delete')}
+                              className="text-orange-500 hover:text-orange-500"
+                            >
+                              <ArchiveX className="w-4 h-4" />
+                            </Button>
+                          </TooltipTrigger>
+                          <TooltipContent>{t('aiScheduledTasks.delete')}</TooltipContent>
+                        </Tooltip>
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => {
+                                setSelectedTask(task);
+                                setHardDeleteDialogOpen(true);
+                              }}
+                              aria-label={t('aiScheduledTasks.hardDelete')}
+                              className="text-destructive hover:text-destructive"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </Button>
+                          </TooltipTrigger>
+                          <TooltipContent>{t('aiScheduledTasks.hardDelete')}</TooltipContent>
+                        </Tooltip>
                       </div>
                     </TableCell>
                   </TableRow>

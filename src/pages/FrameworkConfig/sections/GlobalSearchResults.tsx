@@ -4,6 +4,7 @@ import { DynamicConfigPanel, type ConfigValue } from '@/components/config';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { TruncatedText } from '@/components/ui/truncated-text';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { pageStackClass } from '@/components/layout/PinnedPage';
 import type { PluginConfigItem } from '@/lib/api';
@@ -122,11 +123,8 @@ export function GlobalSearchResults({
               >
                 {getDomainLabel(bucket.domain)}
               </Badge>
-              <h3
-                className="min-w-0 truncate text-base font-semibold text-foreground"
-                title={bucket.groupName}
-              >
-                {bucket.groupName}
+              <h3 className="min-w-0 text-base font-semibold text-foreground">
+                <TruncatedText text={bucket.groupName} />
               </h3>
             </div>
 

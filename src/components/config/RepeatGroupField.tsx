@@ -3,6 +3,7 @@ import { Plus, RotateCcw, Trash2, ChevronRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
 import { configValuesEqual } from '@/lib/featureUtils';
 import { useLanguage } from '@/contexts/LanguageContext';
@@ -118,17 +119,21 @@ export function RepeatGroupField({
         </div>
         <div className="flex shrink-0 items-center gap-2">
           {canResetToDefault && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              className="h-8 w-8 text-muted-foreground"
-              onClick={() => onChange(fieldKey, defaultValue ?? [])}
-              aria-label={t('common.resetToDefault')}
-              title={t('common.resetToDefault')}
-            >
-              <RotateCcw className="h-4 w-4" />
-            </Button>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="h-8 w-8 text-muted-foreground"
+                  onClick={() => onChange(fieldKey, defaultValue ?? [])}
+                  aria-label={t('common.resetToDefault')}
+                >
+                  <RotateCcw className="h-4 w-4" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent side="top">{t('common.resetToDefault')}</TooltipContent>
+            </Tooltip>
           )}
           <Button
             type="button"

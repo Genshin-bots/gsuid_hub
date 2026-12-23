@@ -3,6 +3,8 @@ import { FileText, Image as ImageIcon, MessageSquare } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { TruncatedText } from '@/components/ui/truncated-text';
 import { cn } from '@/lib/utils';
 import type { MemoryEntity, MemoryEpisode, MemoryScope } from '@/lib/api';
 import { ConversationView, SpeakerAvatar } from './ConversationView';
@@ -72,18 +74,18 @@ export function EpisodeDetailView({
           <MemoryInfoSection title={t('aiMemory.detailTime')}>
             <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 text-xs">
               <dt className="whitespace-nowrap text-muted-foreground">{t('aiMemory.validAt')}</dt>
-              <dd
-                className="min-w-0 truncate text-right font-mono"
-                title={formatMemoryDate(episode.valid_at)}
-              >
-                {formatMemoryDate(episode.valid_at)}
+              <dd className="min-w-0">
+                <TruncatedText
+                  text={formatMemoryDate(episode.valid_at)}
+                  className="text-right font-mono"
+                />
               </dd>
               <dt className="whitespace-nowrap text-muted-foreground">{t('aiMemory.createdAt')}</dt>
-              <dd
-                className="min-w-0 truncate text-right font-mono"
-                title={formatMemoryDate(episode.created_at)}
-              >
-                {formatMemoryDate(episode.created_at)}
+              <dd className="min-w-0">
+                <TruncatedText
+                  text={formatMemoryDate(episode.created_at)}
+                  className="text-right font-mono"
+                />
               </dd>
             </dl>
           </MemoryInfoSection>
@@ -124,15 +126,11 @@ export function EpisodeDetailView({
                     >
                       <SpeakerAvatar speaker={speaker} size="sm" isSelf={isPerspective} />
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-sm font-medium" title={speaker.name}>
-                          {speaker.name}
-                        </span>
-                        <span
-                          className="block truncate font-mono text-[11px] text-muted-foreground"
-                          title={speaker.userId}
-                        >
-                          {speaker.userId}
-                        </span>
+                        <TruncatedText text={speaker.name} className="text-sm font-medium" />
+                        <TruncatedText
+                          text={speaker.userId}
+                          className="font-mono text-[11px] text-muted-foreground"
+                        />
                       </span>
                       <span className="shrink-0 text-[11px] text-muted-foreground">
                         {t('aiMemory.chatMessages', { count: speaker.messageCount })}
@@ -153,15 +151,18 @@ export function EpisodeDetailView({
             <MemoryInfoSection title={`${t('aiMemory.mentionedEntities')} (${mentioned.length})`}>
               <div className="flex flex-wrap gap-1.5">
                 {mentioned.map((entity) => (
-                  <button
-                    key={entity.id}
-                    type="button"
-                    onClick={() => onOpenEntity(entity.id)}
-                    title={entity.name}
-                    className="inline-flex max-w-full items-center rounded-full border border-border/50 bg-muted/30 px-2 py-0.5 text-xs transition-colors hover:bg-accent"
-                  >
-                    <span className="truncate">{entity.name}</span>
-                  </button>
+                  <Tooltip key={entity.id}>
+                    <TooltipTrigger asChild>
+                      <button
+                        type="button"
+                        onClick={() => onOpenEntity(entity.id)}
+                        className="inline-flex max-w-full items-center rounded-full border border-border/50 bg-muted/30 px-2 py-0.5 text-xs transition-colors hover:bg-accent"
+                      >
+                        <span className="truncate">{entity.name}</span>
+                      </button>
+                    </TooltipTrigger>
+                    <TooltipContent>{entity.name}</TooltipContent>
+                  </Tooltip>
                 ))}
               </div>
             </MemoryInfoSection>

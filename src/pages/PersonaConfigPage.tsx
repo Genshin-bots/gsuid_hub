@@ -33,6 +33,7 @@ import type { ConfigFormData, ConfigValue } from '@/components/config';
 import { CheckListField } from '@/components/config/CheckListField';
 import { LabelWithHelp } from '@/components/ui/label-with-help';
 import { Slider } from '@/components/ui/slider';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import {
   Dialog,
   DialogContent,
@@ -1685,108 +1686,131 @@ export default function PersonaConfigPage() {
           {/* === 区域1: 头像和基本信息 === */}
           <div className="flex items-center gap-3">
             {/* 头像 - 带红色主题边框 */}
-            <div
-              onClick={(e) => handleAvatarClick(e, persona)}
-              className={cn(
-                'w-14 h-14 rounded-xl flex items-center justify-center overflow-hidden shrink-0',
-                'cursor-pointer transition-all',
-                'ring-2 ring-primary/30 hover:ring-primary/60',
-                persona.has_avatar ? 'bg-transparent' : 'bg-primary/10',
-              )}
-              title={t('personaConfig.uploadAvatar')}
-            >
-              {persona.has_avatar ? (
-                <img
-                  src={avatarUrl}
-                  alt={persona.name}
-                  loading="lazy"
-                  decoding="async"
-                  className="w-full h-full object-cover"
-                  onError={(e) => {
-                    (e.target as HTMLImageElement).style.display = 'none';
-                  }}
-                />
-              ) : (
-                <Upload className="w-5 h-5 text-primary/60" />
-              )}
-            </div>
+            <Tooltip openOnClick={false}>
+              <TooltipTrigger asChild>
+                <div
+                  onClick={(e) => handleAvatarClick(e, persona)}
+                  className={cn(
+                    'w-14 h-14 rounded-xl flex items-center justify-center overflow-hidden shrink-0',
+                    'cursor-pointer transition-all',
+                    'ring-2 ring-primary/30 hover:ring-primary/60',
+                    persona.has_avatar ? 'bg-transparent' : 'bg-primary/10',
+                  )}
+                >
+                  {persona.has_avatar ? (
+                    <img
+                      src={avatarUrl}
+                      alt={persona.name}
+                      loading="lazy"
+                      decoding="async"
+                      className="w-full h-full object-cover"
+                      onError={(e) => {
+                        (e.target as HTMLImageElement).style.display = 'none';
+                      }}
+                    />
+                  ) : (
+                    <Upload className="w-5 h-5 text-primary/60" />
+                  )}
+                </div>
+              </TooltipTrigger>
+              <TooltipContent>{t('personaConfig.uploadAvatar')}</TooltipContent>
+            </Tooltip>
             {/* 名称和状态 */}
             <div className="flex-1 min-w-0">
               <div className="flex items-center justify-between gap-2">
                 <h3 className="font-semibold text-base truncate">{persona.name}</h3>
                 <div className="flex items-center shrink-0 gap-0.5">
                   {persona.managed === true && (
-                    <Badge
-                      variant="outline"
-                      className="theme-chip theme-chip-tint mr-1 text-xs font-normal text-sky-500 border-sky-500"
-                      title={t('personaConfig.managedHint')}
-                    >
-                      <Lock className="mr-1 h-3 w-3" />
-                      {t('personaConfig.managedBadge')}
-                    </Badge>
+                    <Tooltip openOnClick={false}>
+                      <TooltipTrigger asChild>
+                        <Badge
+                          variant="outline"
+                          className="theme-chip theme-chip-tint mr-1 text-xs font-normal text-sky-500 border-sky-500"
+                        >
+                          <Lock className="mr-1 h-3 w-3" />
+                          {t('personaConfig.managedBadge')}
+                        </Badge>
+                      </TooltipTrigger>
+                      <TooltipContent>{t('personaConfig.managedHint')}</TooltipContent>
+                    </Tooltip>
                   )}
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    onClick={(e) => handleCopyClick(e, persona.name)}
-                    className="h-7 w-7 text-muted-foreground hover:text-primary hover:bg-primary/10"
-                    disabled={isCopying === persona.name || isDeleting === persona.name}
-                    title={t('personaConfig.copyPersona')}
-                  >
-                    {isCopying === persona.name ? (
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                    ) : (
-                      <Copy className="h-4 w-4" />
-                    )}
-                  </Button>
+                  <Tooltip openOnClick={false}>
+                    <TooltipTrigger asChild>
+                      <span className="inline-flex">
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={(e) => handleCopyClick(e, persona.name)}
+                          className="h-7 w-7 text-muted-foreground hover:text-primary hover:bg-primary/10"
+                          disabled={isCopying === persona.name || isDeleting === persona.name}
+                          aria-label={t('personaConfig.copyPersona')}
+                        >
+                          {isCopying === persona.name ? (
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                          ) : (
+                            <Copy className="h-4 w-4" />
+                          )}
+                        </Button>
+                      </span>
+                    </TooltipTrigger>
+                    <TooltipContent>{t('personaConfig.copyPersona')}</TooltipContent>
+                  </Tooltip>
                   {persona.builtin !== true &&
                     persona.managed !== true &&
                     persona.name !== '早柚' && (
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        onClick={(e) => handleDeleteClick(e, persona.name)}
-                        className="h-7 w-7 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
-                        disabled={isDeleting === persona.name || isCopying === persona.name}
-                        title={t('personaConfig.deleteConfirm')}
-                      >
-                        {isDeleting === persona.name ? (
-                          <Loader2 className="h-4 w-4 animate-spin" />
-                        ) : (
-                          <Trash2 className="h-4 w-4" />
-                        )}
-                      </Button>
+                      <Tooltip openOnClick={false}>
+                        <TooltipTrigger asChild>
+                          <span className="inline-flex">
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={(e) => handleDeleteClick(e, persona.name)}
+                              className="h-7 w-7 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+                              disabled={isDeleting === persona.name || isCopying === persona.name}
+                              aria-label={t('personaConfig.deleteConfirm')}
+                            >
+                              {isDeleting === persona.name ? (
+                                <Loader2 className="h-4 w-4 animate-spin" />
+                              ) : (
+                                <Trash2 className="h-4 w-4" />
+                              )}
+                            </Button>
+                          </span>
+                        </TooltipTrigger>
+                        <TooltipContent>{t('personaConfig.deleteConfirm')}</TooltipContent>
+                      </Tooltip>
                     )}
                 </div>
               </div>
               {/* 状态行：巡检状态合并为单枚圆点徽章，间隔交给「定时巡检」模式按钮展示 */}
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mt-1">
                 {hb && (
-                  <Badge
-                    variant="outline"
-                    className={cn(CARD_BADGE, 'gap-1')}
-                    title={
-                      hb.job_registered
+                  <Tooltip openOnClick={false}>
+                    <TooltipTrigger asChild>
+                      <Badge variant="outline" className={cn(CARD_BADGE, 'gap-1')}>
+                        <span
+                          className={cn(
+                            'h-1.5 w-1.5 shrink-0 rounded-full',
+                            !hb.enabled
+                              ? 'bg-muted-foreground/50'
+                              : hb.job_registered
+                                ? 'bg-emerald-500'
+                                : 'bg-amber-500',
+                          )}
+                        />
+                        {hb.enabled
+                          ? hb.job_registered
+                            ? t('personaConfig.heartbeatEnabled')
+                            : `${t('personaConfig.heartbeatEnabled')} · ${t('personaConfig.jobMissing')}`
+                          : t('personaConfig.heartbeatDisabled')}
+                      </Badge>
+                    </TooltipTrigger>
+                    <TooltipContent>
+                      {hb.job_registered
                         ? t('personaConfig.jobRegistered')
-                        : t('personaConfig.jobMissing')
-                    }
-                  >
-                    <span
-                      className={cn(
-                        'h-1.5 w-1.5 shrink-0 rounded-full',
-                        !hb.enabled
-                          ? 'bg-muted-foreground/50'
-                          : hb.job_registered
-                            ? 'bg-emerald-500'
-                            : 'bg-amber-500',
-                      )}
-                    />
-                    {hb.enabled
-                      ? hb.job_registered
-                        ? t('personaConfig.heartbeatEnabled')
-                        : `${t('personaConfig.heartbeatEnabled')} · ${t('personaConfig.jobMissing')}`
-                      : t('personaConfig.heartbeatDisabled')}
-                  </Badge>
+                        : t('personaConfig.jobMissing')}
+                    </TooltipContent>
+                  </Tooltip>
                 )}
                 <span className="text-xs text-muted-foreground truncate min-w-0">
                   {t('personaConfig.personaPromptGroupLine', {
@@ -1954,14 +1978,11 @@ export default function PersonaConfigPage() {
               <div className="grid grid-cols-2 gap-2">
                 {AI_MODE_OPTIONS.map((mode) => {
                   const isSelected = aiModes.includes(mode.value);
-                  return (
+                  const modeButton = (
                     <button
-                      key={mode.value}
+                      key={persona.managed === true ? undefined : mode.value}
                       type="button"
                       disabled={persona.managed === true}
-                      title={
-                        persona.managed === true ? t('personaConfig.managedConfigHint') : undefined
-                      }
                       onClick={() => {
                         const newModes = isSelected
                           ? aiModes.filter((m) => m !== mode.value)
@@ -1969,7 +1990,7 @@ export default function PersonaConfigPage() {
                         handleAIModesChange(persona.name, newModes as AIMode[]);
                       }}
                       className={cn(
-                        'relative flex items-center gap-1.5 px-2.5 h-8 rounded-lg text-[11px] font-sans font-medium text-left transition-all border',
+                        'relative flex w-full items-center gap-1.5 px-2.5 h-8 rounded-lg text-[11px] font-sans font-medium text-left transition-all border',
                         'disabled:cursor-not-allowed disabled:opacity-60',
                         isSelected
                           ? 'bg-primary/15 text-primary border-primary/40 shadow-sm'
@@ -1987,17 +2008,19 @@ export default function PersonaConfigPage() {
                         </span>
                       )}
                       {mode.value === '命令补充' && isSelected && (
-                        <span
-                          title={t('personaConfig.asideBadgeHint')}
-                          className="shrink-0 text-[11px] font-medium text-primary/70"
-                        >
-                          {asideBadge(
-                            persona.config,
-                            persona.config?.aside_allow_tools
-                              ? t('personaConfig.asideToolsShort')
-                              : '',
-                          )}
-                        </span>
+                        <Tooltip openOnClick={false}>
+                          <TooltipTrigger asChild>
+                            <span className="shrink-0 text-[11px] font-medium text-primary/70">
+                              {asideBadge(
+                                persona.config,
+                                persona.config?.aside_allow_tools
+                                  ? t('personaConfig.asideToolsShort')
+                                  : '',
+                              )}
+                            </span>
+                          </TooltipTrigger>
+                          <TooltipContent>{t('personaConfig.asideBadgeHint')}</TooltipContent>
+                        </Tooltip>
                       )}
                       {mode.value === '自主行动' && isSelected && (
                         <span className="shrink-0 text-[11px] font-medium text-primary/70">
@@ -2015,6 +2038,17 @@ export default function PersonaConfigPage() {
                         )}
                     </button>
                   );
+                  if (persona.managed === true) {
+                    return (
+                      <Tooltip key={mode.value} openOnClick={false}>
+                        <TooltipTrigger asChild>
+                          <span className="flex min-w-0">{modeButton}</span>
+                        </TooltipTrigger>
+                        <TooltipContent>{t('personaConfig.managedConfigHint')}</TooltipContent>
+                      </Tooltip>
+                    );
+                  }
+                  return modeButton;
                 })}
               </div>
             </div>
@@ -2458,18 +2492,25 @@ export default function PersonaConfigPage() {
               {/* 顶栏合行：左（返回 + 人格信息）｜右（8 个子页签，宽屏同行省高度，窄屏自动折行横滑） */}
               <div className="glass-card flex flex-wrap items-center gap-x-3 gap-y-2.5 px-3 py-2.5 sm:px-4 sm:py-3">
                 <div className="order-1 flex min-w-0 shrink-0 items-center gap-2 sm:gap-2.5">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={closeInlineEditor}
-                    disabled={isSaving}
-                    className="h-9 shrink-0 gap-1.5"
-                    title={t('personaConfig.backToList')}
-                  >
-                    <ArrowLeft className="h-4 w-4" />
-                    <span className="hidden sm:inline">{t('personaConfig.backToList')}</span>
-                  </Button>
+                  <Tooltip openOnClick={false}>
+                    <TooltipTrigger asChild>
+                      <span className="inline-flex shrink-0">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={closeInlineEditor}
+                          disabled={isSaving}
+                          className="h-9 shrink-0 gap-1.5"
+                          aria-label={t('personaConfig.backToList')}
+                        >
+                          <ArrowLeft className="h-4 w-4" />
+                          <span className="hidden sm:inline">{t('personaConfig.backToList')}</span>
+                        </Button>
+                      </span>
+                    </TooltipTrigger>
+                    <TooltipContent>{t('personaConfig.backToList')}</TooltipContent>
+                  </Tooltip>
                   <div className="flex min-w-0 items-center gap-2">
                     <div className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full border border-primary/30 bg-primary/10">
                       {editingPersona.has_avatar ? (

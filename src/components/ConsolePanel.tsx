@@ -1,6 +1,7 @@
 import { useRef, memo, forwardRef, useEffect, useCallback, useLayoutEffect } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { StructuredDataViewer } from '@/components/StructuredDataViewer';
+import { TruncatedText } from '@/components/ui/truncated-text';
 import { isStructuredDataPreviewOpen } from '@/lib/structuredDataPreview';
 import { cn } from '@/lib/utils';
 
@@ -227,16 +228,15 @@ const LogRow = memo(
       <div ref={ref} data-index={dataIndex} style={style} className={LOG_ROW_CLASS}>
         <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 sm:contents">
           <span className={TIME_CELL_CLASS}>[{formatLogTime(log.timestamp)}]</span>
-          <span className={cn(BADGE_CELL_CLASS, badge.bg, badge.text)} title={badge.label}>
-            {badge.label}
-          </span>
+          <TruncatedText
+            text={badge.label}
+            className={cn(BADGE_CELL_CLASS, badge.bg, badge.text)}
+          />
           {pluginBadge ? (
-            <span
+            <TruncatedText
+              text={pluginBadge.label}
               className={cn(BADGE_CELL_CLASS, pluginBadge.bg, pluginBadge.text)}
-              title={pluginBadge.label}
-            >
-              {pluginBadge.label}
-            </span>
+            />
           ) : (
             // 桌面占位保持列宽；窄屏不占一行
             <span aria-hidden className="hidden font-mono text-xs leading-5 sm:inline">

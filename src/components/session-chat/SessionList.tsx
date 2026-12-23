@@ -25,6 +25,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { TabButtonGroup } from '@/components/ui/TabButtonGroup';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import {
   Select,
   SelectContent,
@@ -324,29 +325,38 @@ export function SessionList({
                   item.blacklisted && 'opacity-60',
                 )}
               >
-                <button
-                  type="button"
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    if (item.virtual && onOpenIdentitySettings) {
-                      onOpenIdentitySettings();
-                    } else {
-                      onViewInfo(item);
-                    }
-                  }}
-                  title={
-                    item.virtual
+                <Tooltip openOnClick={false}>
+                  <TooltipTrigger asChild>
+                    <button
+                      type="button"
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        if (item.virtual && onOpenIdentitySettings) {
+                          onOpenIdentitySettings();
+                        } else {
+                          onViewInfo(item);
+                        }
+                      }}
+                      aria-label={
+                        item.virtual
+                          ? t('sessionManagement.identitySettings')
+                          : t('sessionManagement.viewInfo')
+                      }
+                      className="shrink-0 rounded-full transition-opacity hover:opacity-80"
+                    >
+                      <SessionAvatar
+                        src={item.avatar}
+                        name={item.note || item.title}
+                        type={item.type}
+                      />
+                    </button>
+                  </TooltipTrigger>
+                  <TooltipContent>
+                    {item.virtual
                       ? t('sessionManagement.identitySettings')
-                      : t('sessionManagement.viewInfo')
-                  }
-                  className="shrink-0 rounded-full transition-opacity hover:opacity-80"
-                >
-                  <SessionAvatar
-                    src={item.avatar}
-                    name={item.note || item.title}
-                    type={item.type}
-                  />
-                </button>
+                      : t('sessionManagement.viewInfo')}
+                  </TooltipContent>
+                </Tooltip>
                 <span className="min-w-0 flex-1">
                   <span className="flex items-center gap-1">
                     {item.pinned && <Pin className="h-3 w-3 shrink-0 text-primary" />}

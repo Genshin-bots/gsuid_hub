@@ -43,6 +43,7 @@ import { ModelSelectDropdown } from '@/components/ui/model-select-dropdown';
 import { Label } from '@/components/ui/label';
 import { ChipGroup } from '@/components/ui/MultiSelectChipGroup';
 import { TabButtonGroup } from '@/components/ui/TabButtonGroup';
+import { TruncatedText } from '@/components/ui/truncated-text';
 import { ModelBrandIcon, ProviderBrandIcon } from '@/components/ui/model-brand-icon';
 import { getProviderLabel } from '@/lib/providerBrand';
 import { useLanguage } from '@/contexts/LanguageContext';
@@ -627,24 +628,20 @@ export function CreateConfigDialog(props: CreateConfigDialogProps) {
                 )}
                 <div className="min-w-0 flex-1 space-y-1">
                   <div className="flex items-center gap-1.5 min-w-0">
-                    <p
-                      className="text-xs font-semibold text-foreground truncate"
-                      title={activeSummaryName}
-                    >
-                      {activeSummaryName}
-                    </p>
+                    <TruncatedText
+                      text={activeSummaryName}
+                      className="text-xs font-semibold text-foreground"
+                    />
                     {showSummaryProviderBadge && (
                       <Badge variant="outline" className="h-4 px-1.5 text-[10px] shrink-0">
                         {providerBadgeLabel}
                       </Badge>
                     )}
                   </div>
-                  <p
-                    className="text-[11px] font-mono text-muted-foreground truncate"
-                    title={activeEndpoint}
-                  >
-                    {activeEndpoint}
-                  </p>
+                  <TruncatedText
+                    text={activeEndpoint}
+                    className="text-[11px] font-mono text-muted-foreground"
+                  />
                 </div>
               </div>
 
@@ -655,35 +652,26 @@ export function CreateConfigDialog(props: CreateConfigDialogProps) {
                   <span className="text-muted-foreground shrink-0">
                     {t('aiConfig.openaiConfig.configName')}
                   </span>
-                  <span
-                    className="font-medium truncate max-w-[140px]"
-                    title={configName || undefined}
-                  >
-                    {configName || '—'}
-                  </span>
+                  <TruncatedText text={configName || '—'} className="font-medium max-w-[140px]" />
                 </div>
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-muted-foreground shrink-0">
                     {t('aiConfig.serviceProvider.apiModel')}
                   </span>
-                  <span
-                    className="font-mono font-medium truncate max-w-[140px]"
-                    title={model || undefined}
-                  >
-                    {model || '—'}
-                  </span>
+                  <TruncatedText
+                    text={model || '—'}
+                    className="font-mono font-medium max-w-[140px]"
+                  />
                 </div>
                 {isVertex && (
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-muted-foreground shrink-0">
                       {t('aiConfig.serviceProvider.vertexAuthMode')}
                     </span>
-                    <span
-                      className="font-medium truncate max-w-[140px]"
-                      title={getVertexAuthModeLabel(t, vertexAuthMode)}
-                    >
-                      {getVertexAuthModeLabel(t, vertexAuthMode)}
-                    </span>
+                    <TruncatedText
+                      text={getVertexAuthModeLabel(t, vertexAuthMode)}
+                      className="font-medium max-w-[140px]"
+                    />
                   </div>
                 )}
                 {(!isVertex || vertexAuthMode !== 'service_account') && (
@@ -1043,9 +1031,7 @@ export function CreateConfigDialog(props: CreateConfigDialogProps) {
                           onClick={() => requestUnlock({ kind: 'unlock' })}
                           className="inline-flex h-10 max-w-full items-center gap-2 rounded-md border border-dashed border-border bg-muted/40 px-3.5 text-sm text-foreground transition-colors hover:border-primary/50 hover:bg-muted/60"
                         >
-                          <span className="font-mono text-xs truncate" title={activeEndpoint}>
-                            {activeEndpoint}
-                          </span>
+                          <TruncatedText text={activeEndpoint} className="font-mono text-xs" />
                           <Lock className="w-3.5 h-3.5 shrink-0 text-muted-foreground" />
                         </button>
                       ) : (

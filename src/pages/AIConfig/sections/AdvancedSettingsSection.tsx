@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Wrench } from 'lucide-react';
 import {
+  ConfigDividerHeading,
   ConfigField,
   pluginConfigItemToFieldDef,
   type ConfigFieldType,
@@ -103,40 +104,33 @@ export function AdvancedSettingsSection({
             <p>{t('plugins.noConfigItems')}</p>
           </div>
         ) : (
-          <div className="space-y-6">
+          <div className="space-y-2">
             {primaryGroups.map((group, idx) => (
-              <div
-                key={group.id}
-                className={idx > 0 ? 'border-t border-border/40 pt-5 space-y-3' : 'space-y-3'}
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="text-xs font-semibold tracking-wide text-muted-foreground">
-                    {t(group.labelKey)}
-                  </h3>
-                  {group.id === 'personaSafety' && hasFavorSwitch && (
-                    <Button variant="outline" size="sm" className="h-7 shrink-0 text-xs" asChild>
-                      <Link to="/ai-artifacts?tab=relationship">
-                        {t('aiConfig.relationshipSettings.openRuntime')}
-                      </Link>
-                    </Button>
-                  )}
-                </div>
+              <div key={group.id} className="space-y-3">
+                <ConfigDividerHeading
+                  title={t(group.labelKey)}
+                  className={idx === 0 ? 'pt-0 pb-1' : 'pt-8 pb-1'}
+                  actions={
+                    group.id === 'personaSafety' && hasFavorSwitch ? (
+                      <Button variant="outline" size="sm" className="h-7 shrink-0 text-xs" asChild>
+                        <Link to="/ai-artifacts?tab=relationship">
+                          {t('aiConfig.relationshipSettings.openRuntime')}
+                        </Link>
+                      </Button>
+                    ) : undefined
+                  }
+                />
                 <div className={fieldGridClass}>
                   {group.entries.map(([key, item]) => renderField(key, item, aiConfig.id))}
                 </div>
               </div>
             ))}
             {memeEntries.length > 0 && memeConfig && (
-              <div
-                className={
-                  primaryGroups.length > 0
-                    ? 'border-t border-border/40 pt-5 space-y-3'
-                    : 'space-y-3'
-                }
-              >
-                <h3 className="text-xs font-semibold tracking-wide text-muted-foreground">
-                  {t('aiConfig.advancedSettings.groups.meme')}
-                </h3>
+              <div className="space-y-3">
+                <ConfigDividerHeading
+                  title={t('aiConfig.advancedSettings.groups.meme')}
+                  className={primaryGroups.length > 0 ? 'pt-8 pb-1' : 'pt-0 pb-1'}
+                />
                 <div className={fieldGridClass}>
                   {memeEntries.map(([key, item]) => renderField(key, item, memeConfig.id))}
                 </div>
@@ -160,15 +154,13 @@ export function AdvancedSettingsSection({
           description={t('aiConfig.advancedSettings.expertDescription')}
           collapsible={{ open: expertOpen, onOpenChange: setExpertOpen }}
         >
-          <div className="space-y-6 border-t border-border/40 pt-4">
+          <div className="space-y-2 border-t border-border/40 pt-4">
             {expertGroups.map((group, idx) => (
-              <div
-                key={group.id}
-                className={idx > 0 ? 'border-t border-border/40 pt-5 space-y-3' : 'space-y-3'}
-              >
-                <h3 className="text-xs font-semibold tracking-wide text-muted-foreground">
-                  {t(group.labelKey)}
-                </h3>
+              <div key={group.id} className="space-y-3">
+                <ConfigDividerHeading
+                  title={t(group.labelKey)}
+                  className={idx === 0 ? 'pt-0 pb-1' : 'pt-8 pb-1'}
+                />
                 <div className={fieldGridClass}>
                   {group.entries.map(([key, item]) => renderField(key, item, aiConfig.id))}
                 </div>

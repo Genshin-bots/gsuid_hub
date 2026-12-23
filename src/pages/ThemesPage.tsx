@@ -7,6 +7,7 @@ import { Slider } from '@/components/ui/slider';
 import { Switch } from '@/components/ui/switch';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import {
   TabButtonGroup,
   tabToolbarControlClass,
@@ -1056,18 +1057,22 @@ export default function ThemesPage() {
                     <span className="absolute top-1.5 right-1.5 max-w-[85%] truncate rounded-full bg-background/90 text-foreground border border-border/40 px-2 py-0.5 text-[10px] font-medium leading-tight shadow-xs pointer-events-none">
                       {t('themes.customBg')}
                     </span>
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setCustomDialogOpen(true);
-                      }}
-                      className="absolute bottom-1.5 right-1.5 p-1 rounded-full bg-background/90 hover:bg-background text-foreground border border-border/40 shadow-xs transition-transform hover:scale-110"
-                      title={t('themes.customBg')}
-                      aria-label={t('themes.customBg')}
-                    >
-                      <Settings className="w-3.5 h-3.5 text-muted-foreground hover:text-foreground" />
-                    </button>
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setCustomDialogOpen(true);
+                          }}
+                          className="absolute bottom-1.5 right-1.5 p-1 rounded-full bg-background/90 hover:bg-background text-foreground border border-border/40 shadow-xs transition-transform hover:scale-110"
+                          aria-label={t('themes.customBg')}
+                        >
+                          <Settings className="w-3.5 h-3.5 text-muted-foreground hover:text-foreground" />
+                        </button>
+                      </TooltipTrigger>
+                      <TooltipContent>{t('themes.customBg')}</TooltipContent>
+                    </Tooltip>
                   </div>
                 ) : (
                   <button
@@ -1426,9 +1431,12 @@ export default function ThemesPage() {
                             </Badge>
                           )}
                           {!preset.valid && (
-                            <Badge variant="destructive" title={t('themes.invalidHint')}>
-                              {t('themes.invalidBadge')}
-                            </Badge>
+                            <Tooltip openOnClick={false}>
+                              <TooltipTrigger asChild>
+                                <Badge variant="destructive">{t('themes.invalidBadge')}</Badge>
+                              </TooltipTrigger>
+                              <TooltipContent>{t('themes.invalidHint')}</TooltipContent>
+                            </Tooltip>
                           )}
                         </div>
                       </div>

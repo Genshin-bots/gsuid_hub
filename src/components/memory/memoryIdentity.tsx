@@ -3,6 +3,7 @@ import { Brain, User, Users } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { Badge } from '@/components/ui/badge';
 import { LabelWithHelp } from '@/components/ui/label-with-help';
+import { TruncatedText } from '@/components/ui/truncated-text';
 import type { MemoryScope } from '@/lib/api';
 import { cn } from '@/lib/utils';
 import {
@@ -86,16 +87,12 @@ export function ScopeSummary({ scopeKey, scope }: { scopeKey: string; scope?: Me
       </span>
       <div className="min-w-0">
         <div className="flex min-w-0 items-center gap-1.5">
-          <span className="truncate text-sm font-medium" title={displayName}>
-            {displayName}
-          </span>
+          <TruncatedText text={displayName} className="text-sm font-medium" />
           <Badge variant="outline" className="shrink-0 text-[10px]">
             {typeLabel}
           </Badge>
         </div>
-        <p className="truncate font-mono text-[11px] text-muted-foreground" title={scopeKey}>
-          {scopeKey}
-        </p>
+        <TruncatedText text={scopeKey} className="font-mono text-[11px] text-muted-foreground" />
       </div>
     </div>
   );

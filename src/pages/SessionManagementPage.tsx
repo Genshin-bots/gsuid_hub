@@ -35,6 +35,7 @@ import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { TabButtonGroup } from '@/components/ui/TabButtonGroup';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import {
   Select,
   SelectContent,
@@ -1714,35 +1715,61 @@ export default function SessionManagementPage() {
             )}
           >
             {/* 移动端返回列表：清空 activeId 即回到列表屏 */}
-            <Button
-              variant="ghost"
-              size="icon"
-              className="h-8 w-8 shrink-0 sm:hidden"
-              onClick={() => setActiveId('')}
-              title={t('sessionManagement.title')}
-            >
-              <ChevronLeft className="h-4 w-4" />
-            </Button>
-            <button
-              type="button"
-              disabled={!activeSession}
-              onClick={() => activeSession && void openInfo(activeSession)}
-              title={
-                activeSession
-                  ? isVirtualActive
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-8 w-8 shrink-0 sm:hidden"
+                  onClick={() => setActiveId('')}
+                  aria-label={t('sessionManagement.title')}
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>{t('sessionManagement.title')}</TooltipContent>
+            </Tooltip>
+            {activeSession ? (
+              <Tooltip openOnClick={false}>
+                <TooltipTrigger asChild>
+                  <button
+                    type="button"
+                    onClick={() => void openInfo(activeSession)}
+                    aria-label={
+                      isVirtualActive
+                        ? t('sessionManagement.identitySettings')
+                        : t('sessionManagement.viewInfo')
+                    }
+                    className="shrink-0 rounded-full transition-opacity hover:opacity-80 disabled:cursor-default"
+                  >
+                    <SessionAvatar
+                      src={activeSession.avatar}
+                      name={activeSession.note || activeSession.title}
+                      type={activeSession.type}
+                      className="h-8 w-8"
+                    />
+                  </button>
+                </TooltipTrigger>
+                <TooltipContent>
+                  {isVirtualActive
                     ? t('sessionManagement.identitySettings')
-                    : t('sessionManagement.viewInfo')
-                  : undefined
-              }
-              className="shrink-0 rounded-full transition-opacity hover:opacity-80 disabled:cursor-default"
-            >
-              <SessionAvatar
-                src={activeSession?.avatar}
-                name={activeSession?.note || activeSession?.title}
-                type={activeSession?.type}
-                className="h-8 w-8"
-              />
-            </button>
+                    : t('sessionManagement.viewInfo')}
+                </TooltipContent>
+              </Tooltip>
+            ) : (
+              <button
+                type="button"
+                disabled
+                className="shrink-0 rounded-full transition-opacity hover:opacity-80 disabled:cursor-default"
+              >
+                <SessionAvatar
+                  src={undefined}
+                  name={undefined}
+                  type={undefined}
+                  className="h-8 w-8"
+                />
+              </button>
+            )}
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-1.5">
                 <span className="truncate text-sm font-semibold">
@@ -1802,22 +1829,28 @@ export default function SessionManagementPage() {
                 ).map((mode) => {
                   const Icon = mode.icon;
                   return (
-                    <button
-                      key={mode.value}
-                      type="button"
-                      disabled={!activeSession}
-                      onClick={() => setViewMode(mode.value)}
-                      title={mode.label}
-                      className={cn(
-                        'flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium transition-all disabled:cursor-default disabled:opacity-40 sm:px-2 sm:py-1',
-                        viewMode === mode.value
-                          ? 'bg-background text-foreground shadow-sm'
-                          : 'text-muted-foreground hover:text-foreground',
-                      )}
-                    >
-                      <Icon className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
-                      <span className="hidden sm:inline">{mode.label}</span>
-                    </button>
+                    <Tooltip key={mode.value} openOnClick={false}>
+                      <TooltipTrigger asChild>
+                        <span className="inline-flex">
+                          <button
+                            type="button"
+                            disabled={!activeSession}
+                            onClick={() => setViewMode(mode.value)}
+                            aria-label={mode.label}
+                            className={cn(
+                              'flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium transition-all disabled:cursor-default disabled:opacity-40 sm:px-2 sm:py-1',
+                              viewMode === mode.value
+                                ? 'bg-background text-foreground shadow-sm'
+                                : 'text-muted-foreground hover:text-foreground',
+                            )}
+                          >
+                            <Icon className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
+                            <span className="hidden sm:inline">{mode.label}</span>
+                          </button>
+                        </span>
+                      </TooltipTrigger>
+                      <TooltipContent>{mode.label}</TooltipContent>
+                    </Tooltip>
                   );
                 })}
               </div>
@@ -1830,103 +1863,153 @@ export default function SessionManagementPage() {
                     className="hidden md:inline-flex text-[11px] h-6"
                   />
                   {liveConnState !== 'connected' && (
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className="h-6 px-1.5 sm:h-7 sm:px-2"
-                      onClick={() => liveClientRef.current?.connect()}
-                      title={t('liveChat.reconnect')}
-                    >
-                      <RefreshCw className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
-                    </Button>
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="h-6 px-1.5 sm:h-7 sm:px-2"
+                          onClick={() => liveClientRef.current?.connect()}
+                          aria-label={t('liveChat.reconnect')}
+                        >
+                          <RefreshCw className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
+                        </Button>
+                      </TooltipTrigger>
+                      <TooltipContent>{t('liveChat.reconnect')}</TooltipContent>
+                    </Tooltip>
                   )}
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="h-6 px-1.5 sm:h-7 sm:px-2 gap-1 text-xs"
-                    onClick={() => {
-                      setIdDraft(identity);
-                      setSettingsOpen(true);
-                    }}
-                    title={t('sessionManagement.identitySettings')}
-                  >
-                    <UserCog className="h-3 w-3 sm:h-3.5 sm:w-3.5 text-emerald-600 dark:text-emerald-400" />
-                    <span className="hidden lg:inline max-w-[96px] truncate">
-                      {identity.nickname || identity.userId}
-                    </span>
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="h-6 px-1.5 sm:h-7 sm:px-2"
-                    disabled={!activeVirtualConv || activeVirtualConv.messages.length === 0}
-                    onClick={() =>
-                      activeVirtualConv && handleClearVirtualConv(activeVirtualConv.id)
-                    }
-                    title={t('sessionManagement.clearVirtualMessages')}
-                  >
-                    <Eraser className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="h-6 px-1.5 text-destructive sm:h-7 sm:px-2"
-                    disabled={!activeVirtualConv}
-                    onClick={() => activeVirtualConv && setDeleteVirtualTarget(activeVirtualConv)}
-                    title={t('sessionManagement.deleteVirtualSession')}
-                  >
-                    <Trash2 className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
-                  </Button>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="h-6 px-1.5 sm:h-7 sm:px-2 gap-1 text-xs"
+                        onClick={() => {
+                          setIdDraft(identity);
+                          setSettingsOpen(true);
+                        }}
+                        aria-label={t('sessionManagement.identitySettings')}
+                      >
+                        <UserCog className="h-3 w-3 sm:h-3.5 sm:w-3.5 text-emerald-600 dark:text-emerald-400" />
+                        <span className="hidden lg:inline max-w-[96px] truncate">
+                          {identity.nickname || identity.userId}
+                        </span>
+                      </Button>
+                    </TooltipTrigger>
+                    <TooltipContent>{t('sessionManagement.identitySettings')}</TooltipContent>
+                  </Tooltip>
+                  <Tooltip openOnClick={false}>
+                    <TooltipTrigger asChild>
+                      <span className="inline-flex">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="h-6 px-1.5 sm:h-7 sm:px-2"
+                          disabled={!activeVirtualConv || activeVirtualConv.messages.length === 0}
+                          onClick={() =>
+                            activeVirtualConv && handleClearVirtualConv(activeVirtualConv.id)
+                          }
+                          aria-label={t('sessionManagement.clearVirtualMessages')}
+                        >
+                          <Eraser className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
+                        </Button>
+                      </span>
+                    </TooltipTrigger>
+                    <TooltipContent>{t('sessionManagement.clearVirtualMessages')}</TooltipContent>
+                  </Tooltip>
+                  <Tooltip openOnClick={false}>
+                    <TooltipTrigger asChild>
+                      <span className="inline-flex">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="h-6 px-1.5 text-destructive sm:h-7 sm:px-2"
+                          disabled={!activeVirtualConv}
+                          onClick={() =>
+                            activeVirtualConv && setDeleteVirtualTarget(activeVirtualConv)
+                          }
+                          aria-label={t('sessionManagement.deleteVirtualSession')}
+                        >
+                          <Trash2 className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
+                        </Button>
+                      </span>
+                    </TooltipTrigger>
+                    <TooltipContent>{t('sessionManagement.deleteVirtualSession')}</TooltipContent>
+                  </Tooltip>
                 </>
               ) : (
                 <>
-                  <span
-                    className={cn(
-                      'mr-1 inline-flex items-center gap-1 text-[11px]',
-                      wsState === 'open' ? 'text-emerald-600' : 'text-muted-foreground',
-                    )}
-                    title={
-                      wsState === 'open'
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <span
+                        className={cn(
+                          'mr-1 inline-flex items-center gap-1 text-[11px]',
+                          wsState === 'open' ? 'text-emerald-600' : 'text-muted-foreground',
+                        )}
+                      >
+                        {wsState === 'open' ? (
+                          <Wifi className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
+                        ) : (
+                          <WifiOff className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
+                        )}
+                      </span>
+                    </TooltipTrigger>
+                    <TooltipContent>
+                      {wsState === 'open'
                         ? t('sessionManagement.wsConnected')
-                        : t('sessionManagement.wsDisconnected')
-                    }
-                  >
-                    {wsState === 'open' ? (
-                      <Wifi className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
-                    ) : (
-                      <WifiOff className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
-                    )}
-                  </span>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="h-6 px-1.5 sm:h-7 sm:px-2"
-                    onClick={() => setCacheOpen(true)}
-                    title={t('sessionManagement.cacheSettings')}
-                  >
-                    <Database className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="h-6 px-1.5 sm:h-7 sm:px-2"
-                    onClick={() => void loadSessions()}
-                    title={t('sessionManagement.refresh')}
-                  >
-                    <RefreshCw
-                      className={cn('h-3 w-3 sm:h-3.5 sm:w-3.5', sessionsLoading && 'animate-spin')}
-                    />
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="h-6 px-1.5 text-destructive sm:h-7 sm:px-2"
-                    disabled={!activeSession}
-                    onClick={() => setClearOpen(true)}
-                    title={t('sessionManagement.confirmClear')}
-                  >
-                    <Trash2 className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
-                  </Button>
+                        : t('sessionManagement.wsDisconnected')}
+                    </TooltipContent>
+                  </Tooltip>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="h-6 px-1.5 sm:h-7 sm:px-2"
+                        onClick={() => setCacheOpen(true)}
+                        aria-label={t('sessionManagement.cacheSettings')}
+                      >
+                        <Database className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
+                      </Button>
+                    </TooltipTrigger>
+                    <TooltipContent>{t('sessionManagement.cacheSettings')}</TooltipContent>
+                  </Tooltip>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="h-6 px-1.5 sm:h-7 sm:px-2"
+                        onClick={() => void loadSessions()}
+                        aria-label={t('sessionManagement.refresh')}
+                      >
+                        <RefreshCw
+                          className={cn(
+                            'h-3 w-3 sm:h-3.5 sm:w-3.5',
+                            sessionsLoading && 'animate-spin',
+                          )}
+                        />
+                      </Button>
+                    </TooltipTrigger>
+                    <TooltipContent>{t('sessionManagement.refresh')}</TooltipContent>
+                  </Tooltip>
+                  <Tooltip openOnClick={false}>
+                    <TooltipTrigger asChild>
+                      <span className="inline-flex">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="h-6 px-1.5 text-destructive sm:h-7 sm:px-2"
+                          disabled={!activeSession}
+                          onClick={() => setClearOpen(true)}
+                          aria-label={t('sessionManagement.confirmClear')}
+                        >
+                          <Trash2 className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
+                        </Button>
+                      </span>
+                    </TooltipTrigger>
+                    <TooltipContent>{t('sessionManagement.confirmClear')}</TooltipContent>
+                  </Tooltip>
                 </>
               )}
             </div>
@@ -1959,24 +2042,28 @@ export default function SessionManagementPage() {
                 <span>{t('sessionManagement.perspectiveReversedBanner')}</span>
               </span>
 
-              <button
-                type="button"
-                onClick={() => {
-                  setIdDraft(identity);
-                  setSettingsOpen(true);
-                }}
-                className="inline-flex items-center gap-1.5 font-medium text-emerald-600 dark:text-emerald-400 hover:underline"
-                title={t('sessionManagement.identitySettings')}
-              >
-                <span>
-                  {t('sessionManagement.perspectiveRightSelf', {
-                    name: identity.nickname || identity.userId,
-                  })}
-                </span>
-                <span className="flex h-4 w-4 items-center justify-center rounded-full bg-emerald-500/20">
-                  <User className="h-3 w-3" />
-                </span>
-              </button>
+              <Tooltip openOnClick={false}>
+                <TooltipTrigger asChild>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIdDraft(identity);
+                      setSettingsOpen(true);
+                    }}
+                    className="inline-flex items-center gap-1.5 font-medium text-emerald-600 dark:text-emerald-400 hover:underline"
+                  >
+                    <span>
+                      {t('sessionManagement.perspectiveRightSelf', {
+                        name: identity.nickname || identity.userId,
+                      })}
+                    </span>
+                    <span className="flex h-4 w-4 items-center justify-center rounded-full bg-emerald-500/20">
+                      <User className="h-3 w-3" />
+                    </span>
+                  </button>
+                </TooltipTrigger>
+                <TooltipContent>{t('sessionManagement.identitySettings')}</TooltipContent>
+              </Tooltip>
             </div>
           )}
 

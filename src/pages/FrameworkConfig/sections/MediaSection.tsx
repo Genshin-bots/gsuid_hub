@@ -22,6 +22,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { TruncatedText } from '@/components/ui/truncated-text';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { pageStackClass } from '@/components/layout/PinnedPage';
 import { cn } from '@/lib/utils';
@@ -183,15 +185,19 @@ export function MediaSection({
               <p className="truncate text-xs font-semibold sm:text-sm">
                 {t('frameworkConfig.media.conflictTitle')}
               </p>
-              <p
-                className="mt-0.5 truncate text-xs opacity-90"
-                title={remoteDependentPlatforms.join(', ')}
-              >
-                {t('frameworkConfig.media.conflictDesc', {
-                  platforms: remoteDependentPlatforms.slice(0, 4).join(' / '),
-                  count: remoteDependentPlatforms.length,
-                })}
-              </p>
+              <Tooltip openOnClick={false}>
+                <TooltipTrigger asChild>
+                  <p className="mt-0.5 truncate text-xs opacity-90">
+                    {t('frameworkConfig.media.conflictDesc', {
+                      platforms: remoteDependentPlatforms.slice(0, 4).join(' / '),
+                      count: remoteDependentPlatforms.length,
+                    })}
+                  </p>
+                </TooltipTrigger>
+                <TooltipContent className="max-w-sm break-words">
+                  {remoteDependentPlatforms.join(', ')}
+                </TooltipContent>
+              </Tooltip>
             </div>
             <Button
               type="button"
@@ -533,12 +539,10 @@ export function MediaSection({
                         size={16}
                         className="h-4 w-4 shrink-0"
                       />
-                      <span
-                        className="min-w-0 truncate text-sm font-medium text-foreground"
-                        title={displayTitle}
-                      >
-                        {displayTitle}
-                      </span>
+                      <TruncatedText
+                        text={displayTitle}
+                        className="text-sm font-medium text-foreground"
+                      />
                       <code className="hidden shrink-0 font-mono text-[11px] text-muted-foreground xl:inline">
                         {platformKey}
                       </code>
@@ -554,20 +558,23 @@ export function MediaSection({
                       const active = currentMode === mode;
                       const label = getModeShortLabel(mode);
                       return (
-                        <button
-                          key={mode}
-                          type="button"
-                          onClick={() => onUpdateField(sendGroup.id, platformKey, mode)}
-                          title={label}
-                          className={cn(
-                            'min-w-0 truncate rounded-md px-2 py-1 text-[11px] font-medium transition-colors',
-                            active
-                              ? 'bg-primary text-primary-foreground'
-                              : 'text-muted-foreground hover:text-foreground',
-                          )}
-                        >
-                          {label}
-                        </button>
+                        <Tooltip key={mode}>
+                          <TooltipTrigger asChild>
+                            <button
+                              type="button"
+                              onClick={() => onUpdateField(sendGroup.id, platformKey, mode)}
+                              className={cn(
+                                'min-w-0 truncate rounded-md px-2 py-1 text-[11px] font-medium transition-colors',
+                                active
+                                  ? 'bg-primary text-primary-foreground'
+                                  : 'text-muted-foreground hover:text-foreground',
+                              )}
+                            >
+                              {label}
+                            </button>
+                          </TooltipTrigger>
+                          <TooltipContent>{label}</TooltipContent>
+                        </Tooltip>
                       );
                     })}
                   </div>

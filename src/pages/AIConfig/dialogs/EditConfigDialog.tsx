@@ -39,6 +39,7 @@ import { ModelSelectDropdown } from '@/components/ui/model-select-dropdown';
 import { LabelWithHelp } from '@/components/ui/label-with-help';
 import { ChipGroup } from '@/components/ui/MultiSelectChipGroup';
 import { TabButtonGroup } from '@/components/ui/TabButtonGroup';
+import { TruncatedText } from '@/components/ui/truncated-text';
 import { ProviderBrandIcon } from '@/components/ui/model-brand-icon';
 import { getProviderLabel } from '@/lib/providerBrand';
 import { cn } from '@/lib/utils';
@@ -294,24 +295,20 @@ export function EditConfigDialog({
                   />
                   <div className="min-w-0 flex-1 space-y-1">
                     <div className="flex items-center gap-1.5 min-w-0">
-                      <p
-                        className="text-xs font-semibold text-foreground truncate"
-                        title={configName}
-                      >
-                        {configName}
-                      </p>
+                      <TruncatedText
+                        text={configName}
+                        className="text-xs font-semibold text-foreground"
+                      />
                       {showSummaryProviderBadge && (
                         <Badge variant="outline" className="h-4 px-1.5 text-[10px] shrink-0">
                           {providerBadgeLabel}
                         </Badge>
                       )}
                     </div>
-                    <p
-                      className="text-[11px] font-mono text-muted-foreground truncate"
-                      title={data.base_url || undefined}
-                    >
-                      {data.base_url || '—'}
-                    </p>
+                    <TruncatedText
+                      text={data.base_url || '—'}
+                      className="text-[11px] font-mono text-muted-foreground"
+                    />
                   </div>
                 </div>
 
@@ -322,24 +319,20 @@ export function EditConfigDialog({
                     <span className="text-muted-foreground shrink-0">
                       {t('aiConfig.serviceProvider.apiModel')}
                     </span>
-                    <span
-                      className="font-mono font-medium truncate max-w-[140px]"
-                      title={data.model_name || undefined}
-                    >
-                      {data.model_name || '—'}
-                    </span>
+                    <TruncatedText
+                      text={data.model_name || '—'}
+                      className="font-mono font-medium max-w-[140px]"
+                    />
                   </div>
                   {isVertex && (
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-muted-foreground shrink-0">
                         {t('aiConfig.serviceProvider.vertexAuthMode')}
                       </span>
-                      <span
-                        className="font-medium truncate max-w-[140px]"
-                        title={getVertexAuthModeLabel(t, vertexAuthMode)}
-                      >
-                        {getVertexAuthModeLabel(t, vertexAuthMode)}
-                      </span>
+                      <TruncatedText
+                        text={getVertexAuthModeLabel(t, vertexAuthMode)}
+                        className="font-medium max-w-[140px]"
+                      />
                     </div>
                   )}
                   {(!isVertex || vertexAuthMode !== 'service_account') && (

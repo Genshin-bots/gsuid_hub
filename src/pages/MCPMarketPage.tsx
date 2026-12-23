@@ -130,6 +130,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { TruncatedText } from '@/components/ui/truncated-text';
 import { pageGapClass, PinnedPage } from '@/components/layout/PinnedPage';
 import { tabToolbarControlClass } from '@/components/ui/TabButtonGroup';
 
@@ -290,17 +291,29 @@ function ToolsSection({ tools }: { tools: MCPMarketTool[] }) {
               )}
               {tool.params && tool.params.length > 0 && (
                 <div className="flex flex-wrap gap-1">
-                  {tool.params.map((p) => (
-                    <span
-                      key={p.name}
-                      title={p.description || undefined}
-                      className="inline-flex items-center gap-0.5 rounded border border-border/60 bg-background px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground"
-                    >
-                      {p.name}
-                      {p.required ? <span className="text-destructive">*</span> : null}
-                      {p.type ? `:${p.type}` : ''}
-                    </span>
-                  ))}
+                  {tool.params.map((p) => {
+                    const chipContent = (
+                      <>
+                        {p.name}
+                        {p.required ? <span className="text-destructive">*</span> : null}
+                        {p.type ? `:${p.type}` : ''}
+                      </>
+                    );
+                    const chipClass =
+                      'inline-flex items-center gap-0.5 rounded border border-border/60 bg-background px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground';
+                    return p.description ? (
+                      <Tooltip key={p.name} openOnClick={false}>
+                        <TooltipTrigger asChild>
+                          <span className={chipClass}>{chipContent}</span>
+                        </TooltipTrigger>
+                        <TooltipContent className="max-w-xs">{p.description}</TooltipContent>
+                      </Tooltip>
+                    ) : (
+                      <span key={p.name} className={chipClass}>
+                        {chipContent}
+                      </span>
+                    );
+                  })}
                 </div>
               )}
             </div>
@@ -833,15 +846,20 @@ export default function MCPMarketPage() {
       <PinnedPage
         header={
           <div className="flex items-start gap-1">
-            <Button
-              variant="ghost"
-              size="icon"
-              className="mt-1.5 h-8 w-8 shrink-0"
-              onClick={() => navigate('/ai-tools?tab=mcp')}
-              title={t('mcpMarket.back')}
-            >
-              <ArrowLeft className="w-5 h-5" />
-            </Button>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="mt-1.5 h-8 w-8 shrink-0"
+                  aria-label={t('mcpMarket.back')}
+                  onClick={() => navigate('/ai-tools?tab=mcp')}
+                >
+                  <ArrowLeft className="w-5 h-5" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>{t('mcpMarket.back')}</TooltipContent>
+            </Tooltip>
             <div className="min-w-0">
               <h1 className="text-2xl sm:text-3xl font-bold flex items-center gap-2 sm:gap-3">
                 <ShoppingBag width={32} height={32} className="text-foreground" />
@@ -1055,11 +1073,8 @@ export default function MCPMarketPage() {
                         </div>
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center justify-between gap-2">
-                            <h3
-                              className="font-semibold text-base truncate"
-                              title={entry.chinese_name || entry.name}
-                            >
-                              {entry.chinese_name || entry.name}
+                            <h3 className="min-w-0 font-semibold text-base">
+                              <TruncatedText text={entry.chinese_name || entry.name} />
                             </h3>
                             <div className="flex flex-wrap items-center justify-end gap-1 sm:shrink-0">
                               {entry.source === 'preset' && (
@@ -1094,12 +1109,10 @@ export default function MCPMarketPage() {
                           <p className="text-xs text-muted-foreground mt-0.5 truncate">
                             {entry.author ? `by ${entry.author}` : entry.qualified_name}
                           </p>
-                          <p
-                            className="text-sm text-muted-foreground mt-1 truncate"
-                            title={entry.description || ''}
-                          >
-                            {entry.description || '—'}
-                          </p>
+                          <TruncatedText
+                            text={entry.description || '—'}
+                            className="text-sm text-muted-foreground mt-1"
+                          />
                         </div>
                       </div>
                     </div>
@@ -1302,14 +1315,27 @@ export default function MCPMarketPage() {
                                   <p className="truncate text-sm font-medium">
                                     {variant.label || meta.label}
                                   </p>
-                                  <p
-                                    className="truncate select-text font-mono text-[11px] text-muted-foreground"
-                                    title={variant.url || undefined}
-                                  >
-                                    {variant.transport === 'stdio'
-                                      ? [variant.command, ...(variant.args || [])].join(' ')
-                                      : variant.url}
-                                  </p>
+                                  {variant.transport === 'stdio' && variant.url ? (
+                                    <Tooltip openOnClick={false}>
+                                      <TooltipTrigger asChild>
+                                        <p className="truncate select-text font-mono text-[11px] text-muted-foreground">
+                                          {[variant.command, ...(variant.args || [])].join(' ')}
+                                        </p>
+                                      </TooltipTrigger>
+                                      <TooltipContent className="max-w-sm break-words">
+                                        {variant.url}
+                                      </TooltipContent>
+                                    </Tooltip>
+                                  ) : (
+                                    <TruncatedText
+                                      text={
+                                        variant.transport === 'stdio'
+                                          ? [variant.command, ...(variant.args || [])].join(' ')
+                                          : variant.url || ''
+                                      }
+                                      className="select-text font-mono text-[11px] text-muted-foreground"
+                                    />
+                                  )}
                                 </div>
                               </button>
                               {variant.url ? (
@@ -1374,12 +1400,10 @@ export default function MCPMarketPage() {
                                     })}
                                   </p>
                                   {runtimeCheck.resolved && (
-                                    <p
-                                      className="mt-0.5 truncate font-mono opacity-80"
-                                      title={runtimeCheck.resolved}
-                                    >
-                                      {runtimeCheck.resolved}
-                                    </p>
+                                    <TruncatedText
+                                      text={runtimeCheck.resolved}
+                                      className="mt-0.5 font-mono opacity-80"
+                                    />
                                   )}
                                 </div>
                               </div>
@@ -1661,16 +1685,22 @@ export default function MCPMarketPage() {
                   </a>
                 )}
                 {detail?.source_url && (
-                  <a
-                    href={detail.source_url}
-                    target="_blank"
-                    rel="noreferrer noopener"
-                    className="inline-flex shrink-0 items-center gap-1 text-primary hover:underline"
-                    title={detail.source_url}
-                  >
-                    {t('mcpMarket.install.viewPublishUrl')}
-                    <ExternalLink className="h-3 w-3" />
-                  </a>
+                  <Tooltip openOnClick={false}>
+                    <TooltipTrigger asChild>
+                      <a
+                        href={detail.source_url}
+                        target="_blank"
+                        rel="noreferrer noopener"
+                        className="inline-flex shrink-0 items-center gap-1 text-primary hover:underline"
+                      >
+                        {t('mcpMarket.install.viewPublishUrl')}
+                        <ExternalLink className="h-3 w-3" />
+                      </a>
+                    </TooltipTrigger>
+                    <TooltipContent className="max-w-xs break-all">
+                      {detail.source_url}
+                    </TooltipContent>
+                  </Tooltip>
                 )}
               </div>
               <div className="flex shrink-0 justify-end gap-2">

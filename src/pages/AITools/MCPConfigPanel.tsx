@@ -1355,12 +1355,10 @@ export function MCPConfigPanel({
                                   </p>
                                   {config.runtime_check.available &&
                                     config.runtime_check.resolved && (
-                                      <p
-                                        className="mt-0.5 truncate font-mono opacity-80"
-                                        title={config.runtime_check.resolved}
-                                      >
-                                        {config.runtime_check.resolved}
-                                      </p>
+                                      <TruncatedText
+                                        text={config.runtime_check.resolved}
+                                        className="mt-0.5 font-mono opacity-80"
+                                      />
                                     )}
                                   {!config.runtime_check.available && (
                                     <p className="mt-1 opacity-90">{t('mcpConfig.runtimeFix')}</p>

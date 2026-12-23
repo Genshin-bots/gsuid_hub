@@ -10,6 +10,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { pageStackClass } from '@/components/layout/PinnedPage';
 import { cn } from '@/lib/utils';
@@ -108,21 +109,24 @@ function PlatformToggleGrid({
       {options.map((platform) => {
         const active = selectedSet.has(platform);
         return (
-          <button
-            key={platform}
-            type="button"
-            onClick={() => toggle(platform)}
-            title={platform}
-            className={cn(
-              'inline-flex h-9 min-w-0 items-center gap-2 rounded-lg border px-2.5 text-xs font-medium transition-colors',
-              active
-                ? 'border-primary bg-primary/10 text-foreground'
-                : 'border-border/60 bg-background/40 text-muted-foreground hover:border-primary/40 hover:text-foreground',
-            )}
-          >
-            <PlatformBrandIcon platform={platform} size={15} className="h-3.5 w-3.5 shrink-0" />
-            <span className="min-w-0 truncate">{platform}</span>
-          </button>
+          <Tooltip key={platform}>
+            <TooltipTrigger asChild>
+              <button
+                type="button"
+                onClick={() => toggle(platform)}
+                className={cn(
+                  'inline-flex h-9 min-w-0 items-center gap-2 rounded-lg border px-2.5 text-xs font-medium transition-colors',
+                  active
+                    ? 'border-primary bg-primary/10 text-foreground'
+                    : 'border-border/60 bg-background/40 text-muted-foreground hover:border-primary/40 hover:text-foreground',
+                )}
+              >
+                <PlatformBrandIcon platform={platform} size={15} className="h-3.5 w-3.5 shrink-0" />
+                <span className="min-w-0 truncate">{platform}</span>
+              </button>
+            </TooltipTrigger>
+            <TooltipContent>{platform}</TooltipContent>
+          </Tooltip>
         );
       })}
     </div>

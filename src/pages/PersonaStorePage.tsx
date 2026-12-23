@@ -5,6 +5,8 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { TruncatedText } from '@/components/ui/truncated-text';
 import {
   Store,
   ArrowLeft,
@@ -339,15 +341,20 @@ export default function PersonaStorePage() {
     <PinnedPage
       header={
         <div className="flex items-start gap-1">
-          <Button
-            variant="ghost"
-            size="icon"
-            className="mt-1.5 h-8 w-8 shrink-0"
-            onClick={() => navigate('/persona-config')}
-            title={t('personaStore.back')}
-          >
-            <ArrowLeft className="w-5 h-5" />
-          </Button>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="mt-1.5 h-8 w-8 shrink-0"
+                aria-label={t('personaStore.back')}
+                onClick={() => navigate('/persona-config')}
+              >
+                <ArrowLeft className="w-5 h-5" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>{t('personaStore.back')}</TooltipContent>
+          </Tooltip>
           <div className="min-w-0">
             <h1 className="text-3xl font-bold flex items-center gap-3">
               <Store className="w-8 h-8 shrink-0" />
@@ -495,12 +502,10 @@ export default function PersonaStorePage() {
                         )}
                       </div>
                     </div>
-                    <p
-                      className="text-sm text-muted-foreground mt-1 truncate"
-                      title={persona.info || persona.description}
-                    >
-                      {persona.info || persona.description}
-                    </p>
+                    <TruncatedText
+                      text={persona.info || persona.description}
+                      className="text-sm text-muted-foreground mt-1"
+                    />
                   </div>
                 </div>
               </div>

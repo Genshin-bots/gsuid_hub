@@ -4,6 +4,7 @@ import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { personaApi, type PersonaConfig, type PersonaListItem } from '@/lib/api';
 import { specToEnabledPlugins, enabledPluginsToSpec } from '@/lib/personaToolScope';
 
@@ -179,21 +180,27 @@ function PluginToggleButton({
   const enabled = whitelistOnly ? !denied : true;
 
   return (
-    <Button
-      type="button"
-      size="sm"
-      variant={enabled ? 'ghost' : 'destructive'}
-      className="h-7 shrink-0 px-2 text-xs"
-      disabled={busy}
-      onClick={() => onToggle(!enabled)}
-      title={t('personaConfig.scopePluginToggleTitle')}
-    >
-      {enabled ? <Power className="h-3.5 w-3.5" /> : <PowerOff className="h-3.5 w-3.5" />}
-      <span className={cn('truncate')}>
-        {enabled ? t('personaConfig.scopeEnabled') : t('personaConfig.scopeDisabled')}
-      </span>
-      {!enabled && <Check className="h-3 w-3" />}
-    </Button>
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <span className="inline-flex shrink-0">
+          <Button
+            type="button"
+            size="sm"
+            variant={enabled ? 'ghost' : 'destructive'}
+            className="h-7 shrink-0 px-2 text-xs"
+            disabled={busy}
+            onClick={() => onToggle(!enabled)}
+          >
+            {enabled ? <Power className="h-3.5 w-3.5" /> : <PowerOff className="h-3.5 w-3.5" />}
+            <span className={cn('truncate')}>
+              {enabled ? t('personaConfig.scopeEnabled') : t('personaConfig.scopeDisabled')}
+            </span>
+            {!enabled && <Check className="h-3 w-3" />}
+          </Button>
+        </span>
+      </TooltipTrigger>
+      <TooltipContent>{t('personaConfig.scopePluginToggleTitle')}</TooltipContent>
+    </Tooltip>
   );
 }
 

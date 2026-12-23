@@ -30,6 +30,7 @@ import { Button } from '@/components/ui/button';
 import { CardContent, CardTitle } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
 import { Skeleton } from '@/components/ui/skeleton';
+import { TruncatedText } from '@/components/ui/truncated-text';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { cn } from '@/lib/utils';
@@ -154,12 +155,11 @@ function BotCard({
             .toUpperCase()}
         </span>
         <div className="min-w-0 flex-1">
-          <div className="truncate font-semibold leading-snug text-foreground" title={name}>
-            {name}
-          </div>
-          <div className="mt-0.5 truncate font-mono text-xs text-muted-foreground" title={botId}>
-            {botId || '-'}
-          </div>
+          <TruncatedText text={name} className="font-semibold leading-snug text-foreground" />
+          <TruncatedText
+            text={botId || '-'}
+            className="mt-0.5 font-mono text-xs text-muted-foreground"
+          />
         </div>
       </div>
       <div className="mt-auto flex items-center gap-2">
@@ -250,11 +250,8 @@ function SpecRow({ label, value }: { label: string; value?: string | number | nu
       <dt className="shrink-0 text-sm text-muted-foreground transition-colors group-hover/spec:text-foreground/80">
         {label}
       </dt>
-      <dd
-        className="min-w-0 flex-1 truncate text-right text-sm font-medium text-foreground"
-        title={String(value || '-')}
-      >
-        {value || '-'}
+      <dd className="min-w-0 flex-1 text-right text-sm font-medium text-foreground">
+        <TruncatedText text={String(value || '-')} />
       </dd>
     </div>
   );
@@ -583,11 +580,8 @@ export default function HomePage() {
               <dl className="mt-1 grid grid-cols-2 gap-x-6">
                 {dependencies.map(([name, version]) => (
                   <div key={name} className="flex items-baseline justify-between gap-3 py-1">
-                    <dt
-                      className="min-w-0 truncate font-mono text-xs text-muted-foreground"
-                      title={name}
-                    >
-                      {name}
+                    <dt className="min-w-0 font-mono text-xs text-muted-foreground">
+                      <TruncatedText text={name} />
                     </dt>
                     <dd className="shrink-0 font-mono text-xs font-semibold text-foreground">
                       {version}
@@ -615,9 +609,7 @@ export default function HomePage() {
             <Github className="h-4 w-4 shrink-0 text-muted-foreground transition-colors group-hover:text-primary" />
             <div className="min-w-0 flex-1">
               <div className="truncate text-sm font-medium text-foreground">{item.label}</div>
-              <div className="truncate font-mono text-xs text-muted-foreground" title={item.href}>
-                {item.href}
-              </div>
+              <TruncatedText text={item.href} className="font-mono text-xs text-muted-foreground" />
             </div>
             <ExternalLink
               className="h-3.5 w-3.5 shrink-0 text-muted-foreground transition-colors group-hover:text-primary"

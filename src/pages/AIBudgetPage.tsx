@@ -9,6 +9,7 @@ import {
   tabToolbarIconButtonClass,
 } from '@/components/ui/TabButtonGroup';
 import { Badge } from '@/components/ui/badge';
+import { TruncatedText } from '@/components/ui/truncated-text';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -621,9 +622,7 @@ function TopConsumptionRow({
         >
           {rank}
         </Badge>
-        <span className="min-w-0 flex-1 truncate font-mono text-sm" title={label}>
-          {label}
-        </span>
+        <TruncatedText text={label} className="flex-1 font-mono text-sm" />
         <span className="shrink-0 whitespace-nowrap text-sm font-medium tabular-nums">
           {formatTokens(tokens)}
           <span className="ml-1 text-xs font-normal text-muted-foreground">

@@ -37,6 +37,7 @@ import {
 import { PersonaAvatar } from '@/components/ui/persona-avatar';
 import { tabToolbarControlClass } from '@/components/ui/TabButtonGroup';
 import { TargetAvatar } from '@/components/ui/target-avatar';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { TruncatedText } from '@/components/ui/truncated-text';
 import { autonomyApi, getApiErrorMessage, type AutonomyActivity } from '@/lib/api';
 import { pageGapClass, pageStackClass } from '@/components/layout/PinnedPage';
@@ -594,12 +595,16 @@ function ActivityDialog({
                             ) : null}
                           </div>
                           {step.args_summary ? (
-                            <p
-                              className="mt-1 break-all font-mono text-[11px] text-muted-foreground"
-                              title={step.args_summary}
-                            >
-                              {step.args_summary}
-                            </p>
+                            <Tooltip openOnClick={false}>
+                              <TooltipTrigger asChild>
+                                <p className="mt-1 break-all font-mono text-[11px] text-muted-foreground">
+                                  {step.args_summary}
+                                </p>
+                              </TooltipTrigger>
+                              <TooltipContent className="max-w-sm break-words">
+                                {step.args_summary}
+                              </TooltipContent>
+                            </Tooltip>
                           ) : null}
                           {step.output_text ? (
                             <pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap break-words rounded-md bg-muted/40 p-2 font-mono text-xs leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">

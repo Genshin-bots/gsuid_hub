@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { Calendar as CalendarComponent } from '@/components/ui/calendar';
 import {
   Dialog,
@@ -139,18 +140,23 @@ const LogEntryItem = memo(function LogEntryItem({
           </div>
         </div>
         <div className="flex items-center gap-1 shrink-0">
-          <Button
-            variant="ghost"
-            size="icon"
-            className="h-9 w-9 sm:h-7 sm:w-7"
-            onClick={(e) => {
-              e.stopPropagation();
-              onViewContext();
-            }}
-            title="查看上下文"
-          >
-            <Eye className="w-3.5 h-3.5" />
-          </Button>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-9 w-9 sm:h-7 sm:w-7"
+                aria-label="查看上下文"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onViewContext();
+                }}
+              >
+                <Eye className="w-3.5 h-3.5" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>查看上下文</TooltipContent>
+          </Tooltip>
           {log.details && (
             <Button
               variant="ghost"

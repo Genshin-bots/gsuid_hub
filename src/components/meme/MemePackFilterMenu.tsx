@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Check, ChevronDown, Lock, Pencil, Users } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { tabToolbarControlClass } from '@/components/ui/TabButtonGroup';
 import { useLanguage } from '@/contexts/LanguageContext';
 import type { MemePackSummary } from '@/lib/api';
@@ -114,26 +115,32 @@ export function MemePackFilterMenu({
                   />
                 </button>
                 {pack.is_repo_pack ? (
-                  <span
-                    className="mx-2 flex shrink-0 text-muted-foreground/60"
-                    title={t('aiMeme.renamePack.repoLocked')}
-                  >
-                    <Lock className="h-3.5 w-3.5" />
-                  </span>
+                  <Tooltip openOnClick={false}>
+                    <TooltipTrigger asChild>
+                      <span className="mx-2 flex shrink-0 text-muted-foreground/60">
+                        <Lock className="h-3.5 w-3.5" />
+                      </span>
+                    </TooltipTrigger>
+                    <TooltipContent>{t('aiMeme.renamePack.repoLocked')}</TooltipContent>
+                  </Tooltip>
                 ) : (
-                  <button
-                    type="button"
-                    aria-label={t('aiMeme.renamePack.action')}
-                    title={t('aiMeme.renamePack.action')}
-                    className="mx-1 shrink-0 rounded p-1 text-muted-foreground opacity-0 transition-opacity hover:bg-accent hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100"
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      setOpen(false);
-                      onRename(pack);
-                    }}
-                  >
-                    <Pencil className="h-3.5 w-3.5" />
-                  </button>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <button
+                        type="button"
+                        aria-label={t('aiMeme.renamePack.action')}
+                        className="mx-1 shrink-0 rounded p-1 text-muted-foreground opacity-0 transition-opacity hover:bg-accent hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100"
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          setOpen(false);
+                          onRename(pack);
+                        }}
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                      </button>
+                    </TooltipTrigger>
+                    <TooltipContent>{t('aiMeme.renamePack.action')}</TooltipContent>
+                  </Tooltip>
                 )}
               </div>
             );

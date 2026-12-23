@@ -15,6 +15,8 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import { LabelWithHelp } from '@/components/ui/label-with-help';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { TruncatedText } from '@/components/ui/truncated-text';
 import {
   Table,
   TableBody,
@@ -108,18 +110,24 @@ export function PersonaBackupsPanel({ personaName, controller }: PersonaBackupsP
           description={t('personaReset.backupsHelp')}
           className="text-sm font-semibold"
         />
-        <Button
-          type="button"
-          size="icon"
-          variant="ghost"
-          className="ml-auto h-8 w-8 shrink-0"
-          onClick={refreshBackups}
-          disabled={loading}
-          title={t('common.refresh')}
-          aria-label={t('common.refresh')}
-        >
-          <RefreshCw className={loading ? 'h-4 w-4 animate-spin' : 'h-4 w-4'} />
-        </Button>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <span className="ml-auto inline-flex shrink-0">
+              <Button
+                type="button"
+                size="icon"
+                variant="ghost"
+                className="h-8 w-8 shrink-0"
+                onClick={refreshBackups}
+                disabled={loading}
+                aria-label={t('common.refresh')}
+              >
+                <RefreshCw className={loading ? 'h-4 w-4 animate-spin' : 'h-4 w-4'} />
+              </Button>
+            </span>
+          </TooltipTrigger>
+          <TooltipContent>{t('common.refresh')}</TooltipContent>
+        </Tooltip>
       </div>
 
       {loadError !== null ? (
@@ -157,61 +165,71 @@ export function PersonaBackupsPanel({ personaName, controller }: PersonaBackupsP
                       {time}
                     </TableCell>
                     <TableCell className="max-w-[16rem]">
-                      <span className="block truncate" title={itemNames}>
-                        {itemNames}
-                      </span>
+                      <TruncatedText text={itemNames} />
                     </TableCell>
                     <TableCell className="whitespace-nowrap tabular-nums">
                       {formatBytes(backup.size_bytes)}
                     </TableCell>
                     <TableCell className="max-w-[10rem]">
-                      <span className="block truncate" title={backup.embedding_model}>
-                        {backup.embedding_model || '-'}
-                      </span>
+                      <TruncatedText text={backup.embedding_model || '-'} />
                     </TableCell>
                     <TableCell>
                       <div className="flex items-center justify-end gap-1">
-                        <Button
-                          type="button"
-                          size="icon"
-                          variant="ghost"
-                          className="h-8 w-8"
-                          title={t('personaReset.download')}
-                          aria-label={t('personaReset.download')}
-                          disabled={downloading === backup.file}
-                          onClick={() => void handleDownload(backup.file)}
-                        >
-                          {downloading === backup.file ? (
-                            <Loader2 className="h-4 w-4 animate-spin" />
-                          ) : (
-                            <Download className="h-4 w-4" />
-                          )}
-                        </Button>
-                        <Button
-                          type="button"
-                          size="icon"
-                          variant="ghost"
-                          className="h-8 w-8"
-                          title={t('personaReset.restore')}
-                          aria-label={t('personaReset.restore')}
-                          onClick={() => {
-                            setRestoreTarget(backup);
-                            setRestoreOpen(true);
-                          }}
-                        >
-                          <ArchiveRestore className="h-4 w-4" />
-                        </Button>
-                        <Button
-                          type="button"
-                          size="icon"
-                          variant="ghost"
-                          className="h-8 w-8 text-destructive hover:text-destructive"
-                          title={t('personaReset.delete')}
-                          aria-label={t('personaReset.delete')}
-                          onClick={() => setDeleteTarget(backup.file)}
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <span className="inline-flex">
+                              <Button
+                                type="button"
+                                size="icon"
+                                variant="ghost"
+                                className="h-8 w-8"
+                                aria-label={t('personaReset.download')}
+                                disabled={downloading === backup.file}
+                                onClick={() => void handleDownload(backup.file)}
+                              >
+                                {downloading === backup.file ? (
+                                  <Loader2 className="h-4 w-4 animate-spin" />
+                                ) : (
+                                  <Download className="h-4 w-4" />
+                                )}
+                              </Button>
+                            </span>
+                          </TooltipTrigger>
+                          <TooltipContent>{t('personaReset.download')}</TooltipContent>
+                        </Tooltip>
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <Button
+                              type="button"
+                              size="icon"
+                              variant="ghost"
+                              className="h-8 w-8"
+                              aria-label={t('personaReset.restore')}
+                              onClick={() => {
+                                setRestoreTarget(backup);
+                                setRestoreOpen(true);
+                              }}
+                            >
+                              <ArchiveRestore className="h-4 w-4" />
+                            </Button>
+                          </TooltipTrigger>
+                          <TooltipContent>{t('personaReset.restore')}</TooltipContent>
+                        </Tooltip>
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <Button
+                              type="button"
+                              size="icon"
+                              variant="ghost"
+                              className="h-8 w-8 text-destructive hover:text-destructive"
+                              aria-label={t('personaReset.delete')}
+                              onClick={() => setDeleteTarget(backup.file)}
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
+                          </TooltipTrigger>
+                          <TooltipContent>{t('personaReset.delete')}</TooltipContent>
+                        </Tooltip>
                       </div>
                     </TableCell>
                   </TableRow>

@@ -14,6 +14,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { TabButtonGroup } from '@/components/ui/TabButtonGroup';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { messageToText, type ChatMsg, type SendPayload } from '@/lib/sessionChat';
 import { cn } from '@/lib/utils';
 
@@ -290,13 +291,18 @@ export function Composer({
             </span>
           )}
           <span className="truncate">{item.file.name}</span>
-          <button
-            type="button"
-            title={t('sessionManagement.removeImage')}
-            onClick={() => removeAttachment(item.kind, item.idx)}
-          >
-            <X className="h-3 w-3" />
-          </button>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <button
+                type="button"
+                aria-label={t('sessionManagement.removeImage')}
+                onClick={() => removeAttachment(item.kind, item.idx)}
+              >
+                <X className="h-3 w-3" />
+              </button>
+            </TooltipTrigger>
+            <TooltipContent>{t('sessionManagement.removeImage')}</TooltipContent>
+          </Tooltip>
         </span>
       ))}
     </div>
@@ -318,35 +324,47 @@ export function Composer({
           scrollOnMobile
         />
         {isVirtual && isGroup && onToggleAtBot && (
-          <Button
-            type="button"
-            variant={atBot ? 'default' : 'outline'}
-            size="sm"
-            className={cn(
-              'h-7 px-2 text-xs gap-1',
-              atBot && 'bg-emerald-600 hover:bg-emerald-500 text-white border-emerald-600',
-            )}
-            onClick={onToggleAtBot}
-            disabled={disabled}
-            title={t('liveChat.atBot')}
-          >
-            <AtSign className="h-3.5 w-3.5" />
-            <span>{t('liveChat.atBot')}</span>
-          </Button>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <span className="inline-flex">
+                <Button
+                  type="button"
+                  variant={atBot ? 'default' : 'outline'}
+                  size="sm"
+                  className={cn(
+                    'h-7 px-2 text-xs gap-1',
+                    atBot && 'bg-emerald-600 hover:bg-emerald-500 text-white border-emerald-600',
+                  )}
+                  onClick={onToggleAtBot}
+                  disabled={disabled}
+                >
+                  <AtSign className="h-3.5 w-3.5" />
+                  <span>{t('liveChat.atBot')}</span>
+                </Button>
+              </span>
+            </TooltipTrigger>
+            <TooltipContent>{t('liveChat.atBot')}</TooltipContent>
+          </Tooltip>
         )}
         {isVirtual && onPoke && (
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="h-7 px-2 text-xs gap-1"
-            onClick={onPoke}
-            disabled={disabled}
-            title={t('liveChat.poke')}
-          >
-            <Hand className="h-3.5 w-3.5" />
-            <span>{t('liveChat.poke')}</span>
-          </Button>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <span className="inline-flex">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="h-7 px-2 text-xs gap-1"
+                  onClick={onPoke}
+                  disabled={disabled}
+                >
+                  <Hand className="h-3.5 w-3.5" />
+                  <span>{t('liveChat.poke')}</span>
+                </Button>
+              </span>
+            </TooltipTrigger>
+            <TooltipContent>{t('liveChat.poke')}</TooltipContent>
+          </Tooltip>
         )}
         <span
           className={cn(
@@ -483,17 +501,24 @@ export function Composer({
 
       <div className="mt-2 flex flex-wrap items-center gap-2">
         {mode === 'plain' || mode === 'markdown' ? (
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className="h-7 px-2"
-            onClick={() => imageInput.current?.click()}
-            disabled={disabled}
-            title={t('sessionManagement.selectImages')}
-          >
-            <ImagePlus className="h-4 w-4" />
-          </Button>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <span className="inline-flex">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="h-7 px-2"
+                  onClick={() => imageInput.current?.click()}
+                  disabled={disabled}
+                  aria-label={t('sessionManagement.selectImages')}
+                >
+                  <ImagePlus className="h-4 w-4" />
+                </Button>
+              </span>
+            </TooltipTrigger>
+            <TooltipContent>{t('sessionManagement.selectImages')}</TooltipContent>
+          </Tooltip>
         ) : null}
 
         {(mode === 'plain' || mode === 'markdown') &&

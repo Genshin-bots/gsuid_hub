@@ -25,6 +25,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import {
   Dialog,
   DialogContent,
@@ -1071,36 +1072,50 @@ export default function AIKnowledgePage() {
                 className={cn(tabToolbarControlClass, 'min-w-0 w-full pl-9')}
               />
             </div>
-            <Button
-              size="icon"
-              className={cn(tabToolbarIconButtonClass, 'shrink-0')}
-              onClick={handleSearch}
-              disabled={isSearching}
-              title={t('aiKnowledge.searchPlaceholder')}
-            >
-              {isSearching ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <Search className="h-4 w-4" />
-              )}
-            </Button>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <span className="inline-flex shrink-0">
+                  <Button
+                    size="icon"
+                    className={tabToolbarIconButtonClass}
+                    onClick={handleSearch}
+                    disabled={isSearching}
+                    aria-label={t('aiKnowledge.searchPlaceholder')}
+                  >
+                    {isSearching ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <Search className="h-4 w-4" />
+                    )}
+                  </Button>
+                </span>
+              </TooltipTrigger>
+              <TooltipContent>{t('aiKnowledge.searchPlaceholder')}</TooltipContent>
+            </Tooltip>
             <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button
-                  variant="outline"
-                  className={cn(
-                    tabToolbarIconButtonClass,
-                    'overflow-hidden md:w-auto md:min-w-10 md:px-3',
-                  )}
-                  title={t('aiKnowledge.importExport')}
-                >
-                  <ArrowDownUp className="h-4 w-4 shrink-0" />
-                  <span className="hidden min-w-0 truncate md:inline">
-                    {t('aiKnowledge.importExport')}
+              <Tooltip openOnClick={false}>
+                <TooltipTrigger asChild>
+                  <span className="inline-flex shrink-0">
+                    <DropdownMenuTrigger asChild>
+                      <Button
+                        variant="outline"
+                        aria-label={t('aiKnowledge.importExport')}
+                        className={cn(
+                          tabToolbarIconButtonClass,
+                          'overflow-hidden md:w-auto md:min-w-10 md:px-3',
+                        )}
+                      >
+                        <ArrowDownUp className="h-4 w-4 shrink-0" />
+                        <span className="hidden min-w-0 truncate md:inline">
+                          {t('aiKnowledge.importExport')}
+                        </span>
+                        <ChevronDown className="hidden h-3.5 w-3.5 shrink-0 opacity-70 md:inline" />
+                      </Button>
+                    </DropdownMenuTrigger>
                   </span>
-                  <ChevronDown className="hidden h-3.5 w-3.5 shrink-0 opacity-70 md:inline" />
-                </Button>
-              </DropdownMenuTrigger>
+                </TooltipTrigger>
+                <TooltipContent>{t('aiKnowledge.importExport')}</TooltipContent>
+              </Tooltip>
               <DropdownMenuContent align="end">
                 <DropdownMenuItem
                   onClick={() => {
@@ -1245,19 +1260,26 @@ export default function AIKnowledgePage() {
                                 const docKey = item.id.includes('#') ? item.id.split('#')[0] : '';
                                 if (!docKey) return null;
                                 return (
-                                  <Button
-                                    variant="ghost"
-                                    size="icon"
-                                    title={t('aiKnowledge.viewDoc', { docId: docKey })}
-                                    onClick={() =>
-                                      openDocViewer(
-                                        docKey,
-                                        item.title.replace(/\s*-\s*第\d+段\s*$/, '').trim(),
-                                      )
-                                    }
-                                  >
-                                    <ScrollText className="h-4 w-4" />
-                                  </Button>
+                                  <Tooltip>
+                                    <TooltipTrigger asChild>
+                                      <Button
+                                        variant="ghost"
+                                        size="icon"
+                                        aria-label={t('aiKnowledge.viewDoc', { docId: docKey })}
+                                        onClick={() =>
+                                          openDocViewer(
+                                            docKey,
+                                            item.title.replace(/\s*-\s*第\d+段\s*$/, '').trim(),
+                                          )
+                                        }
+                                      >
+                                        <ScrollText className="h-4 w-4" />
+                                      </Button>
+                                    </TooltipTrigger>
+                                    <TooltipContent>
+                                      {t('aiKnowledge.viewDoc', { docId: docKey })}
+                                    </TooltipContent>
+                                  </Tooltip>
                                 );
                               })()}
                               <Button

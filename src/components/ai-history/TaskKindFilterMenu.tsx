@@ -6,6 +6,7 @@ import { Input } from '@/components/ui/input';
 import { PluginIcon } from '@/components/ui/plugin-icon';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Switch } from '@/components/ui/switch';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { TASK_GROUP_ICON } from '@/lib/aiTaskKinds';
 import {
   DEFAULT_ALL_FILTER,
@@ -209,13 +210,13 @@ export function TaskKindFilterMenu({
                 {section.items.map((item) => {
                   const isSelected = value === item.value;
                   const ItemIcon = iconForOption(item);
-                  return (
+                  const optionButton = (
                     <button
                       key={item.value}
                       type="button"
                       onClick={() => handleSelect(item.value)}
                       data-active={isSelected ? 'true' : undefined}
-                      title={item.sublabel ? `${item.label} (${item.sublabel})` : item.label}
+                      title={item.sublabel ? undefined : item.label}
                       className={cn(
                         'menu-option flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-left text-xs transition-colors',
                         item.isChild && 'pl-3',
@@ -247,7 +248,7 @@ export function TaskKindFilterMenu({
                             {item.badge}
                           </Badge>
                         )}
-                        {/* 带来源徽章的代理子项不在行内叠放 code，防单行拥挤（完整 code 见 title） */}
+                        {/* 带来源徽章的代理子项不在行内叠放 code，防单行拥挤（完整 code 见 Tooltip） */}
                         {!item.badge && item.sublabel && (
                           <span className="truncate text-[10px] text-muted-foreground/75">
                             {item.sublabel}
@@ -264,6 +265,16 @@ export function TaskKindFilterMenu({
                         )}
                       />
                     </button>
+                  );
+                  return item.sublabel ? (
+                    <Tooltip key={item.value} openOnClick={false}>
+                      <TooltipTrigger asChild>{optionButton}</TooltipTrigger>
+                      <TooltipContent className="max-w-xs break-all">
+                        {`${item.label} (${item.sublabel})`}
+                      </TooltipContent>
+                    </Tooltip>
+                  ) : (
+                    optionButton
                   );
                 })}
               </div>

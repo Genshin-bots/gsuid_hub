@@ -496,9 +496,10 @@ export function RelationshipPanel() {
                           </Badge>
                         </div>
                         {item.line ? (
-                          <p className="truncate text-xs text-muted-foreground" title={item.line}>
-                            {item.line}
-                          </p>
+                          <TruncatedText
+                            text={item.line}
+                            className="text-xs text-muted-foreground"
+                          />
                         ) : null}
                         <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs">
                           <Field

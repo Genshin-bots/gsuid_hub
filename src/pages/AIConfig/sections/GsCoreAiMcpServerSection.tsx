@@ -9,6 +9,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { TruncatedText } from '@/components/ui/truncated-text';
 import { GlassAlert } from '@/components/ui/glass-alert';
 import { DynamicConfigPanel } from '@/components/config';
 import type { ConfigValue } from '@/components/config';
@@ -338,11 +339,7 @@ export function GsCoreAiMcpServerSection({ t }: GsCoreAiMcpServerSectionProps) {
               )
             }
             label={t('gsCoreAiMcpServer.status.transport')}
-            value={
-              <span className="block truncate text-sm font-mono" title={transportLabel}>
-                {transportLabel}
-              </span>
-            }
+            value={<TruncatedText text={transportLabel} className="text-sm font-mono" />}
           />
           <StatusTile
             icon={<ShieldCheck className="w-5 h-5 shrink-0" />}
@@ -356,11 +353,7 @@ export function GsCoreAiMcpServerSection({ t }: GsCoreAiMcpServerSectionProps) {
           <StatusTile
             icon={<Plug className="w-5 h-5 shrink-0" />}
             label={t('gsCoreAiMcpServer.status.endpoints')}
-            value={
-              <span className="block truncate text-sm font-mono" title={endpointDisplay}>
-                {endpointDisplay}
-              </span>
-            }
+            value={<TruncatedText text={endpointDisplay} className="text-sm font-mono" />}
           />
         </div>
 

@@ -51,6 +51,8 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { TruncatedText } from '@/components/ui/truncated-text';
 import { useAuth } from '@/contexts/AuthContext';
 import { useLanguage } from '@/contexts/LanguageContext';
 import {
@@ -198,36 +200,51 @@ function probeChannelLabel(channel: string, t: (key: string) => string): string 
 function ProbeCapsule({ probe, t }: { probe: MirrorProbeResult; t: (key: string) => string }) {
   const name = probeChannelLabel(probe.channel, t);
   if (probe.state === 'available') {
+    const label = probe.detail || `${name}: ${t('gitMirror.probeAvailable')}`;
     return (
-      <Badge
-        variant="outline"
-        title={probe.detail || `${name}: ${t('gitMirror.probeAvailable')}`}
-        className="text-[11px] px-1.5 py-0 h-5 shrink-0 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30"
-      >
-        {name} ✓
-      </Badge>
+      <Tooltip openOnClick={false}>
+        <TooltipTrigger asChild>
+          <Badge
+            variant="outline"
+            className="text-[11px] px-1.5 py-0 h-5 shrink-0 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30"
+          >
+            {name} ✓
+          </Badge>
+        </TooltipTrigger>
+        <TooltipContent>{label}</TooltipContent>
+      </Tooltip>
     );
   }
   if (probe.state === 'not_synced') {
+    const label = probe.detail || `${name}: ${t('gitMirror.probeNotSynced')}`;
     return (
-      <Badge
-        variant="outline"
-        title={probe.detail || `${name}: ${t('gitMirror.probeNotSynced')}`}
-        className="text-[11px] px-1.5 py-0 h-5 shrink-0 bg-muted text-muted-foreground border-border"
-      >
-        {name} ✕
-      </Badge>
+      <Tooltip openOnClick={false}>
+        <TooltipTrigger asChild>
+          <Badge
+            variant="outline"
+            className="text-[11px] px-1.5 py-0 h-5 shrink-0 bg-muted text-muted-foreground border-border"
+          >
+            {name} ✕
+          </Badge>
+        </TooltipTrigger>
+        <TooltipContent>{label}</TooltipContent>
+      </Tooltip>
     );
   }
   if (probe.state === 'unreachable') {
+    const label = probe.detail || `${name}: ${t('gitMirror.probeUnreachable')}`;
     return (
-      <Badge
-        variant="outline"
-        title={probe.detail || `${name}: ${t('gitMirror.probeUnreachable')}`}
-        className="text-[11px] px-1.5 py-0 h-5 shrink-0 bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/30"
-      >
-        {name} !
-      </Badge>
+      <Tooltip openOnClick={false}>
+        <TooltipTrigger asChild>
+          <Badge
+            variant="outline"
+            className="text-[11px] px-1.5 py-0 h-5 shrink-0 bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/30"
+          >
+            {name} !
+          </Badge>
+        </TooltipTrigger>
+        <TooltipContent>{label}</TooltipContent>
+      </Tooltip>
     );
   }
   return null;
@@ -260,21 +277,23 @@ function PluginNameWithIcon({
           {coreLabel}
         </Badge>
       ) : (
-        <span className="truncate" title={plugin.name}>
-          {plugin.name}
-        </span>
+        <TruncatedText text={plugin.name} />
       )}
       {sourceBadge && (
-        <Badge
-          variant="outline"
-          title={sourceBadge.title}
-          className={cn(
-            'text-[11px] px-1.5 py-0 h-5 shrink-0 font-normal',
-            SOURCE_BADGE_CLASSES[sourceBadge.tone],
-          )}
-        >
-          {sourceBadge.label}
-        </Badge>
+        <Tooltip openOnClick={false}>
+          <TooltipTrigger asChild>
+            <Badge
+              variant="outline"
+              className={cn(
+                'text-[11px] px-1.5 py-0 h-5 shrink-0 font-normal',
+                SOURCE_BADGE_CLASSES[sourceBadge.tone],
+              )}
+            >
+              {sourceBadge.label}
+            </Badge>
+          </TooltipTrigger>
+          <TooltipContent className="max-w-sm break-words">{sourceBadge.title}</TooltipContent>
+        </Tooltip>
       )}
     </div>
   );
@@ -654,16 +673,25 @@ export default function GitMirrorDialog({ open, onOpenChange, onChanged }: GitMi
                     </Select>
                   </div>
                   <div className="flex flex-wrap items-center gap-2 shrink-0">
-                    <Button
-                      variant="outline"
-                      size="icon"
-                      onClick={() => fetchMirrorInfo({ fresh: true, preserveSelection: true })}
-                      disabled={loading || probeLoading}
-                      className="h-10 w-10 shrink-0"
-                      title={t('gitMirror.refresh')}
-                    >
-                      <RefreshCw className={cn('w-4 h-4', loading && 'animate-spin')} />
-                    </Button>
+                    <Tooltip openOnClick={false}>
+                      <TooltipTrigger asChild>
+                        <span className="inline-flex shrink-0">
+                          <Button
+                            variant="outline"
+                            size="icon"
+                            onClick={() =>
+                              fetchMirrorInfo({ fresh: true, preserveSelection: true })
+                            }
+                            disabled={loading || probeLoading}
+                            className="h-10 w-10 shrink-0"
+                            aria-label={t('gitMirror.refresh')}
+                          >
+                            <RefreshCw className={cn('w-4 h-4', loading && 'animate-spin')} />
+                          </Button>
+                        </span>
+                      </TooltipTrigger>
+                      <TooltipContent>{t('gitMirror.refresh')}</TooltipContent>
+                    </Tooltip>
                     {isAdmin && (
                       <>
                         <Button
@@ -677,20 +705,26 @@ export default function GitMirrorDialog({ open, onOpenChange, onChanged }: GitMi
                             {probeLoading ? t('gitMirror.probing') : t('gitMirror.probeAll')}
                           </span>
                         </Button>
-                        <Button
-                          variant="outline"
-                          onClick={handleSaveConfig}
-                          disabled={saveConfigLoading}
-                          className="h-10 gap-1.5"
-                          title={t('gitMirror.saveConfigHint')}
-                        >
-                          {saveConfigLoading ? (
-                            <RefreshCw className="w-4 h-4 animate-spin" />
-                          ) : (
-                            <CheckCircle2 className="w-4 h-4" />
-                          )}
-                          {t('gitMirror.saveConfig')}
-                        </Button>
+                        <Tooltip openOnClick={false}>
+                          <TooltipTrigger asChild>
+                            <span className="inline-flex">
+                              <Button
+                                variant="outline"
+                                onClick={handleSaveConfig}
+                                disabled={saveConfigLoading}
+                                className="h-10 gap-1.5"
+                              >
+                                {saveConfigLoading ? (
+                                  <RefreshCw className="w-4 h-4 animate-spin" />
+                                ) : (
+                                  <CheckCircle2 className="w-4 h-4" />
+                                )}
+                                {t('gitMirror.saveConfig')}
+                              </Button>
+                            </span>
+                          </TooltipTrigger>
+                          <TooltipContent>{t('gitMirror.saveConfigHint')}</TooltipContent>
+                        </Tooltip>
                         <Button
                           onClick={handleOpenApplyConfirm}
                           disabled={applyAllLoading}
@@ -772,9 +806,7 @@ export default function GitMirrorDialog({ open, onOpenChange, onChanged }: GitMi
                           <div className="flex items-center gap-2 min-w-0">
                             {renderBatchStatusBadge(item.status, item.success)}
                             <span className="font-medium shrink-0">{item.name}</span>
-                            <span className="text-muted-foreground truncate" title={item.message}>
-                              {item.message}
-                            </span>
+                            <TruncatedText text={item.message} className="text-muted-foreground" />
                           </div>
                         </div>
                       ))}
@@ -839,12 +871,16 @@ export default function GitMirrorDialog({ open, onOpenChange, onChanged }: GitMi
                                     {plugin.is_git_repo && plugin.remote_url ? (
                                       <div className="space-y-1">
                                         <div className="flex items-center gap-1.5">
-                                          <code
-                                            className="text-xs bg-muted px-1.5 py-0.5 rounded max-w-[320px] truncate block"
-                                            title={plugin.upstream_url || plugin.remote_url}
-                                          >
-                                            {plugin.remote_url}
-                                          </code>
+                                          <Tooltip openOnClick={false}>
+                                            <TooltipTrigger asChild>
+                                              <code className="text-xs bg-muted px-1.5 py-0.5 rounded max-w-[320px] truncate block">
+                                                {plugin.remote_url}
+                                              </code>
+                                            </TooltipTrigger>
+                                            <TooltipContent className="max-w-sm break-all">
+                                              {plugin.upstream_url || plugin.remote_url}
+                                            </TooltipContent>
+                                          </Tooltip>
                                           {isHttpUrl(plugin.remote_url) && (
                                             <a
                                               href={plugin.remote_url}
@@ -876,38 +912,65 @@ export default function GitMirrorDialog({ open, onOpenChange, onChanged }: GitMi
                                     )}
                                   </TableCell>
                                   <TableCell>
-                                    <Badge
-                                      variant="outline"
-                                      className={`text-xs max-w-[140px] ${badge.className}`}
-                                      title={badge.label}
-                                    >
-                                      <span className="flex items-center gap-1 min-w-0">
-                                        {badge.icon}
-                                        <span className="truncate">{badge.label}</span>
-                                      </span>
-                                    </Badge>
+                                    <Tooltip openOnClick={false}>
+                                      <TooltipTrigger asChild>
+                                        <Badge
+                                          variant="outline"
+                                          className={`text-xs max-w-[140px] ${badge.className}`}
+                                        >
+                                          <span className="flex items-center gap-1 min-w-0">
+                                            {badge.icon}
+                                            <span className="truncate">{badge.label}</span>
+                                          </span>
+                                        </Badge>
+                                      </TooltipTrigger>
+                                      <TooltipContent className="max-w-sm break-words">
+                                        {badge.label}
+                                      </TooltipContent>
+                                    </Tooltip>
                                   </TableCell>
                                   <TableCell className="text-right">
                                     {isAdmin && plugin.is_git_repo ? (
-                                      <Button
-                                        size="sm"
-                                        variant="outline"
-                                        className="gap-1 text-xs"
-                                        disabled={isLoading || !switchable}
-                                        title={
-                                          !switchable
-                                            ? t('gitMirror.nativeSwitchDisabled')
-                                            : undefined
-                                        }
-                                        onClick={() => openSwitchDialog(plugin)}
-                                      >
-                                        {isLoading ? (
-                                          <RefreshCw className="w-3 h-3 animate-spin" />
-                                        ) : (
-                                          <GitBranch className="w-3 h-3" />
-                                        )}
-                                        {t('gitMirror.switch')}
-                                      </Button>
+                                      !switchable ? (
+                                        <Tooltip openOnClick={false}>
+                                          <TooltipTrigger asChild>
+                                            <span className="inline-flex">
+                                              <Button
+                                                size="sm"
+                                                variant="outline"
+                                                className="gap-1 text-xs"
+                                                disabled
+                                                onClick={() => openSwitchDialog(plugin)}
+                                              >
+                                                {isLoading ? (
+                                                  <RefreshCw className="w-3 h-3 animate-spin" />
+                                                ) : (
+                                                  <GitBranch className="w-3 h-3" />
+                                                )}
+                                                {t('gitMirror.switch')}
+                                              </Button>
+                                            </span>
+                                          </TooltipTrigger>
+                                          <TooltipContent>
+                                            {t('gitMirror.nativeSwitchDisabled')}
+                                          </TooltipContent>
+                                        </Tooltip>
+                                      ) : (
+                                        <Button
+                                          size="sm"
+                                          variant="outline"
+                                          className="gap-1 text-xs"
+                                          disabled={isLoading}
+                                          onClick={() => openSwitchDialog(plugin)}
+                                        >
+                                          {isLoading ? (
+                                            <RefreshCw className="w-3 h-3 animate-spin" />
+                                          ) : (
+                                            <GitBranch className="w-3 h-3" />
+                                          )}
+                                          {t('gitMirror.switch')}
+                                        </Button>
+                                      )
                                     ) : (
                                       <span className="text-muted-foreground text-xs">-</span>
                                     )}
@@ -961,23 +1024,46 @@ export default function GitMirrorDialog({ open, onOpenChange, onChanged }: GitMi
                                   </Badge>
                                 </div>
                                 {isAdmin && plugin.is_git_repo ? (
-                                  <Button
-                                    size="sm"
-                                    variant="outline"
-                                    className="gap-1 text-xs shrink-0"
-                                    disabled={isLoading || !switchable}
-                                    title={
-                                      !switchable ? t('gitMirror.nativeSwitchDisabled') : undefined
-                                    }
-                                    onClick={() => openSwitchDialog(plugin)}
-                                  >
-                                    {isLoading ? (
-                                      <RefreshCw className="w-3 h-3 animate-spin" />
-                                    ) : (
-                                      <GitBranch className="w-3 h-3" />
-                                    )}
-                                    {t('gitMirror.switch')}
-                                  </Button>
+                                  !switchable ? (
+                                    <Tooltip openOnClick={false}>
+                                      <TooltipTrigger asChild>
+                                        <span className="inline-flex shrink-0">
+                                          <Button
+                                            size="sm"
+                                            variant="outline"
+                                            className="gap-1 text-xs shrink-0"
+                                            disabled
+                                            onClick={() => openSwitchDialog(plugin)}
+                                          >
+                                            {isLoading ? (
+                                              <RefreshCw className="w-3 h-3 animate-spin" />
+                                            ) : (
+                                              <GitBranch className="w-3 h-3" />
+                                            )}
+                                            {t('gitMirror.switch')}
+                                          </Button>
+                                        </span>
+                                      </TooltipTrigger>
+                                      <TooltipContent>
+                                        {t('gitMirror.nativeSwitchDisabled')}
+                                      </TooltipContent>
+                                    </Tooltip>
+                                  ) : (
+                                    <Button
+                                      size="sm"
+                                      variant="outline"
+                                      className="gap-1 text-xs shrink-0"
+                                      disabled={isLoading}
+                                      onClick={() => openSwitchDialog(plugin)}
+                                    >
+                                      {isLoading ? (
+                                        <RefreshCw className="w-3 h-3 animate-spin" />
+                                      ) : (
+                                        <GitBranch className="w-3 h-3" />
+                                      )}
+                                      {t('gitMirror.switch')}
+                                    </Button>
+                                  )
                                 ) : (
                                   <span className="text-muted-foreground text-xs shrink-0">-</span>
                                 )}
@@ -1131,12 +1217,14 @@ export default function GitMirrorDialog({ open, onOpenChange, onChanged }: GitMi
                           </span>
                         )}
                         {item.probeState === 'unreachable' && (
-                          <span
-                            className="text-xs text-amber-600 dark:text-amber-400"
-                            title={t('gitMirror.probeRetryHint')}
-                          >
-                            ({t('gitMirror.probeUnreachable')})
-                          </span>
+                          <Tooltip openOnClick={false}>
+                            <TooltipTrigger asChild>
+                              <span className="text-xs text-amber-600 dark:text-amber-400">
+                                ({t('gitMirror.probeUnreachable')})
+                              </span>
+                            </TooltipTrigger>
+                            <TooltipContent>{t('gitMirror.probeRetryHint')}</TooltipContent>
+                          </Tooltip>
                         )}
                       </div>
                     </SelectItem>

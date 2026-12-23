@@ -3,6 +3,7 @@ import { useState, useRef, useLayoutEffect, useEffect, useCallback } from 'react
 import { X, Search, Plus, Copy, Check } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Button } from '@/components/ui/button';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { cn, copyTextToClipboard } from '@/lib/utils';
 
@@ -255,14 +256,21 @@ export const TagsInput: React.FC<TagsInputProps> = ({
               )}
             >
               <span className="truncate max-w-[80px]">{truncateToWidth(item, 10)}</span>
-              <button
-                onClick={() => handleRemoveTag(index)}
-                className="hover:text-destructive shrink-0 disabled:pointer-events-none disabled:opacity-40"
-                disabled={disabled}
-                title={t('tagsInput.delete')}
-              >
-                <X className="w-3 h-3" />
-              </button>
+              <Tooltip openOnClick={false}>
+                <TooltipTrigger asChild>
+                  <span className="inline-flex shrink-0">
+                    <button
+                      onClick={() => handleRemoveTag(index)}
+                      className="hover:text-destructive shrink-0 disabled:pointer-events-none disabled:opacity-40"
+                      disabled={disabled}
+                      aria-label={t('tagsInput.delete')}
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  </span>
+                </TooltipTrigger>
+                <TooltipContent>{t('tagsInput.delete')}</TooltipContent>
+              </Tooltip>
             </div>
           ))}
         </div>
@@ -283,26 +291,33 @@ export const TagsInput: React.FC<TagsInputProps> = ({
           )}
           {/* 更多按钮 - 点击打开下拉框；窄屏收成 + 图标，给胶囊腾宽度 */}
           <Popover open={isOpen} onOpenChange={handleOpenChange}>
-            <PopoverTrigger asChild>
-              <Button
-                ref={moreBtnRef}
-                type="button"
-                variant="ghost"
-                size="sm"
-                title={t('tagsInput.more')}
-                className={cn(
-                  // size="sm" 给的是 h-9 / rounded-md / 16px 图标，这里要和标签芯片同高，圆角跟主题
-                  'h-7 rounded-lg px-2.5 gap-1 text-xs font-semibold [&_svg]:size-3',
-                  disabled
-                    ? 'bg-muted/40 text-secondary-foreground hover:bg-muted/40'
-                    : 'bg-primary/20 text-primary hover:bg-primary/30',
-                )}
-                disabled={disabled}
-              >
-                <Plus className="w-3 h-3" />
-                <span className="hidden md:inline">{t('tagsInput.more')}</span>
-              </Button>
-            </PopoverTrigger>
+            <Tooltip openOnClick={false}>
+              <TooltipTrigger asChild>
+                <span className="inline-flex shrink-0">
+                  <PopoverTrigger asChild>
+                    <Button
+                      ref={moreBtnRef}
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      aria-label={t('tagsInput.more')}
+                      className={cn(
+                        // size="sm" 给的是 h-9 / rounded-md / 16px 图标，这里要和标签芯片同高，圆角跟主题
+                        'h-7 rounded-lg px-2.5 gap-1 text-xs font-semibold [&_svg]:size-3',
+                        disabled
+                          ? 'bg-muted/40 text-secondary-foreground hover:bg-muted/40'
+                          : 'bg-primary/20 text-primary hover:bg-primary/30',
+                      )}
+                      disabled={disabled}
+                    >
+                      <Plus className="w-3 h-3" />
+                      <span className="hidden md:inline">{t('tagsInput.more')}</span>
+                    </Button>
+                  </PopoverTrigger>
+                </span>
+              </TooltipTrigger>
+              <TooltipContent>{t('tagsInput.more')}</TooltipContent>
+            </Tooltip>
             <PopoverContent
               className="w-80 p-0 flex flex-col overflow-hidden"
               style={{ maxHeight: 'var(--radix-popper-available-height)' }}
@@ -367,24 +382,34 @@ export const TagsInput: React.FC<TagsInputProps> = ({
                           className="flex items-center gap-2 px-2 py-1.5 rounded-md hover:bg-accent group"
                         >
                           <span className="flex-1 truncate text-sm">{item}</span>
-                          <button
-                            onClick={() => handleCopy(item, originalIndex)}
-                            className="opacity-100 sm:opacity-0 sm:group-hover:opacity-100 p-1 hover:bg-accent rounded"
-                            title={t('tagsInput.copy')}
-                          >
-                            {copiedIndex === originalIndex ? (
-                              <Check className="w-3 h-3 text-green-500" />
-                            ) : (
-                              <Copy className="w-3 h-3" />
-                            )}
-                          </button>
-                          <button
-                            onClick={() => handleRemoveTag(originalIndex)}
-                            className="opacity-100 sm:opacity-0 sm:group-hover:opacity-100 p-1 hover:bg-accent rounded hover:text-destructive"
-                            title={t('tagsInput.delete')}
-                          >
-                            <X className="w-3 h-3" />
-                          </button>
+                          <Tooltip openOnClick={false}>
+                            <TooltipTrigger asChild>
+                              <button
+                                onClick={() => handleCopy(item, originalIndex)}
+                                className="opacity-100 sm:opacity-0 sm:group-hover:opacity-100 p-1 hover:bg-accent rounded"
+                                aria-label={t('tagsInput.copy')}
+                              >
+                                {copiedIndex === originalIndex ? (
+                                  <Check className="w-3 h-3 text-green-500" />
+                                ) : (
+                                  <Copy className="w-3 h-3" />
+                                )}
+                              </button>
+                            </TooltipTrigger>
+                            <TooltipContent>{t('tagsInput.copy')}</TooltipContent>
+                          </Tooltip>
+                          <Tooltip openOnClick={false}>
+                            <TooltipTrigger asChild>
+                              <button
+                                onClick={() => handleRemoveTag(originalIndex)}
+                                className="opacity-100 sm:opacity-0 sm:group-hover:opacity-100 p-1 hover:bg-accent rounded hover:text-destructive"
+                                aria-label={t('tagsInput.delete')}
+                              >
+                                <X className="w-3 h-3" />
+                              </button>
+                            </TooltipTrigger>
+                            <TooltipContent>{t('tagsInput.delete')}</TooltipContent>
+                          </Tooltip>
                         </div>
                       );
                     })}

@@ -38,6 +38,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { LabelWithHelp } from '@/components/ui/label-with-help';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import {
   Sheet,
   SheetContent,
@@ -291,34 +292,46 @@ export const PromptGroupPanel = forwardRef<
                   {group.name}
                 </CardTitle>
                 <div className="flex shrink-0">
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="h-7 w-7"
-                    title={t('personaConfig.promptCopy')}
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      setCopySource(group.name);
-                      setNewName('');
-                      setCreateOpen(true);
-                    }}
-                  >
-                    <Copy className="h-4 w-4" />
-                  </Button>
+                  <Tooltip openOnClick={false}>
+                    <TooltipTrigger asChild>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-7 w-7"
+                        aria-label={t('personaConfig.promptCopy')}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          setCopySource(group.name);
+                          setNewName('');
+                          setCreateOpen(true);
+                        }}
+                      >
+                        <Copy className="h-4 w-4" />
+                      </Button>
+                    </TooltipTrigger>
+                    <TooltipContent>{t('personaConfig.promptCopy')}</TooltipContent>
+                  </Tooltip>
                   {!group.builtin && (
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="h-7 w-7 text-muted-foreground hover:text-destructive"
-                      title={t('personaConfig.promptDelete')}
-                      disabled={busy}
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        void remove(group.name);
-                      }}
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
+                    <Tooltip openOnClick={false}>
+                      <TooltipTrigger asChild>
+                        <span className="inline-flex shrink-0">
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-7 w-7 text-muted-foreground hover:text-destructive"
+                            aria-label={t('personaConfig.promptDelete')}
+                            disabled={busy}
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              void remove(group.name);
+                            }}
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </span>
+                      </TooltipTrigger>
+                      <TooltipContent>{t('personaConfig.promptDelete')}</TooltipContent>
+                    </Tooltip>
                   )}
                 </div>
               </CardHeader>

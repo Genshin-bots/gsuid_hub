@@ -43,7 +43,6 @@ export function SidebarItem({
     <button
       onClick={() => !disabled && onClick(id)}
       disabled={disabled}
-      title={collapsed ? title : undefined}
       className={cn(
         hoverIconGroupClass,
         'w-full flex items-center rounded-lg text-sm transition-all duration-200 text-left',
@@ -83,7 +82,9 @@ export function SidebarItem({
     return (
       <TooltipProvider delayDuration={100}>
         <Tooltip>
-          <TooltipTrigger asChild>{button}</TooltipTrigger>
+          <TooltipTrigger asChild>
+            {disabled ? <span className="inline-flex w-full">{button}</span> : button}
+          </TooltipTrigger>
           <TooltipContent side="right">
             <p>{showDisabledTooltip ? disabledTooltip : title}</p>
           </TooltipContent>

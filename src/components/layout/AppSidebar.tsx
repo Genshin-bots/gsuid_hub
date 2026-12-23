@@ -59,6 +59,7 @@ import {
 } from '@/components/layout/navItems';
 import { SystemControlDialogs } from '@/components/layout/SystemControlDialogs';
 import { TabButtonGroup } from '@/components/ui/TabButtonGroup';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 
 // 使用memo优化NavItem渲染
 interface NavItemProps {
@@ -379,57 +380,62 @@ export function AppSidebar() {
             isCollapsed ? 'justify-center' : 'justify-between gap-2',
           )}
         >
-          <button
-            type="button"
-            // 收起时：点击 ICON = 展开侧边栏
-            // 展开时：点击 ICON = 打开品牌配置
-            onClick={isCollapsed ? toggleSidebar : () => setShowBrandDialog(true)}
-            className={cn(
-              'group/brand flex shrink-0 items-center rounded-lg text-left transition-colors hover:bg-primary/10',
-              isCollapsed ? 'h-8 w-8 justify-center p-0' : 'min-w-0 gap-3 p-1 -ml-1',
-            )}
-            // 收起时 hover 提示改为"展开侧边栏"，与新职责一致
-            title={isCollapsed ? t('sidebar.expandSidebar') : t('brand.editBrand')}
-            aria-label={isCollapsed ? t('sidebar.expandSidebar') : t('brand.editBrand')}
-          >
-            {/* 收起时 ICON 缩小到 75%（40 → 30 px），留出 hover 热区 */}
-            <div
-              className={cn(
-                'flex items-center justify-center shrink-0 overflow-hidden transition-all duration-300 ease-out-soft',
-                isCollapsed ? 'w-[30px] h-[30px]' : 'w-10 h-10',
-              )}
-            >
-              <img
-                src={brandIconUrl}
-                alt={brandTitle}
+          <Tooltip openOnClick={false}>
+            <TooltipTrigger asChild>
+              <button
+                type="button"
+                // 收起时：点击 ICON = 展开侧边栏
+                // 展开时：点击 ICON = 打开品牌配置
+                onClick={isCollapsed ? toggleSidebar : () => setShowBrandDialog(true)}
                 className={cn(
-                  'object-contain transition-all duration-300 ease-out-soft',
-                  isCollapsed ? 'w-[30px] h-[30px]' : 'w-10 h-10',
+                  'group/brand flex shrink-0 items-center rounded-lg text-left transition-colors hover:bg-primary/10',
+                  isCollapsed ? 'h-8 w-8 justify-center p-0' : 'min-w-0 gap-3 p-1 -ml-1',
                 )}
-                key={brandIconUrl}
-              />
-            </div>
-            {/* 标题/副标题：收起时折叠为宽度 0 + 透明，与 sidebar 宽度动画同步淡出 */}
-            <div
-              className={cn(
-                'flex flex-col items-start min-w-0 overflow-hidden transition-all duration-300 ease-out-soft',
-                isCollapsed ? 'max-w-0 opacity-0 ml-0' : 'max-w-[200px] opacity-100',
-              )}
-            >
-              <div className="flex items-center gap-1 whitespace-nowrap">
-                <span className="font-bold text-lg">{brandTitle}</span>
-                <Badge
-                  variant="secondary"
-                  className="text-xs font-mono font-medium shrink-0 bg-muted/80 text-foreground border border-border/50"
+                aria-label={isCollapsed ? t('sidebar.expandSidebar') : t('brand.editBrand')}
+              >
+                {/* 收起时 ICON 缩小到 75%（40 → 30 px），留出 hover 热区 */}
+                <div
+                  className={cn(
+                    'flex items-center justify-center shrink-0 overflow-hidden transition-all duration-300 ease-out-soft',
+                    isCollapsed ? 'w-[30px] h-[30px]' : 'w-10 h-10',
+                  )}
                 >
-                  v{PACKAGE_VERSION}
-                </Badge>
-              </div>
-              <span className="text-xs text-muted-foreground whitespace-nowrap">
-                {brandSubtitle}
-              </span>
-            </div>
-          </button>
+                  <img
+                    src={brandIconUrl}
+                    alt={brandTitle}
+                    className={cn(
+                      'object-contain transition-all duration-300 ease-out-soft',
+                      isCollapsed ? 'w-[30px] h-[30px]' : 'w-10 h-10',
+                    )}
+                    key={brandIconUrl}
+                  />
+                </div>
+                {/* 标题/副标题：收起时折叠为宽度 0 + 透明，与 sidebar 宽度动画同步淡出 */}
+                <div
+                  className={cn(
+                    'flex flex-col items-start min-w-0 overflow-hidden transition-all duration-300 ease-out-soft',
+                    isCollapsed ? 'max-w-0 opacity-0 ml-0' : 'max-w-[200px] opacity-100',
+                  )}
+                >
+                  <div className="flex items-center gap-1 whitespace-nowrap">
+                    <span className="font-bold text-lg">{brandTitle}</span>
+                    <Badge
+                      variant="secondary"
+                      className="text-xs font-mono font-medium shrink-0 bg-muted/80 text-foreground border border-border/50"
+                    >
+                      v{PACKAGE_VERSION}
+                    </Badge>
+                  </div>
+                  <span className="text-xs text-muted-foreground whitespace-nowrap">
+                    {brandSubtitle}
+                  </span>
+                </div>
+              </button>
+            </TooltipTrigger>
+            <TooltipContent side="right">
+              {isCollapsed ? t('sidebar.expandSidebar') : t('brand.editBrand')}
+            </TooltipContent>
+          </Tooltip>
           {/* 折叠按钮：宽度/透明度同步过渡，避免突然消失 */}
           <button
             onClick={toggleSidebar}
@@ -510,18 +516,22 @@ export function AppSidebar() {
               ))}
               {showAiLoadingHint && (
                 <SidebarMenuItem className={cn(isCollapsed ? 'w-auto' : 'w-full')} aria-busy="true">
-                  <div
-                    className={cn(
-                      'flex items-center text-xs text-muted-foreground',
-                      isCollapsed ? 'h-10 w-10 justify-center' : 'gap-3 px-3 py-2',
-                    )}
-                    title={t('common.loading')}
-                  >
-                    <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
-                    {!isCollapsed && (
-                      <span className="min-w-0 truncate">{t('common.loading')}</span>
-                    )}
-                  </div>
+                  <Tooltip openOnClick={false}>
+                    <TooltipTrigger asChild>
+                      <div
+                        className={cn(
+                          'flex items-center text-xs text-muted-foreground',
+                          isCollapsed ? 'h-10 w-10 justify-center' : 'gap-3 px-3 py-2',
+                        )}
+                      >
+                        <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
+                        {!isCollapsed && (
+                          <span className="min-w-0 truncate">{t('common.loading')}</span>
+                        )}
+                      </div>
+                    </TooltipTrigger>
+                    <TooltipContent side="right">{t('common.loading')}</TooltipContent>
+                  </Tooltip>
                 </SidebarMenuItem>
               )}
             </SidebarMenu>
@@ -532,34 +542,38 @@ export function AppSidebar() {
       <SidebarFooter className={cn(isCollapsed ? 'items-center px-0 py-3' : 'p-4')}>
         <Separator className="mb-4 opacity-30" />
 
-        <div
-          className={cn(
-            'flex items-center mb-3 cursor-pointer hover:opacity-80 transition-opacity',
-            isCollapsed ? 'w-full justify-center' : 'gap-3',
-          )}
-          onClick={() => navigate('/settings')}
-          title={t('sidebar.settings')}
-        >
-          <Avatar className="w-9 h-9 ring-2 ring-primary/20">
-            {user?.avatar ? (
-              <img
-                src={resolveApiAssetUrl(user.avatar)}
-                alt={user.name}
-                className="w-full h-full object-cover rounded-full"
-              />
-            ) : (
-              <AvatarFallback className="bg-primary/20 text-primary text-sm font-medium">
-                {user?.name?.charAt(0) || 'U'}
-              </AvatarFallback>
-            )}
-          </Avatar>
-          {!isCollapsed && (
-            <div className="flex flex-col flex-1 min-w-0">
-              <span className="text-sm font-medium truncate">{user?.name}</span>
-              <span className="text-xs text-muted-foreground truncate">{user?.email}</span>
+        <Tooltip openOnClick={false}>
+          <TooltipTrigger asChild>
+            <div
+              className={cn(
+                'flex items-center mb-3 cursor-pointer hover:opacity-80 transition-opacity',
+                isCollapsed ? 'w-full justify-center' : 'gap-3',
+              )}
+              onClick={() => navigate('/settings')}
+            >
+              <Avatar className="w-9 h-9 ring-2 ring-primary/20">
+                {user?.avatar ? (
+                  <img
+                    src={resolveApiAssetUrl(user.avatar)}
+                    alt={user.name}
+                    className="w-full h-full object-cover rounded-full"
+                  />
+                ) : (
+                  <AvatarFallback className="bg-primary/20 text-primary text-sm font-medium">
+                    {user?.name?.charAt(0) || 'U'}
+                  </AvatarFallback>
+                )}
+              </Avatar>
+              {!isCollapsed && (
+                <div className="flex flex-col flex-1 min-w-0">
+                  <span className="text-sm font-medium truncate">{user?.name}</span>
+                  <span className="text-xs text-muted-foreground truncate">{user?.email}</span>
+                </div>
+              )}
             </div>
-          )}
-        </div>
+          </TooltipTrigger>
+          <TooltipContent side="right">{t('sidebar.settings')}</TooltipContent>
+        </Tooltip>
 
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -597,43 +611,55 @@ export function AppSidebar() {
         </DropdownMenu>
 
         {isAdmin && (
-          <Button
-            variant="ghost"
-            size={isCollapsed ? 'icon' : 'default'}
-            onClick={() => setShowPauseDialog(true)}
-            title={isPaused ? t('sidebar.resumeGsCore') : t('sidebar.pauseGsCore')}
-            className={cn(
-              sidebarNavItemGroupClass,
-              'hover:text-yellow-500 hover:bg-yellow-500/10 transition-colors',
-              isCollapsed ? 'w-auto justify-center' : 'w-full justify-start gap-2',
-            )}
-          >
-            {isPaused ? (
-              <SidebarHoverIcon icon={RotateCw} className="w-4 h-4" />
-            ) : (
-              <SidebarHoverIcon icon={Power} className="w-4 h-4" />
-            )}
-            {!isCollapsed && (
-              <span>{isPaused ? t('sidebar.resumeGsCore') : t('sidebar.pauseGsCore')}</span>
-            )}
-          </Button>
+          <Tooltip openOnClick={false}>
+            <TooltipTrigger asChild>
+              <Button
+                variant="ghost"
+                size={isCollapsed ? 'icon' : 'default'}
+                onClick={() => setShowPauseDialog(true)}
+                aria-label={isPaused ? t('sidebar.resumeGsCore') : t('sidebar.pauseGsCore')}
+                className={cn(
+                  sidebarNavItemGroupClass,
+                  'hover:text-yellow-500 hover:bg-yellow-500/10 transition-colors',
+                  isCollapsed ? 'w-auto justify-center' : 'w-full justify-start gap-2',
+                )}
+              >
+                {isPaused ? (
+                  <SidebarHoverIcon icon={RotateCw} className="w-4 h-4" />
+                ) : (
+                  <SidebarHoverIcon icon={Power} className="w-4 h-4" />
+                )}
+                {!isCollapsed && (
+                  <span>{isPaused ? t('sidebar.resumeGsCore') : t('sidebar.pauseGsCore')}</span>
+                )}
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent side="right">
+              {isPaused ? t('sidebar.resumeGsCore') : t('sidebar.pauseGsCore')}
+            </TooltipContent>
+          </Tooltip>
         )}
 
         {isAdmin && (
-          <Button
-            variant="ghost"
-            size={isCollapsed ? 'icon' : 'default'}
-            onClick={() => setShowRestartDialog(true)}
-            title={t('sidebar.restartGsCore')}
-            className={cn(
-              sidebarNavItemGroupClass,
-              'hover:text-orange-500 hover:bg-orange-500/10 transition-colors',
-              isCollapsed ? 'w-auto justify-center' : 'w-full justify-start gap-2',
-            )}
-          >
-            <SidebarHoverIcon icon={Power} className="w-4 h-4" />
-            {!isCollapsed && <span>{t('sidebar.restartGsCore')}</span>}
-          </Button>
+          <Tooltip openOnClick={false}>
+            <TooltipTrigger asChild>
+              <Button
+                variant="ghost"
+                size={isCollapsed ? 'icon' : 'default'}
+                onClick={() => setShowRestartDialog(true)}
+                aria-label={t('sidebar.restartGsCore')}
+                className={cn(
+                  sidebarNavItemGroupClass,
+                  'hover:text-orange-500 hover:bg-orange-500/10 transition-colors',
+                  isCollapsed ? 'w-auto justify-center' : 'w-full justify-start gap-2',
+                )}
+              >
+                <SidebarHoverIcon icon={Power} className="w-4 h-4" />
+                {!isCollapsed && <span>{t('sidebar.restartGsCore')}</span>}
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent side="right">{t('sidebar.restartGsCore')}</TooltipContent>
+          </Tooltip>
         )}
 
         <Button

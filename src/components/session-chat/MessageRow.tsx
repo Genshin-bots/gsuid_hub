@@ -31,6 +31,7 @@ import {
   ContextMenuTrigger,
 } from '@/components/ui/context-menu';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import {
   Dialog,
   DialogContent,
@@ -264,45 +265,52 @@ export function MessageRow({
   return (
     <div className={cn('group mb-3 flex gap-2', isSelf && 'flex-row-reverse')}>
       <Popover>
-        <PopoverTrigger asChild>
-          <button
-            type="button"
-            className={cn(
-              'mt-0.5 h-8 w-8 shrink-0 overflow-hidden rounded-full bg-muted',
-              invertPerspective &&
-                (isSelf
-                  ? 'ring-2 ring-emerald-500/35 bg-emerald-500/10'
-                  : 'ring-2 ring-violet-500/35 bg-violet-500/10'),
-            )}
-            title={t('sessionManagement.clickForUserInfo')}
-          >
-            {avatar && !avatarFailed ? (
-              <img
-                src={avatar}
-                alt={name}
-                className="h-full w-full object-cover"
-                loading="lazy"
-                onError={() => setAvatarFailed(true)}
-              />
-            ) : (
-              <span
-                className={cn(
-                  'flex h-full w-full items-center justify-center text-xs text-muted-foreground',
-                  invertPerspective &&
-                    (isSelf
-                      ? 'text-emerald-600 dark:text-emerald-400 font-semibold'
-                      : 'text-violet-600 dark:text-violet-400'),
-                )}
-              >
-                {isBotSender ? (
-                  <Bot className="h-4 w-4" />
-                ) : (
-                  name.slice(0, 1) || <User className="h-4 w-4" />
-                )}
-              </span>
-            )}
-          </button>
-        </PopoverTrigger>
+        <Tooltip openOnClick={false}>
+          <TooltipTrigger asChild>
+            <span className="mt-0.5 inline-flex h-8 w-8 shrink-0">
+              <PopoverTrigger asChild>
+                <button
+                  type="button"
+                  aria-label={t('sessionManagement.clickForUserInfo')}
+                  className={cn(
+                    'h-8 w-8 shrink-0 overflow-hidden rounded-full bg-muted',
+                    invertPerspective &&
+                      (isSelf
+                        ? 'ring-2 ring-emerald-500/35 bg-emerald-500/10'
+                        : 'ring-2 ring-violet-500/35 bg-violet-500/10'),
+                  )}
+                >
+                  {avatar && !avatarFailed ? (
+                    <img
+                      src={avatar}
+                      alt={name}
+                      className="h-full w-full object-cover"
+                      loading="lazy"
+                      onError={() => setAvatarFailed(true)}
+                    />
+                  ) : (
+                    <span
+                      className={cn(
+                        'flex h-full w-full items-center justify-center text-xs text-muted-foreground',
+                        invertPerspective &&
+                          (isSelf
+                            ? 'text-emerald-600 dark:text-emerald-400 font-semibold'
+                            : 'text-violet-600 dark:text-violet-400'),
+                      )}
+                    >
+                      {isBotSender ? (
+                        <Bot className="h-4 w-4" />
+                      ) : (
+                        name.slice(0, 1) || <User className="h-4 w-4" />
+                      )}
+                    </span>
+                  )}
+                </button>
+              </PopoverTrigger>
+            </span>
+          </TooltipTrigger>
+          <TooltipContent>{t('sessionManagement.clickForUserInfo')}</TooltipContent>
+        </Tooltip>
         <PopoverContent align={isSelf ? 'end' : 'start'} className="w-72 p-3">
           <div className="mb-2 flex items-center gap-2 border-b border-border/60 pb-2">
             <Avatar className="h-9 w-9">
@@ -471,14 +479,17 @@ export function MessageRow({
             )}
           >
             {Object.entries(msg.visual_digests).map(([imgId, digest]) => (
-              <span
-                key={imgId}
-                className="inline-flex max-w-full items-center gap-0.5 rounded border border-border/50 bg-muted/40 px-1.5 py-0.5"
-                title={`${imgId}: ${digest}`}
-              >
-                <Image className="h-3 w-3 shrink-0" />
-                <span className="min-w-0 truncate">{digest}</span>
-              </span>
+              <Tooltip key={imgId} openOnClick={false}>
+                <TooltipTrigger asChild>
+                  <span className="inline-flex max-w-full items-center gap-0.5 rounded border border-border/50 bg-muted/40 px-1.5 py-0.5">
+                    <Image className="h-3 w-3 shrink-0" />
+                    <span className="min-w-0 truncate">{digest}</span>
+                  </span>
+                </TooltipTrigger>
+                <TooltipContent className="max-w-sm break-words">
+                  {`${imgId}: ${digest}`}
+                </TooltipContent>
+              </Tooltip>
             ))}
           </div>
         )}

@@ -108,6 +108,7 @@ import {
 import { toast } from 'sonner';
 import { PinnedPage } from '@/components/layout/PinnedPage';
 import { PluginIcon } from '@/components/ui/plugin-icon';
+import { TruncatedText } from '@/components/ui/truncated-text';
 import { PluginUsageBar } from '@/components/plugins/PluginUsageBar';
 import { getSourceBadgeInfo, SOURCE_BADGE_CLASSES } from '@/lib/pluginSource';
 import {
@@ -1223,21 +1224,38 @@ export default function PluginsPage() {
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="flex min-w-0 items-center gap-2">
-                    <h3 className="truncate text-xl font-bold" title={selectedPlugin.name}>
-                      {selectedPlugin.name}
+                    <h3 className="min-w-0 text-xl font-bold">
+                      <TruncatedText text={selectedPlugin.name} />
                     </h3>
-                    {selectedSourceBadge && (
-                      <Badge
-                        variant="outline"
-                        title={selectedSourceBadge.title}
-                        className={cn(
-                          'shrink-0 text-xs font-normal',
-                          SOURCE_BADGE_CLASSES[selectedSourceBadge.tone],
-                        )}
-                      >
-                        {selectedSourceBadge.label}
-                      </Badge>
-                    )}
+                    {selectedSourceBadge &&
+                      (selectedSourceBadge.title ? (
+                        <Tooltip openOnClick={false}>
+                          <TooltipTrigger asChild>
+                            <Badge
+                              variant="outline"
+                              className={cn(
+                                'shrink-0 text-xs font-normal',
+                                SOURCE_BADGE_CLASSES[selectedSourceBadge.tone],
+                              )}
+                            >
+                              {selectedSourceBadge.label}
+                            </Badge>
+                          </TooltipTrigger>
+                          <TooltipContent className="max-w-sm break-words">
+                            {selectedSourceBadge.title}
+                          </TooltipContent>
+                        </Tooltip>
+                      ) : (
+                        <Badge
+                          variant="outline"
+                          className={cn(
+                            'shrink-0 text-xs font-normal',
+                            SOURCE_BADGE_CLASSES[selectedSourceBadge.tone],
+                          )}
+                        >
+                          {selectedSourceBadge.label}
+                        </Badge>
+                      ))}
                     {selectedCommit && (
                       <Badge
                         variant="outline"
@@ -1247,12 +1265,10 @@ export default function PluginsPage() {
                       </Badge>
                     )}
                   </div>
-                  <p
-                    className="truncate text-sm text-muted-foreground"
-                    title={selectedPlugin.description}
-                  >
-                    {selectedPlugin.description}
-                  </p>
+                  <TruncatedText
+                    text={selectedPlugin.description}
+                    className="text-sm text-muted-foreground"
+                  />
                 </div>
               </div>
               <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between lg:gap-2 [&_.shadow-safe]:!my-0 [&_.shadow-safe]:!py-0">

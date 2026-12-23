@@ -3,6 +3,8 @@ import { ChevronRight, Clock, MessageSquare } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { TruncatedText } from '@/components/ui/truncated-text';
 import type { MemoryScope, MemoryThreadDetail } from '@/lib/api';
 import { ConversationView } from './ConversationView';
 import type { SpeakerHint } from './conversation';
@@ -66,9 +68,16 @@ export function ThreadDetailView({
       <aside className={detailAsideClass}>
         <div className="space-y-4">
           <div className="min-w-0">
-            <h3 className="line-clamp-2 text-base font-semibold leading-snug" title={thread.title}>
-              {thread.title || thread.id}
-            </h3>
+            <Tooltip openOnClick={false}>
+              <TooltipTrigger asChild>
+                <h3 className="line-clamp-2 text-base font-semibold leading-snug">
+                  {thread.title || thread.id}
+                </h3>
+              </TooltipTrigger>
+              {thread.title && (
+                <TooltipContent className="max-w-sm break-words">{thread.title}</TooltipContent>
+              )}
+            </Tooltip>
             <div className="mt-2 flex flex-wrap items-center gap-1.5">
               <Badge
                 variant={thread.status === 'active' ? 'default' : 'secondary'}
@@ -101,17 +110,18 @@ export function ThreadDetailView({
             <MemoryInfoSection title={`${t('aiMemory.speakers')} (${participants.length})`}>
               <div className="flex flex-wrap gap-1.5">
                 {participants.map((participant) => (
-                  <span
-                    key={participant.user_id}
-                    title={`${participant.name} (${participant.user_id})`}
-                    className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-border/50 bg-muted/30 py-0.5 pl-0.5 pr-2 text-xs text-muted-foreground"
-                  >
-                    <ParticipantAvatar
-                      name={participant.name || participant.user_id}
-                      avatarUrl={participant.avatar_url}
-                    />
-                    <span className="max-w-[110px] truncate">{participant.name}</span>
-                  </span>
+                  <Tooltip key={participant.user_id} openOnClick={false}>
+                    <TooltipTrigger asChild>
+                      <span className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-border/50 bg-muted/30 py-0.5 pl-0.5 pr-2 text-xs text-muted-foreground">
+                        <ParticipantAvatar
+                          name={participant.name || participant.user_id}
+                          avatarUrl={participant.avatar_url}
+                        />
+                        <span className="max-w-[110px] truncate">{participant.name}</span>
+                      </span>
+                    </TooltipTrigger>
+                    <TooltipContent>{`${participant.name} (${participant.user_id})`}</TooltipContent>
+                  </Tooltip>
                 ))}
               </div>
             </MemoryInfoSection>
@@ -120,18 +130,12 @@ export function ThreadDetailView({
           <MemoryInfoSection title={t('aiMemory.detailTime')}>
             <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 text-xs">
               <dt className="whitespace-nowrap text-muted-foreground">{t('aiMemory.firstAt')}</dt>
-              <dd
-                className="min-w-0 truncate text-right font-mono"
-                title={formatMemoryDate(thread.first_at)}
-              >
-                {formatMemoryDate(thread.first_at)}
+              <dd className="min-w-0 text-right font-mono">
+                <TruncatedText text={formatMemoryDate(thread.first_at)} />
               </dd>
               <dt className="whitespace-nowrap text-muted-foreground">{t('aiMemory.lastAt')}</dt>
-              <dd
-                className="min-w-0 truncate text-right font-mono"
-                title={formatMemoryDate(thread.last_at)}
-              >
-                {formatMemoryDate(thread.last_at)}
+              <dd className="min-w-0 text-right font-mono">
+                <TruncatedText text={formatMemoryDate(thread.last_at)} />
               </dd>
             </dl>
           </MemoryInfoSection>
@@ -170,15 +174,18 @@ export function ThreadDetailView({
             <MemoryInfoSection title={`${t('aiMemory.threadEntities')} (${entities.length})`}>
               <div className="flex flex-wrap gap-1.5">
                 {entities.map((entity) => (
-                  <button
-                    key={entity.id}
-                    type="button"
-                    onClick={() => onOpenEntity(entity.id)}
-                    title={entity.name}
-                    className="inline-flex max-w-full items-center rounded-full border border-border/50 bg-muted/30 px-2 py-0.5 text-xs transition-colors hover:bg-accent"
-                  >
-                    <span className="truncate">{entity.name}</span>
-                  </button>
+                  <Tooltip key={entity.id} openOnClick={false}>
+                    <TooltipTrigger asChild>
+                      <button
+                        type="button"
+                        onClick={() => onOpenEntity(entity.id)}
+                        className="inline-flex max-w-full items-center rounded-full border border-border/50 bg-muted/30 px-2 py-0.5 text-xs transition-colors hover:bg-accent"
+                      >
+                        <span className="truncate">{entity.name}</span>
+                      </button>
+                    </TooltipTrigger>
+                    <TooltipContent className="max-w-sm break-words">{entity.name}</TooltipContent>
+                  </Tooltip>
                 ))}
               </div>
             </MemoryInfoSection>
@@ -207,12 +214,10 @@ export function ThreadDetailView({
               >
                 <div className="flex min-w-0 items-center gap-2 rounded-t-[11px] border-b border-border/60 bg-muted/40 px-3 py-2">
                   <Clock className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-                  <span
-                    className="min-w-0 flex-1 truncate font-mono text-[11px] text-muted-foreground"
-                    title={formatMemoryDate(episode.valid_at)}
-                  >
-                    {formatMemoryDate(episode.valid_at)}
-                  </span>
+                  <TruncatedText
+                    text={formatMemoryDate(episode.valid_at)}
+                    className="flex-1 font-mono text-[11px] text-muted-foreground"
+                  />
                   <Button
                     variant="ghost"
                     size="sm"

@@ -51,6 +51,8 @@ import {
   tabToolbarControlClass,
   tabToolbarGroupWrapShrinkClass,
 } from '@/components/ui/TabButtonGroup';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { TruncatedText } from '@/components/ui/truncated-text';
 import {
   getApiErrorMessage,
   getAuthToken,
@@ -629,15 +631,20 @@ export default function MemeStorePage() {
     <PinnedPage
       header={
         <div className="flex items-start gap-1">
-          <Button
-            variant="ghost"
-            size="icon"
-            className="mt-1.5 h-8 w-8 shrink-0"
-            onClick={() => navigate('/ai-meme')}
-            title={t('memeStore.back')}
-          >
-            <ArrowLeft className="h-5 w-5" />
-          </Button>
+          <Tooltip openOnClick={false}>
+            <TooltipTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="mt-1.5 h-8 w-8 shrink-0"
+                onClick={() => navigate('/ai-meme')}
+                aria-label={t('memeStore.back')}
+              >
+                <ArrowLeft className="h-5 w-5" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>{t('memeStore.back')}</TooltipContent>
+          </Tooltip>
           <div className="min-w-0">
             <h1 className="flex items-center gap-3 text-3xl font-bold">
               <Store className="h-8 w-8 shrink-0" />
@@ -669,15 +676,19 @@ export default function MemeStorePage() {
               setPage(1);
             }}
           >
-            <SelectTrigger
-              className={cn(tabToolbarControlClass, 'w-full sm:w-44 shrink-0')}
-              aria-label={t('memeStore.seriesFilter')}
-              title={
-                selectedSeries === ALL_SERIES_VALUE ? t('memeStore.allSeries') : selectedSeries
-              }
-            >
-              <SelectValue placeholder={t('memeStore.allSeries')} />
-            </SelectTrigger>
+            <Tooltip openOnClick={false}>
+              <TooltipTrigger asChild>
+                <SelectTrigger
+                  className={cn(tabToolbarControlClass, 'w-full sm:w-44 shrink-0')}
+                  aria-label={t('memeStore.seriesFilter')}
+                >
+                  <SelectValue placeholder={t('memeStore.allSeries')} />
+                </SelectTrigger>
+              </TooltipTrigger>
+              <TooltipContent>
+                {selectedSeries === ALL_SERIES_VALUE ? t('memeStore.allSeries') : selectedSeries}
+              </TooltipContent>
+            </Tooltip>
             <SelectContent className="max-h-72 w-64 min-w-[var(--radix-select-trigger-width)] sm:w-72">
               <SelectItem value={ALL_SERIES_VALUE}>
                 <span className="flex min-w-0 items-center gap-2">
@@ -827,16 +838,18 @@ export default function MemeStorePage() {
 
                   <div className="flex flex-1 flex-col p-2.5 pb-1.5">
                     <div className="flex items-center justify-between gap-2">
-                      <h3 className="truncate text-sm font-semibold" title={pack.name}>
-                        {pack.name}
+                      <h3 className="min-w-0 text-sm font-semibold">
+                        <TruncatedText text={pack.name} />
                       </h3>
                       {pack.has_tags && (
-                        <span
-                          className="inline-flex shrink-0 items-center gap-0.5 text-[11px] text-primary"
-                          title={t('memeStore.previewPretagged')}
-                        >
-                          <Sparkles className="h-3 w-3" />
-                        </span>
+                        <Tooltip openOnClick={false}>
+                          <TooltipTrigger asChild>
+                            <span className="inline-flex shrink-0 items-center gap-0.5 text-[11px] text-primary">
+                              <Sparkles className="h-3 w-3" />
+                            </span>
+                          </TooltipTrigger>
+                          <TooltipContent>{t('memeStore.previewPretagged')}</TooltipContent>
+                        </Tooltip>
                       )}
                     </div>
 
@@ -844,12 +857,19 @@ export default function MemeStorePage() {
                       <div className="mt-1.5 flex flex-wrap items-center gap-1 text-[11px] text-muted-foreground">
                         <Users className="h-3.5 w-3.5 shrink-0" />
                         {pack.bound_personas.length > 0 ? (
-                          <span className="truncate" title={pack.bound_personas.join(', ')}>
-                            {pack.bound_personas.slice(0, 2).join(', ')}
-                            {pack.bound_personas.length > 2
-                              ? ` +${pack.bound_personas.length - 2}`
-                              : ''}
-                          </span>
+                          <Tooltip openOnClick={false}>
+                            <TooltipTrigger asChild>
+                              <span className="min-w-0 truncate">
+                                {pack.bound_personas.slice(0, 2).join(', ')}
+                                {pack.bound_personas.length > 2
+                                  ? ` +${pack.bound_personas.length - 2}`
+                                  : ''}
+                              </span>
+                            </TooltipTrigger>
+                            <TooltipContent className="max-w-sm break-words">
+                              {pack.bound_personas.join(', ')}
+                            </TooltipContent>
+                          </Tooltip>
                         ) : (
                           <span>{t('memeStore.unmountedHint')}</span>
                         )}
@@ -872,68 +892,95 @@ export default function MemeStorePage() {
                   <CardFooter className="mt-auto gap-1 p-2.5 pt-1.5 sm:p-2.5 sm:pt-1.5">
                     {pack.installed && pack.local_pack_id ? (
                       <>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          className={cn(
-                            'h-7 gap-1 text-xs text-primary hover:text-primary [&_svg]:!text-current',
-                            pack.hasUpdate ? 'w-7 shrink-0 px-0' : 'min-w-0 flex-1 px-2',
-                          )}
-                          aria-label={t('memeStore.mountPersonas')}
-                          title={t('memeStore.mountPersonas')}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            if (!pack.local_pack_id) return;
-                            void openMountDialog(
-                              pack.id,
-                              pack.local_pack_id,
-                              pack.local_pack_name || pack.name,
-                              pack.bound_personas,
-                            );
-                          }}
-                          disabled={busy}
-                        >
-                          <Users className="h-3.5 w-3.5 shrink-0" />
-                          {!pack.hasUpdate && (
-                            <span className="min-w-0 truncate">{t('memeStore.mountPersonas')}</span>
-                          )}
-                        </Button>
+                        <Tooltip openOnClick={false}>
+                          <TooltipTrigger asChild>
+                            <span
+                              className={cn(
+                                'inline-flex',
+                                pack.hasUpdate ? 'shrink-0' : 'min-w-0 flex-1',
+                              )}
+                            >
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                className={cn(
+                                  'h-7 gap-1 text-xs text-primary hover:text-primary [&_svg]:!text-current',
+                                  pack.hasUpdate ? 'w-7 shrink-0 px-0' : 'min-w-0 w-full px-2',
+                                )}
+                                aria-label={t('memeStore.mountPersonas')}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  if (!pack.local_pack_id) return;
+                                  void openMountDialog(
+                                    pack.id,
+                                    pack.local_pack_id,
+                                    pack.local_pack_name || pack.name,
+                                    pack.bound_personas,
+                                  );
+                                }}
+                                disabled={busy}
+                              >
+                                <Users className="h-3.5 w-3.5 shrink-0" />
+                                {!pack.hasUpdate && (
+                                  <span className="min-w-0 truncate">
+                                    {t('memeStore.mountPersonas')}
+                                  </span>
+                                )}
+                              </Button>
+                            </span>
+                          </TooltipTrigger>
+                          <TooltipContent>{t('memeStore.mountPersonas')}</TooltipContent>
+                        </Tooltip>
                         {pack.hasUpdate ? (
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            className="h-7 gap-1 px-2 text-xs text-amber-600 dark:text-amber-400"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              void handleUpdate(pack);
-                            }}
-                            disabled={busy}
-                            title={t('memeStore.update')}
-                          >
-                            {busy ? (
-                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                            ) : (
-                              <RefreshCw className="h-3.5 w-3.5" />
-                            )}
-                          </Button>
+                          <Tooltip openOnClick={false}>
+                            <TooltipTrigger asChild>
+                              <span className="inline-flex shrink-0">
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  className="h-7 gap-1 px-2 text-xs text-amber-600 dark:text-amber-400"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    void handleUpdate(pack);
+                                  }}
+                                  disabled={busy}
+                                  aria-label={t('memeStore.update')}
+                                >
+                                  {busy ? (
+                                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                  ) : (
+                                    <RefreshCw className="h-3.5 w-3.5" />
+                                  )}
+                                </Button>
+                              </span>
+                            </TooltipTrigger>
+                            <TooltipContent>{t('memeStore.update')}</TooltipContent>
+                          </Tooltip>
                         ) : null}
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          className="h-7 gap-1 px-2 text-xs text-destructive hover:text-destructive [&_svg]:!text-current"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            void handleUninstall(pack);
-                          }}
-                          disabled={busy}
-                          title={t('memeStore.uninstall')}
-                        >
-                          {busy ? (
-                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                          ) : (
-                            <Trash2 className="h-3.5 w-3.5" />
-                          )}
-                        </Button>
+                        <Tooltip openOnClick={false}>
+                          <TooltipTrigger asChild>
+                            <span className="inline-flex shrink-0">
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                className="h-7 gap-1 px-2 text-xs text-destructive hover:text-destructive [&_svg]:!text-current"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  void handleUninstall(pack);
+                                }}
+                                disabled={busy}
+                                aria-label={t('memeStore.uninstall')}
+                              >
+                                {busy ? (
+                                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                ) : (
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                )}
+                              </Button>
+                            </span>
+                          </TooltipTrigger>
+                          <TooltipContent>{t('memeStore.uninstall')}</TooltipContent>
+                        </Tooltip>
                       </>
                     ) : (
                       <>
@@ -956,19 +1003,23 @@ export default function MemeStorePage() {
                             {busy ? t('memeStore.installing') : t('memeStore.install')}
                           </span>
                         </Button>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          aria-label={t('memeStore.preview')}
-                          title={t('memeStore.preview')}
-                          className="h-7 gap-1 px-2 text-xs"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            void handleOpenPreview(pack);
-                          }}
-                        >
-                          <Eye className="h-3.5 w-3.5" />
-                        </Button>
+                        <Tooltip openOnClick={false}>
+                          <TooltipTrigger asChild>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              aria-label={t('memeStore.preview')}
+                              className="h-7 gap-1 px-2 text-xs"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                void handleOpenPreview(pack);
+                              }}
+                            >
+                              <Eye className="h-3.5 w-3.5" />
+                            </Button>
+                          </TooltipTrigger>
+                          <TooltipContent>{t('memeStore.preview')}</TooltipContent>
+                        </Tooltip>
                       </>
                     )}
                   </CardFooter>
@@ -1213,12 +1264,10 @@ export default function MemeStorePage() {
                           alt={item.title || item.file}
                           placeholderClassName="aspect-square w-full rounded-md bg-transparent"
                         />
-                        <span
-                          className="w-full truncate text-center text-[11px] text-muted-foreground"
-                          title={item.title || item.file}
-                        >
-                          {item.title || item.file}
-                        </span>
+                        <TruncatedText
+                          text={item.title || item.file}
+                          className="w-full text-center text-[11px] text-muted-foreground"
+                        />
                       </button>
                     );
                   })}

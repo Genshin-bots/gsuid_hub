@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, type ReactNode } from 'react';
 import { Input } from '@/components/ui/input';
 import { NumberInput } from '@/components/ui/number-input';
 import { Label } from '@/components/ui/label';
@@ -14,7 +14,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { TooltipProvider } from '@/components/ui/tooltip';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { MarkdownTooltip } from './MarkdownTooltip';
 import { TimePicker } from '@/components/ui/time-picker';
 import {
@@ -28,6 +28,7 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Separator } from '@/components/ui/separator';
+import { TruncatedText } from '@/components/ui/truncated-text';
 import {
   CalendarIcon,
   X,
@@ -194,6 +195,73 @@ interface ConfigFieldProps {
   className?: string;
 }
 
+export interface ConfigDividerHeadingProps {
+  title?: string | null;
+  subtitle?: string | null;
+  actions?: ReactNode;
+  className?: string;
+}
+
+/**
+ * 配置分节标题 + 分割线（与插件配置页 `gsdivider` 同源）。
+ * 供 `ConfigField` 的 divider 与手写分组页面（如 AI 高级设置）共同复用，保证视觉一致。
+ */
+export function ConfigDividerHeading({
+  title,
+  subtitle,
+  actions,
+  className,
+}: ConfigDividerHeadingProps) {
+  const dividerHeading = title ? (
+    <h4 className="inline-flex max-w-[calc(100%-0.25rem)] min-w-0 items-center rounded-sm bg-primary px-3 py-1 text-base font-bold leading-snug tracking-wide text-background">
+      <TruncatedText text={title} />
+    </h4>
+  ) : null;
+
+  if (title && subtitle) {
+    return (
+      // 分节边界上方的留白必须明显大于普通字段行距（pt-8 + 外层行距），
+      // 否则标题/分割线几乎顶到上一组控件，看不出「新一节」的断点。
+      <div
+        data-config-divider=""
+        className={cn('flex w-full flex-col items-start pt-8 pb-2', className)}
+      >
+        <div className="flex w-full min-w-0 items-center gap-3">
+          {dividerHeading}
+          {actions != null && <div className="ml-auto shrink-0">{actions}</div>}
+        </div>
+        <Separator className="my-1.5 w-full" />
+        <p className="text-xs text-muted-foreground">{subtitle}</p>
+      </div>
+    );
+  }
+  if (title) {
+    return (
+      <div
+        data-config-divider=""
+        className={cn('flex w-full items-center gap-3 pt-8 pb-2', className)}
+      >
+        {dividerHeading}
+        <Separator className="flex-1" />
+        {actions != null && <div className="shrink-0">{actions}</div>}
+      </div>
+    );
+  }
+  if (subtitle) {
+    return (
+      <div data-config-divider="" className={cn('flex w-full flex-col gap-1 pt-6 pb-2', className)}>
+        <Separator className="w-full" />
+        <p className="text-xs text-muted-foreground">{subtitle}</p>
+      </div>
+    );
+  }
+  return (
+    <div data-config-divider="" className={cn('flex w-full items-center pt-6 pb-2', className)}>
+      <Separator className="flex-1" />
+    </div>
+  );
+}
+
 export function ConfigField({
   fieldKey,
   field,
@@ -293,46 +361,7 @@ export function ConfigField({
       const dividerTitle = typeof value === 'string' && value ? value : displayLabel || null;
       const dividerSubtitle = resolveDividerSubtitle(descriptionText, dividerTitle, fieldKey);
 
-      const dividerHeading = dividerTitle ? (
-        <h4
-          className="inline-flex max-w-[calc(100%-0.25rem)] min-w-0 items-center rounded-sm bg-primary px-3 py-1 text-base font-bold leading-snug tracking-wide text-background"
-          title={dividerTitle}
-        >
-          <span className="min-w-0 truncate">{dividerTitle}</span>
-        </h4>
-      ) : null;
-      if (dividerTitle && dividerSubtitle) {
-        return (
-          // 分节边界上方的留白必须明显大于普通字段行距（pt-8 + 外层行距），
-          // 否则标题/分割线几乎顶到上一组控件，看不出「新一节」的断点。
-          <div data-config-divider="" className="flex w-full flex-col items-start pt-8 pb-2">
-            {dividerHeading}
-            <Separator className="my-1.5 w-full" />
-            <p className="text-xs text-muted-foreground">{dividerSubtitle}</p>
-          </div>
-        );
-      }
-      if (dividerTitle) {
-        return (
-          <div data-config-divider="" className="flex w-full items-center gap-3 pt-8 pb-2">
-            {dividerHeading}
-            <Separator className="flex-1" />
-          </div>
-        );
-      }
-      if (dividerSubtitle) {
-        return (
-          <div data-config-divider="" className="flex w-full flex-col gap-1 pt-6 pb-2">
-            <Separator className="w-full" />
-            <p className="text-xs text-muted-foreground">{dividerSubtitle}</p>
-          </div>
-        );
-      }
-      return (
-        <div data-config-divider="" className="flex items-center w-full pt-6 pb-2">
-          <Separator className="flex-1" />
-        </div>
-      );
+      return <ConfigDividerHeading title={dividerTitle} subtitle={dividerSubtitle} />;
     }
 
     switch (field.type) {
@@ -875,9 +904,7 @@ export function ConfigField({
         {showLabel && (
           <Label className="text-sm font-medium text-muted-foreground flex h-5 min-w-0 items-center gap-2">
             <span className="flex shrink-0 items-center">{getTitleIcon(displayLabel)}</span>
-            <span className="min-w-0 truncate" title={displayLabel}>
-              {displayLabel}
-            </span>
+            <TruncatedText text={displayLabel} />
             {displayDescription && (
               <span className="shrink-0">
                 <MarkdownTooltip content={displayDescription} side="top" className="max-w-xs" />
@@ -906,9 +933,7 @@ export function ConfigField({
            */
           <Label className="text-sm font-medium text-muted-foreground mb-2 flex h-5 min-w-0 items-center gap-2">
             <span className="flex shrink-0 items-center">{getTitleIcon(displayLabel)}</span>
-            <span className="min-w-0 truncate" title={displayLabel}>
-              {displayLabel}
-            </span>
+            <TruncatedText text={displayLabel} />
             {field.required && <span className="shrink-0 text-destructive ml-1">*</span>}
             {isSecret && (
               <span className="shrink-0 inline-flex h-4 items-center gap-0.5 text-[10px] leading-none px-1.5 rounded-full border border-amber-500/50 text-amber-600 dark:text-amber-400 bg-amber-500/5 whitespace-nowrap">
@@ -922,15 +947,19 @@ export function ConfigField({
               </span>
             )}
             {canResetToDefault && (
-              <button
-                type="button"
-                onClick={() => onChange(fieldKey, field.default as ConfigValue)}
-                className="ml-auto inline-flex h-5 w-5 shrink-0 items-center justify-center rounded text-muted-foreground/70 transition-colors hover:bg-primary/10 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                aria-label={t('common.resetToDefault')}
-                title={t('common.resetToDefault')}
-              >
-                <RotateCcw className="h-3.5 w-3.5" />
-              </button>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <button
+                    type="button"
+                    onClick={() => onChange(fieldKey, field.default as ConfigValue)}
+                    className="ml-auto inline-flex h-5 w-5 shrink-0 items-center justify-center rounded text-muted-foreground/70 transition-colors hover:bg-primary/10 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    aria-label={t('common.resetToDefault')}
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" />
+                  </button>
+                </TooltipTrigger>
+                <TooltipContent side="top">{t('common.resetToDefault')}</TooltipContent>
+              </Tooltip>
             )}
           </Label>
         )}

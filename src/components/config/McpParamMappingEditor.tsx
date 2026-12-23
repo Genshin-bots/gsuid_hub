@@ -3,6 +3,7 @@ import { useLanguage } from '@/contexts/LanguageContext';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
+import { TruncatedText } from '@/components/ui/truncated-text';
 import {
   Select,
   SelectContent,
@@ -221,14 +222,8 @@ function McpParamMappingRow({
     <div className={cn('flex items-center gap-1.5', mode === 'skip' && 'opacity-50')}>
       {/* MCP 参数名：已有值时不可编辑（MCP 工具要求的参数名），新增空行时可输入 */}
       {mcpParamName ? (
-        <span
-          className={cn(
-            'h-7 px-2 text-xs font-mono rounded-md border border-border/30 bg-muted/30 flex items-center shrink-0 w-[120px] truncate',
-            mode === 'skip' && 'line-through',
-          )}
-          title={mcpParamName}
-        >
-          {mcpParamName}
+        <span className="h-7 px-2 text-xs font-mono rounded-md border border-border/30 bg-muted/30 flex items-center shrink-0 w-[120px]">
+          <TruncatedText text={mcpParamName} className={cn(mode === 'skip' && 'line-through')} />
         </span>
       ) : (
         <Input

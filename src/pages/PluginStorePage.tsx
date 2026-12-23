@@ -4,6 +4,8 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { TruncatedText } from '@/components/ui/truncated-text';
 import {
   Store,
   Search,
@@ -250,13 +252,19 @@ function PluginAliasTags({ tags }: { tags: string[] }) {
         </Badge>
       ))}
       {hiddenLabels.length > 0 && (
-        <Badge
-          variant="outline"
-          title={hiddenLabels.join(', ')}
-          className="theme-chip shrink-0 border-transparent bg-foreground/10 text-xs font-normal text-foreground hover:bg-foreground/10 hover:text-foreground"
-        >
-          +{hiddenLabels.length}
-        </Badge>
+        <Tooltip openOnClick={false}>
+          <TooltipTrigger asChild>
+            <Badge
+              variant="outline"
+              className="theme-chip shrink-0 border-transparent bg-foreground/10 text-xs font-normal text-foreground hover:bg-foreground/10 hover:text-foreground"
+            >
+              +{hiddenLabels.length}
+            </Badge>
+          </TooltipTrigger>
+          <TooltipContent className="max-w-xs break-words">
+            {hiddenLabels.join(', ')}
+          </TooltipContent>
+        </Tooltip>
       )}
       <span
         ref={gaugeRef}
@@ -1435,11 +1443,8 @@ export default function PluginStorePage() {
                       {/* 标题行（名称 + Star）+ 右侧紧凑分类徽标（Meta 不再叠加「工具」避免挤压标题） */}
                       <div className="flex items-center justify-between gap-1.5">
                         <div className="flex min-w-0 flex-1 items-center gap-1.5">
-                          <h3
-                            className="font-semibold text-base truncate min-w-0"
-                            title={plugin.id}
-                          >
-                            {plugin.id}
+                          <h3 className="font-semibold text-base min-w-0">
+                            <TruncatedText text={plugin.id} />
                           </h3>
                           {/* GitHub star：保持与标题同一行；非商店插件或无 link 不显示 */}
                           {(() => {
@@ -1476,40 +1481,68 @@ export default function PluginStorePage() {
                             );
                             if (!isAdmin) {
                               return info?.count != null ? (
-                                <span className="inline-flex shrink-0 items-center" title={repo}>
-                                  {inner}
-                                </span>
+                                <Tooltip openOnClick={false}>
+                                  <TooltipTrigger asChild>
+                                    <span className="inline-flex shrink-0 items-center">
+                                      {inner}
+                                    </span>
+                                  </TooltipTrigger>
+                                  <TooltipContent>{repo}</TooltipContent>
+                                </Tooltip>
                               ) : null;
                             }
                             return (
-                              <button
-                                type="button"
-                                disabled={busy || noScope}
-                                title={starTitle}
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  handleStarClick(plugin);
-                                }}
-                                className={cn(
-                                  'inline-flex shrink-0 items-center rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                                  !noScope ? 'cursor-pointer' : 'cursor-not-allowed opacity-60',
-                                )}
-                              >
-                                {inner}
-                              </button>
+                              <Tooltip openOnClick={false}>
+                                <TooltipTrigger asChild>
+                                  <span className="inline-flex shrink-0">
+                                    <button
+                                      type="button"
+                                      disabled={busy || noScope}
+                                      aria-label={starTitle}
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        handleStarClick(plugin);
+                                      }}
+                                      className={cn(
+                                        'inline-flex shrink-0 items-center rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                                        !noScope
+                                          ? 'cursor-pointer'
+                                          : 'cursor-not-allowed opacity-60',
+                                      )}
+                                    >
+                                      {inner}
+                                    </button>
+                                  </span>
+                                </TooltipTrigger>
+                                <TooltipContent>{starTitle}</TooltipContent>
+                              </Tooltip>
                             );
                           })()}
                         </div>
                         <div className="flex items-center justify-end gap-1 shrink-0">
-                          {isLoadFailed && (
-                            <Badge
-                              variant="destructive"
-                              className="px-1.5 py-0 text-[11px] leading-[18px] font-normal"
-                              title={plugin.last_error || undefined}
-                            >
-                              {t('pluginStore.loadStatusFailed')}
-                            </Badge>
-                          )}
+                          {isLoadFailed &&
+                            (plugin.last_error ? (
+                              <Tooltip openOnClick={false}>
+                                <TooltipTrigger asChild>
+                                  <Badge
+                                    variant="destructive"
+                                    className="px-1.5 py-0 text-[11px] leading-[18px] font-normal"
+                                  >
+                                    {t('pluginStore.loadStatusFailed')}
+                                  </Badge>
+                                </TooltipTrigger>
+                                <TooltipContent className="max-w-sm whitespace-pre-wrap break-words">
+                                  {plugin.last_error}
+                                </TooltipContent>
+                              </Tooltip>
+                            ) : (
+                              <Badge
+                                variant="destructive"
+                                className="px-1.5 py-0 text-[11px] leading-[18px] font-normal"
+                              >
+                                {t('pluginStore.loadStatusFailed')}
+                              </Badge>
+                            ))}
                           {isLoadDisabled && (
                             <Badge
                               variant="outline"
@@ -1518,30 +1551,64 @@ export default function PluginStorePage() {
                               {t('pluginStore.loadStatusDisabled')}
                             </Badge>
                           )}
-                          {localSourceBadge && (
-                            <Badge
-                              variant="outline"
-                              title={localSourceBadge.title}
-                              className={cn(
-                                'theme-chip theme-chip-tint px-1.5 py-0 text-[11px] leading-[18px] font-normal',
-                                SOURCE_BADGE_CLASSES[localSourceBadge.tone],
-                              )}
-                            >
-                              {localSourceBadge.label}
-                            </Badge>
-                          )}
-                          {isStoreFork && (
-                            <Badge
-                              variant="outline"
-                              title={plugin.local_upstream_url || undefined}
-                              className={cn(
-                                'theme-chip theme-chip-tint px-1.5 py-0 text-[11px] leading-[18px] font-normal',
-                                SOURCE_BADGE_CLASSES.amber,
-                              )}
-                            >
-                              {t('pluginStore.forkBadge')}
-                            </Badge>
-                          )}
+                          {localSourceBadge &&
+                            (localSourceBadge.title ? (
+                              <Tooltip openOnClick={false}>
+                                <TooltipTrigger asChild>
+                                  <Badge
+                                    variant="outline"
+                                    className={cn(
+                                      'theme-chip theme-chip-tint px-1.5 py-0 text-[11px] leading-[18px] font-normal',
+                                      SOURCE_BADGE_CLASSES[localSourceBadge.tone],
+                                    )}
+                                  >
+                                    {localSourceBadge.label}
+                                  </Badge>
+                                </TooltipTrigger>
+                                <TooltipContent className="max-w-xs break-words">
+                                  {localSourceBadge.title}
+                                </TooltipContent>
+                              </Tooltip>
+                            ) : (
+                              <Badge
+                                variant="outline"
+                                className={cn(
+                                  'theme-chip theme-chip-tint px-1.5 py-0 text-[11px] leading-[18px] font-normal',
+                                  SOURCE_BADGE_CLASSES[localSourceBadge.tone],
+                                )}
+                              >
+                                {localSourceBadge.label}
+                              </Badge>
+                            ))}
+                          {isStoreFork &&
+                            (plugin.local_upstream_url ? (
+                              <Tooltip openOnClick={false}>
+                                <TooltipTrigger asChild>
+                                  <Badge
+                                    variant="outline"
+                                    className={cn(
+                                      'theme-chip theme-chip-tint px-1.5 py-0 text-[11px] leading-[18px] font-normal',
+                                      SOURCE_BADGE_CLASSES.amber,
+                                    )}
+                                  >
+                                    {t('pluginStore.forkBadge')}
+                                  </Badge>
+                                </TooltipTrigger>
+                                <TooltipContent className="max-w-sm break-all">
+                                  {plugin.local_upstream_url}
+                                </TooltipContent>
+                              </Tooltip>
+                            ) : (
+                              <Badge
+                                variant="outline"
+                                className={cn(
+                                  'theme-chip theme-chip-tint px-1.5 py-0 text-[11px] leading-[18px] font-normal',
+                                  SOURCE_BADGE_CLASSES.amber,
+                                )}
+                              >
+                                {t('pluginStore.forkBadge')}
+                              </Badge>
+                            ))}
                           {plugin.kind === 'meta' ? (
                             <Badge
                               variant="outline"
@@ -1612,12 +1679,10 @@ export default function PluginStorePage() {
                       )}
 
                       {/* 描述 - 单行截断，hover 显示完整内容 */}
-                      <p
-                        className="text-sm text-muted-foreground mt-1 truncate"
-                        title={plugin.info || plugin.description}
-                      >
-                        {plugin.info || plugin.description}
-                      </p>
+                      <TruncatedText
+                        text={plugin.info || plugin.description}
+                        className="text-sm text-muted-foreground mt-1"
+                      />
                     </div>
                   </div>
                 </div>
@@ -1633,39 +1698,51 @@ export default function PluginStorePage() {
                         {t('pluginStore.canUpdate')}
                       </Badge>
                     )}
-                    {cardDeps.installedUnmetRequiredCount > 0 && (
-                      <Badge
-                        variant="destructive"
-                        className="shrink-0 text-xs font-normal"
-                        title={
-                          plugin.required_plugins?.length
-                            ? t('pluginStore.storeDepsRequiredLine', {
-                                list: plugin.required_plugins.join('、'),
-                              })
-                            : undefined
-                        }
-                      >
-                        {t('pluginStore.unmetRequiredBadge', {
-                          count: cardDeps.installedUnmetRequiredCount,
-                        })}
-                      </Badge>
-                    )}
-                    {cardDeps.previewRequiredIds.length > 0 && (
-                      <Badge
-                        variant="outline"
-                        title={t('pluginStore.storeDepsRequiredLine', {
-                          list: cardDeps.previewRequiredIds.join('、'),
-                        })}
-                        className="theme-chip theme-chip-tint shrink-0 max-w-[140px] truncate text-xs font-normal text-sky-600 border-sky-500/60 dark:text-sky-300"
-                      >
-                        {cardDeps.previewRequiredIds.length === 1
-                          ? t('pluginStore.requiresSingleBadge', {
-                              name: cardDeps.previewRequiredIds[0],
-                            })
-                          : t('pluginStore.requiresCountBadge', {
-                              count: cardDeps.previewRequiredIds.length,
+                    {cardDeps.installedUnmetRequiredCount > 0 &&
+                      (plugin.required_plugins?.length ? (
+                        <Tooltip openOnClick={false}>
+                          <TooltipTrigger asChild>
+                            <Badge variant="destructive" className="shrink-0 text-xs font-normal">
+                              {t('pluginStore.unmetRequiredBadge', {
+                                count: cardDeps.installedUnmetRequiredCount,
+                              })}
+                            </Badge>
+                          </TooltipTrigger>
+                          <TooltipContent className="max-w-xs break-words">
+                            {t('pluginStore.storeDepsRequiredLine', {
+                              list: plugin.required_plugins.join('、'),
                             })}
-                      </Badge>
+                          </TooltipContent>
+                        </Tooltip>
+                      ) : (
+                        <Badge variant="destructive" className="shrink-0 text-xs font-normal">
+                          {t('pluginStore.unmetRequiredBadge', {
+                            count: cardDeps.installedUnmetRequiredCount,
+                          })}
+                        </Badge>
+                      ))}
+                    {cardDeps.previewRequiredIds.length > 0 && (
+                      <Tooltip openOnClick={false}>
+                        <TooltipTrigger asChild>
+                          <Badge
+                            variant="outline"
+                            className="theme-chip theme-chip-tint shrink-0 max-w-[140px] truncate text-xs font-normal text-sky-600 border-sky-500/60 dark:text-sky-300"
+                          >
+                            {cardDeps.previewRequiredIds.length === 1
+                              ? t('pluginStore.requiresSingleBadge', {
+                                  name: cardDeps.previewRequiredIds[0],
+                                })
+                              : t('pluginStore.requiresCountBadge', {
+                                  count: cardDeps.previewRequiredIds.length,
+                                })}
+                          </Badge>
+                        </TooltipTrigger>
+                        <TooltipContent className="max-w-xs break-words">
+                          {t('pluginStore.storeDepsRequiredLine', {
+                            list: cardDeps.previewRequiredIds.join('、'),
+                          })}
+                        </TooltipContent>
+                      </Tooltip>
                     )}
                     {cardDeps.installedMissingRecommendedCount > 0 && (
                       <Badge
@@ -1678,17 +1755,23 @@ export default function PluginStorePage() {
                       </Badge>
                     )}
                     {cardDeps.previewRecommendedIds.length > 0 && (
-                      <Badge
-                        variant="outline"
-                        title={t('pluginStore.storeDepsRecommendedLine', {
-                          list: cardDeps.previewRecommendedIds.join('、'),
-                        })}
-                        className="theme-chip theme-chip-tint shrink-0 text-xs font-normal text-amber-600 border-amber-500/60 dark:text-amber-300"
-                      >
-                        {t('pluginStore.recommendedCountBadge', {
-                          count: cardDeps.previewRecommendedIds.length,
-                        })}
-                      </Badge>
+                      <Tooltip openOnClick={false}>
+                        <TooltipTrigger asChild>
+                          <Badge
+                            variant="outline"
+                            className="theme-chip theme-chip-tint shrink-0 text-xs font-normal text-amber-600 border-amber-500/60 dark:text-amber-300"
+                          >
+                            {t('pluginStore.recommendedCountBadge', {
+                              count: cardDeps.previewRecommendedIds.length,
+                            })}
+                          </Badge>
+                        </TooltipTrigger>
+                        <TooltipContent className="max-w-xs break-words">
+                          {t('pluginStore.storeDepsRecommendedLine', {
+                            list: cardDeps.previewRecommendedIds.join('、'),
+                          })}
+                        </TooltipContent>
+                      </Tooltip>
                     )}
                     {plugin.alias && plugin.alias.length > 0 && (
                       <PluginAliasTags tags={plugin.alias} />
@@ -2273,22 +2356,27 @@ export default function PluginStorePage() {
                     <code className="flex h-14 flex-1 items-center justify-center rounded-md bg-muted px-4 font-mono text-2xl font-semibold tracking-widest">
                       {deviceInfo.user_code}
                     </code>
-                    <Button
-                      variant="outline"
-                      size="icon"
-                      className="h-14 w-14 shrink-0"
-                      title={t('pluginStore.github.copy')}
-                      onClick={async () => {
-                        try {
-                          await copyTextToClipboard(deviceInfo.user_code);
-                          toast.success(t('pluginStore.github.copied'));
-                        } catch {
-                          toast.error(t('pluginStore.github.copyFailed'));
-                        }
-                      }}
-                    >
-                      <Copy className="w-4 h-4" />
-                    </Button>
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <Button
+                          variant="outline"
+                          size="icon"
+                          className="h-14 w-14 shrink-0"
+                          aria-label={t('pluginStore.github.copy')}
+                          onClick={async () => {
+                            try {
+                              await copyTextToClipboard(deviceInfo.user_code);
+                              toast.success(t('pluginStore.github.copied'));
+                            } catch {
+                              toast.error(t('pluginStore.github.copyFailed'));
+                            }
+                          }}
+                        >
+                          <Copy className="w-4 h-4" />
+                        </Button>
+                      </TooltipTrigger>
+                      <TooltipContent>{t('pluginStore.github.copy')}</TooltipContent>
+                    </Tooltip>
                   </div>
                 </div>
                 <Button
