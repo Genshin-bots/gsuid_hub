@@ -23,6 +23,7 @@ import firecrawlIcon from '@/assets/search-providers/firecrawl.ico';
 import keenableIcon from '@/assets/search-providers/keenable.ico';
 import parallelIcon from '@/assets/search-providers/parallel.ico';
 import specstreamIcon from '@/assets/search-providers/specstream.ico';
+import tinyfishIcon from '@/assets/search-providers/tinyfish.ico';
 import so360Icon from '@/assets/search-providers/360.ico';
 import { PluginIcon } from '@/components/ui/plugin-icon';
 import { pageStackClass } from '@/components/layout/PinnedPage';
@@ -43,7 +44,7 @@ import {
 /**
  * 网络搜索提供方 -> 品牌图标。
  * Tavily / Exa / Jina / MCP / MiniMax 走 @thesvg/react；
- * AnySearch / Firecrawl / Keenable / Parallel / SpecStream / 360 用官方 favicon。
+ * AnySearch / Firecrawl / Keenable / Parallel / SpecStream / TinyFish / 360 用官方 favicon。
  */
 function getSearchProviderIcon(provider: string) {
   const key = provider.trim().toLowerCase();
@@ -65,6 +66,9 @@ function getSearchProviderIcon(provider: string) {
   }
   if (key === 'specstream') {
     return <FaviconIcon src={specstreamIcon} alt="SpecStream" />;
+  }
+  if (key === 'tinyfish') {
+    return <FaviconIcon src={tinyfishIcon} alt="TinyFish" />;
   }
   if (key === '360' || key === 'so') {
     return <FaviconIcon src={so360Icon} alt="360" />;

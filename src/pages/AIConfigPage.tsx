@@ -331,6 +331,7 @@ export default function AIConfigPage() {
     'Keenable',
     'Parallel',
     'SpecStream',
+    'TinyFish',
   ]) as string[];
   const websearchLbStrategyOptions = (aiConfig?.config.websearch_lb_strategy?.options || [
     'none',
