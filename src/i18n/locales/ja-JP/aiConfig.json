@@ -766,6 +766,7 @@
   },
   "starGraph": {
     "addConfigHub": "設定ノードを追加",
+    "addExistingConfig": "既存の設定を追加",
     "boxSelectBtn": "範囲選択",
     "boxSelectHint": "範囲選択モードを切替（PCでは Alt / Shift / Ctrl を押しながらドラッグして複数選択も可能）",
     "batchSelectedCount": "{count} 件選択中",
@@ -782,6 +783,7 @@
     "followParentBtn": "「{parent}」の継承に戻す",
     "rearrangeLayout": "再配置",
     "autoLayout": "現在の接続先に合わせてノードを再配置",
+    "layoutActionsMenu": "表示とレイアウト操作",
     "fitView": "全体を表示",
     "discardDraft": "未保存の変更を破棄",
     "undoStep": "元に戻す",

@@ -199,8 +199,8 @@ const BRAND_RULES: BrandRule[] = [
   { pattern: /jina/i, Component: JinaAi, variant: 'default' },
   // ----- 小米 MiMo -----
   { pattern: /mimo/i, Component: XiaomiMimo, variant: 'default' },
-  // ----- 阿里 Qwen / 通义千问 / QwQ -----
-  { pattern: /qwen|tongyi|qwq/i, Component: Qwen, variant: 'default' },
+  // ----- 阿里 Qwen / 通义千问 / QwQ（default 硬编码 #ffff 纯白，light 走 currentColor 兼容浅/深色主题） -----
+  { pattern: /qwen|tongyi|qwq/i, Component: Qwen, variant: 'light' },
   // ----- 字节 Doubao / 豆包 -----
   { pattern: /doubao|[-_ ]?豆包/i, Component: Doubao, variant: 'default' },
   // ----- Moonshot Kimi -----

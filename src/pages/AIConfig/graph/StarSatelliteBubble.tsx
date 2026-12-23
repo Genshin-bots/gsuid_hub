@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { ModelBrandIcon } from '@/components/ui/model-brand-icon';
 import { PluginIcon } from '@/components/ui/plugin-icon';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import {
   resolveKindTitle,
   resolveNodeSourceBadge,
@@ -277,65 +278,84 @@ export function StarSatelliteBubble({
             )}
 
             {kind.fast && (
-              <span
-                className="absolute -right-[6px] -top-[6px] z-10 flex h-[16px] w-[16px] items-center justify-center rounded-full border border-border/60 bg-background text-amber-500 shadow-sm"
-                title={t('aiConfig.taskModels.fastBadge')}
-              >
-                <Zap className="h-[10px] w-[10px] shrink-0" />
-              </span>
+              <Tooltip delayDuration={150}>
+                <TooltipTrigger asChild>
+                  <span className="absolute -right-[6px] -top-[6px] z-10 flex h-[16px] w-[16px] items-center justify-center rounded-full border border-border/60 bg-background text-amber-500 shadow-sm">
+                    <Zap className="h-[10px] w-[10px] shrink-0" />
+                  </span>
+                </TooltipTrigger>
+                <TooltipContent side="top" className="text-xs">
+                  {t('aiConfig.taskModels.fastBadge')}
+                </TooltipContent>
+              </Tooltip>
             )}
 
             {childCount > 0 && (
-              <button
-                type="button"
-                onPointerDown={(e) => e.stopPropagation()}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onToggleExpandParent(id);
-                }}
-                title={
-                  isExpandedParent
+              <Tooltip delayDuration={150}>
+                <TooltipTrigger asChild>
+                  <button
+                    type="button"
+                    onPointerDown={(e) => e.stopPropagation()}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onToggleExpandParent(id);
+                    }}
+                    aria-label={
+                      isExpandedParent
+                        ? t('aiConfig.starGraph.collapseChildrenBtn')
+                        : t('aiConfig.starGraph.expandChildrenBtn', { count: childCount })
+                    }
+                    className={cn(
+                      'absolute -bottom-[6px] -right-[8px] z-10 inline-flex items-center gap-[2px] rounded-full border px-[6px] py-[2px] text-[10px] font-semibold leading-none shadow-sm transition-colors',
+                      isExpandedParent
+                        ? 'border-primary bg-primary text-primary-foreground'
+                        : 'border-primary/45 bg-background text-primary hover:bg-primary/10',
+                    )}
+                  >
+                    {isExpandedParent ? (
+                      <ChevronDown className="h-[10px] w-[10px] shrink-0" />
+                    ) : (
+                      <ChevronRight className="h-[10px] w-[10px] shrink-0" />
+                    )}
+                    <span>{childCount}</span>
+                  </button>
+                </TooltipTrigger>
+                <TooltipContent side="bottom" className="text-xs">
+                  {isExpandedParent
                     ? t('aiConfig.starGraph.collapseChildrenBtn')
-                    : t('aiConfig.starGraph.expandChildrenBtn', { count: childCount })
-                }
-                className={cn(
-                  'absolute -bottom-[6px] -right-[8px] z-10 inline-flex items-center gap-[2px] rounded-full border px-[6px] py-[2px] text-[10px] font-semibold leading-none shadow-sm transition-colors',
-                  isExpandedParent
-                    ? 'border-primary bg-primary text-primary-foreground'
-                    : 'border-primary/45 bg-background text-primary hover:bg-primary/10',
-                )}
-              >
-                {isExpandedParent ? (
-                  <ChevronDown className="h-[10px] w-[10px] shrink-0" />
-                ) : (
-                  <ChevronRight className="h-[10px] w-[10px] shrink-0" />
-                )}
-                <span>{childCount}</span>
-              </button>
+                    : t('aiConfig.starGraph.expandChildrenBtn', { count: childCount })}
+                </TooltipContent>
+              </Tooltip>
             )}
           </div>
         </PopoverTrigger>
 
         {/* 朝向锚点（母节点或中心星核）的拉线圆点 */}
-        <button
-          type="button"
-          aria-label={t('aiConfig.starGraph.dragToConnect')}
-          title={t('aiConfig.starGraph.dragToConnect')}
-          onPointerDown={(e) => onPointerDownWireHandle(e, satellite)}
-          style={{
-            transform: `translate(${handleOffsetX - 7}px, ${handleOffsetY - 7}px)`,
-          }}
-          className={cn(
-            'absolute left-0 top-0 z-20 flex h-[14px] w-[14px] items-center justify-center rounded-full border-2 border-background transition-transform cursor-crosshair touch-none',
-            isMainChat
-              ? 'bg-primary'
-              : isAutonomy
-                ? 'bg-amber-500'
-                : isChild && !isDetachedChild
-                  ? 'bg-muted-foreground/70 opacity-75 group-hover:opacity-100 hover:scale-125'
-                  : 'bg-primary/85 opacity-80 group-hover:opacity-100 hover:scale-125',
-          )}
-        />
+        <Tooltip delayDuration={150}>
+          <TooltipTrigger asChild>
+            <button
+              type="button"
+              aria-label={t('aiConfig.starGraph.dragToConnect')}
+              onPointerDown={(e) => onPointerDownWireHandle(e, satellite)}
+              style={{
+                transform: `translate(${handleOffsetX - 7}px, ${handleOffsetY - 7}px)`,
+              }}
+              className={cn(
+                'absolute left-0 top-0 z-20 flex h-[14px] w-[14px] items-center justify-center rounded-full border-2 border-background transition-transform cursor-crosshair touch-none',
+                isMainChat
+                  ? 'bg-primary'
+                  : isAutonomy
+                    ? 'bg-amber-500'
+                    : isChild && !isDetachedChild
+                      ? 'bg-muted-foreground/70 opacity-75 group-hover:opacity-100 hover:scale-125'
+                      : 'bg-primary/85 opacity-80 group-hover:opacity-100 hover:scale-125',
+              )}
+            />
+          </TooltipTrigger>
+          <TooltipContent side="top" className="text-xs">
+            {t('aiConfig.starGraph.dragToConnect')}
+          </TooltipContent>
+        </Tooltip>
 
         {/* 气泡正下方单行截断标签与占比读数 */}
         <div

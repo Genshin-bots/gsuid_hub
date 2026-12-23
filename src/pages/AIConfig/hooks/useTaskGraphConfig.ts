@@ -75,7 +75,7 @@ export interface UseTaskGraphConfigReturn {
   syncAfterConfigDelete: () => void;
   recordUndoCheckpoint: () => void;
   undo: () => boolean;
-  addHubNode: (primaryFullName?: string) => string;
+  addHubNode: (primaryFullName?: string, pos?: AITaskGraphPos | null) => string;
   assignHubPrimary: (nodeId: string, primaryFullName: string) => void;
   assignHubSecondary: (nodeId: string, secondaryFullName: string) => void;
   clearMissingSecondaries: () => number;
@@ -342,7 +342,7 @@ export function useTaskGraphConfig(
   }, [hasLoadedConfigs, pushSnapshot, validConfigNames]);
 
   const addHubNode = useCallback(
-    (primaryFullName = ''): string => {
+    (primaryFullName = '', pos?: AITaskGraphPos | null): string => {
       pushSnapshot(draftRef.current);
       // 候选 id 必须在 setState 之外同步算出：updater 不保证同步执行，
       // 且在 updater 内自增计数器属于副作用（StrictMode 双调用会产生不一致 id）
@@ -354,6 +354,10 @@ export function useTaskGraphConfig(
       }
       hubCounterRef.current += 1;
       const createdId = candidate;
+      const normalizedPos =
+        pos && Number.isFinite(pos.x) && Number.isFinite(pos.y)
+          ? { x: Math.round(pos.x), y: Math.round(pos.y) }
+          : null;
       const isNarrowNow = typeof window !== 'undefined' && window.innerWidth < 768;
       setDraftGraph((prev) => {
         if (!prev) return prev;
@@ -367,7 +371,7 @@ export function useTaskGraphConfig(
                 primary: primaryFullName,
                 secondary: '',
                 role: 'custom',
-                pos: null,
+                pos: normalizedPos,
               },
             ],
           },

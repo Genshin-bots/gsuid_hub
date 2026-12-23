@@ -766,6 +766,7 @@
   },
   "starGraph": {
     "addConfigHub": "Add Config Node",
+    "addExistingConfig": "Add Existing Config",
     "boxSelectBtn": "Box Select",
     "boxSelectHint": "Toggle box-select mode (on desktop you can also hold Alt / Shift / Ctrl and drag to box-select tasks)",
     "batchSelectedCount": "{count} selected",
@@ -782,6 +783,7 @@
     "followParentBtn": "Follow \"{parent}\" again",
     "rearrangeLayout": "Rearrange",
     "autoLayout": "Re-arrange node positions around connected hubs",
+    "layoutActionsMenu": "View & Layout Actions",
     "fitView": "Fit to view",
     "discardDraft": "Discard Changes",
     "undoStep": "Undo",

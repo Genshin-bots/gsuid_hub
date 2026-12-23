@@ -11,6 +11,7 @@ import {
 } from '@/components/ui/context-menu';
 import { ModelBrandIcon, ProviderBrandIcon } from '@/components/ui/model-brand-icon';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import type { AITaskGraphHubNode, AllConfigItem } from '@/lib/api';
 import { cn, formatTokens } from '@/lib/utils';
 import { formatUsageShare, type StarHubLayoutItem, type StarUsageMetric } from './starGraphModel';
@@ -274,61 +275,69 @@ export function StarHubCard({
                           {usageSummaryText}
                         </span>
                         {node.secondary && (
-                          <span
-                            className={cn(
-                              'inline-flex min-w-0 items-center gap-[4px] rounded px-[6px] py-[2px] text-[10px]',
-                              isMissingSecondary
-                                ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
-                                : 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
-                            )}
-                            title={
-                              isMissingSecondary
+                          <Tooltip delayDuration={150}>
+                            <TooltipTrigger asChild>
+                              <span
+                                className={cn(
+                                  'inline-flex min-w-0 items-center gap-[4px] rounded px-[6px] py-[2px] text-[10px]',
+                                  isMissingSecondary
+                                    ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                                    : 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
+                                )}
+                              >
+                                {isMissingSecondary ? (
+                                  <AlertTriangle className="h-[12px] w-[12px] shrink-0" />
+                                ) : (
+                                  <ShieldCheck className="h-[12px] w-[12px] shrink-0" />
+                                )}
+                                <span className="truncate">
+                                  {secondaryItem?.config_name ?? node.secondary}
+                                </span>
+                              </span>
+                            </TooltipTrigger>
+                            <TooltipContent side="top" className="text-xs">
+                              {isMissingSecondary
                                 ? t('aiConfig.starGraph.backupConfigMissingTooltip', {
                                     name: node.secondary,
                                   })
-                                : `${t('aiConfig.starGraph.backupLabel')}: ${secondaryItem?.config_name ?? node.secondary}`
-                            }
-                          >
-                            {isMissingSecondary ? (
-                              <AlertTriangle className="h-[12px] w-[12px] shrink-0" />
-                            ) : (
-                              <ShieldCheck className="h-[12px] w-[12px] shrink-0" />
-                            )}
-                            <span className="truncate">
-                              {secondaryItem?.config_name ?? node.secondary}
-                            </span>
-                          </span>
+                                : `${t('aiConfig.starGraph.backupLabel')}: ${secondaryItem?.config_name ?? node.secondary}`}
+                            </TooltipContent>
+                          </Tooltip>
                         )}
                       </div>
 
                       {hasAnyGraphUsage && (
-                        <div
-                          className="flex items-center gap-[8px]"
-                          title={t('aiConfig.starGraph.usageShareOfTotal', {
-                            share: formatUsageShare(usageShare),
-                          })}
-                        >
-                          <div className="h-[6px] flex-1 overflow-hidden rounded-full bg-foreground/10">
-                            {usageShare > 0 && (
-                              <div
-                                className="h-full rounded-full bg-primary transition-[width] duration-300 ease-out"
-                                style={{
-                                  width: `${Math.min(100, Math.max(3, usageShare * 100))}%`,
-                                }}
-                              />
-                            )}
-                          </div>
-                          <span
-                            className={cn(
-                              'shrink-0 text-[10px] tabular-nums',
-                              usageShare > 0
-                                ? 'font-semibold text-foreground/90'
-                                : 'text-muted-foreground/70',
-                            )}
-                          >
-                            {formatUsageShare(usageShare)}
-                          </span>
-                        </div>
+                        <Tooltip delayDuration={150}>
+                          <TooltipTrigger asChild>
+                            <div className="flex items-center gap-[8px]">
+                              <div className="h-[6px] flex-1 overflow-hidden rounded-full bg-foreground/10">
+                                {usageShare > 0 && (
+                                  <div
+                                    className="h-full rounded-full bg-primary transition-[width] duration-300 ease-out"
+                                    style={{
+                                      width: `${Math.min(100, Math.max(3, usageShare * 100))}%`,
+                                    }}
+                                  />
+                                )}
+                              </div>
+                              <span
+                                className={cn(
+                                  'shrink-0 text-[10px] tabular-nums',
+                                  usageShare > 0
+                                    ? 'font-semibold text-foreground/90'
+                                    : 'text-muted-foreground/70',
+                                )}
+                              >
+                                {formatUsageShare(usageShare)}
+                              </span>
+                            </div>
+                          </TooltipTrigger>
+                          <TooltipContent side="bottom" className="text-xs tabular-nums">
+                            {t('aiConfig.starGraph.usageShareOfTotal', {
+                              share: formatUsageShare(usageShare),
+                            })}
+                          </TooltipContent>
+                        </Tooltip>
                       )}
                     </div>
                   </div>
@@ -363,19 +372,26 @@ export function StarHubCard({
                     </Button>
                   )}
                   {canRemove && (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      className="h-7 w-7 text-destructive hover:text-destructive"
-                      title={t('aiConfig.starGraph.removeHub')}
-                      onClick={() => {
-                        onPopoverOpenChange(false);
-                        onRequestRemoveHub(node, connectedTaskCount);
-                      }}
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </Button>
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          className="h-7 w-7 text-destructive hover:text-destructive"
+                          aria-label={t('aiConfig.starGraph.removeHub')}
+                          onClick={() => {
+                            onPopoverOpenChange(false);
+                            onRequestRemoveHub(node, connectedTaskCount);
+                          }}
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </Button>
+                      </TooltipTrigger>
+                      <TooltipContent side="bottom">
+                        {t('aiConfig.starGraph.removeHub')}
+                      </TooltipContent>
+                    </Tooltip>
                   )}
                 </div>
               </div>

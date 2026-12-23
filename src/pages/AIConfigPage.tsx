@@ -1155,6 +1155,9 @@ export default function AIConfigPage() {
         <div
           className={cn(
             'transition-opacity duration-200',
+            activeSection === 'taskConfig' &&
+              !(isLoadingDetail && Object.keys(configs).length === 0) &&
+              'md:flex md:min-h-0 md:flex-1 md:flex-col',
             isSectionsLocked && 'pointer-events-none opacity-50 select-none',
           )}
           aria-disabled={isSectionsLocked}

@@ -5,6 +5,7 @@ import {
   Copy,
   Eraser,
   Expand,
+  FolderPlus,
   ListCollapse,
   ListTree,
   Loader2,
@@ -25,6 +26,15 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuSub,
+  ContextMenuSubContent,
+  ContextMenuSubTrigger,
+  ContextMenuTrigger,
+} from '@/components/ui/context-menu';
+import {
   Dialog,
   DialogContent,
   DialogDescription,
@@ -32,6 +42,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { GlassAlert } from '@/components/ui/glass-alert';
 import { ModelBrandIcon, ProviderBrandIcon } from '@/components/ui/model-brand-icon';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -42,7 +53,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { SplitButton } from '@/components/ui/split-button';
 import { TabButtonGroup } from '@/components/ui/TabButtonGroup';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useThemeMisc } from '@/contexts/ThemeContext';
 import { resolveKindTitle } from '@/lib/aiTaskKinds';
 import type { AITaskGraphHubNode, AITaskGraphPos, AllConfigItem } from '@/lib/api';
@@ -296,6 +309,7 @@ export function TaskRoutingGraphSection({
     worldMidX: number;
     worldMidY: number;
   } | null>(null);
+  const contextMenuWorldPosRef = useRef<AITaskGraphPos | null>(null);
   const suppressNextClickRef = useRef(false);
 
   const tr = useCallback(
@@ -1370,6 +1384,37 @@ export function TaskRoutingGraphSection({
     onOpenCreateConfig();
   };
 
+  const takeContextMenuWorldPos = (): AITaskGraphPos | null => {
+    const pos = contextMenuWorldPosRef.current;
+    contextMenuWorldPosRef.current = null;
+    if (!pos || !Number.isFinite(pos.x) || !Number.isFinite(pos.y)) return null;
+    return { x: Math.round(pos.x), y: Math.round(pos.y) };
+  };
+
+  const handleCreateConfigFromContextMenu = () => {
+    const pos = takeContextMenuWorldPos();
+    if (pos && layout.isOrientationProjected) {
+      commitCurrentProjectedSnapshot();
+    }
+    const newId = addHubNode('', pos);
+    markPendingBindHub(newId);
+    onOpenCreateConfig();
+    if (!pos) {
+      requestFitCamera();
+    }
+  };
+
+  const handleAddExistingFromContextMenu = (configName: string) => {
+    const pos = takeContextMenuWorldPos();
+    if (pos && layout.isOrientationProjected) {
+      commitCurrentProjectedSnapshot();
+    }
+    addHubNode(configName, pos);
+    if (!pos) {
+      requestFitCamera();
+    }
+  };
+
   const hubLabel = (node: AITaskGraphHubNode): string => {
     if (!node.primary) {
       return node.role === 'high'
@@ -1383,8 +1428,8 @@ export function TaskRoutingGraphSection({
 
   if (isLoading && !draftGraph) {
     return (
-      <div className="glass-card rounded-2xl">
-        <div className="flex h-80 items-center justify-center">
+      <div className="glass-card rounded-2xl md:flex md:min-h-80 md:flex-1 md:flex-col">
+        <div className="flex min-h-80 flex-1 items-center justify-center">
           <Loader2 className="h-7 w-7 animate-spin text-primary" />
         </div>
       </div>
@@ -1431,11 +1476,24 @@ export function TaskRoutingGraphSection({
       }
     : null;
 
+  const handleToggleShowAllChildren = () => {
+    setShowAllChildren((prev) => {
+      const next = !prev;
+      if (!next) {
+        collapseExpandedParents();
+      }
+      return next;
+    });
+    requestFitCamera();
+  };
+
   const graphBody = (
     <div
       className={cn(
         'glass-card rounded-2xl',
-        isFullscreen && 'fixed inset-2 sm:inset-4 z-50 flex flex-col shadow-2xl',
+        isFullscreen
+          ? 'fixed inset-2 sm:inset-4 z-50 flex flex-col shadow-2xl'
+          : 'flex flex-col md:flex-1 md:min-h-0',
       )}
     >
       <div
@@ -1520,48 +1578,60 @@ export function TaskRoutingGraphSection({
                             )}
                           </button>
                           <div className="flex shrink-0 items-center gap-0.5">
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="icon"
-                              className="h-7 w-7"
-                              title={t('aiConfig.copyConfig')}
-                              aria-label={t('aiConfig.copyConfig')}
-                              onClick={() => {
-                                setAddHubPopoverOpen(false);
-                                onOpenCopyConfig(cfg);
-                              }}
-                            >
-                              <Copy className="h-3.5 w-3.5" />
-                            </Button>
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="icon"
-                              className="h-7 w-7"
-                              title={t('common.edit')}
-                              aria-label={t('common.edit')}
-                              onClick={() => {
-                                setAddHubPopoverOpen(false);
-                                onOpenEditConfig(cfg.config_name, cfg.provider);
-                              }}
-                            >
-                              <Settings className="h-3.5 w-3.5" />
-                            </Button>
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="icon"
-                              className="h-7 w-7 text-destructive hover:text-destructive"
-                              title={t('common.delete')}
-                              aria-label={t('common.delete')}
-                              onClick={() => {
-                                setAddHubPopoverOpen(false);
-                                onOpenDeleteConfig(cfg.config_name, cfg.provider);
-                              }}
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </Button>
+                            <Tooltip>
+                              <TooltipTrigger asChild>
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="icon"
+                                  className="h-7 w-7"
+                                  aria-label={t('aiConfig.copyConfig')}
+                                  onClick={() => {
+                                    setAddHubPopoverOpen(false);
+                                    onOpenCopyConfig(cfg);
+                                  }}
+                                >
+                                  <Copy className="h-3.5 w-3.5" />
+                                </Button>
+                              </TooltipTrigger>
+                              <TooltipContent side="top">{t('aiConfig.copyConfig')}</TooltipContent>
+                            </Tooltip>
+                            <Tooltip>
+                              <TooltipTrigger asChild>
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="icon"
+                                  className="h-7 w-7"
+                                  aria-label={t('common.edit')}
+                                  onClick={() => {
+                                    setAddHubPopoverOpen(false);
+                                    onOpenEditConfig(cfg.config_name, cfg.provider);
+                                  }}
+                                >
+                                  <Settings className="h-3.5 w-3.5" />
+                                </Button>
+                              </TooltipTrigger>
+                              <TooltipContent side="top">{t('common.edit')}</TooltipContent>
+                            </Tooltip>
+                            <Tooltip>
+                              <TooltipTrigger asChild>
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="icon"
+                                  className="h-7 w-7 text-destructive hover:text-destructive"
+                                  aria-label={t('common.delete')}
+                                  onClick={() => {
+                                    setAddHubPopoverOpen(false);
+                                    onOpenDeleteConfig(cfg.config_name, cfg.provider);
+                                  }}
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </Button>
+                              </TooltipTrigger>
+                              <TooltipContent side="top">{t('common.delete')}</TooltipContent>
+                            </Tooltip>
                           </div>
                         </div>
                       );
@@ -1588,20 +1658,24 @@ export function TaskRoutingGraphSection({
               </PopoverContent>
             </Popover>
 
-            <Button
-              type="button"
-              variant={isSelectMode ? 'default' : 'outline'}
-              size={isCompactToolbar ? 'icon' : 'sm'}
-              className={cn('h-9 text-xs', isCompactToolbar ? 'w-9 shrink-0' : 'gap-1.5')}
-              title={t('aiConfig.starGraph.boxSelectHint')}
-              aria-label={t('aiConfig.starGraph.boxSelectBtn')}
-              onClick={() => setIsSelectMode((v) => !v)}
-            >
-              <SquareDashedMousePointer className="h-3.5 w-3.5 shrink-0" />
-              {!isCompactToolbar && (
-                <span className="truncate">{t('aiConfig.starGraph.boxSelectBtn')}</span>
-              )}
-            </Button>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  type="button"
+                  variant={isSelectMode ? 'default' : 'outline'}
+                  size={isCompactToolbar ? 'icon' : 'sm'}
+                  className={cn('h-9 text-xs', isCompactToolbar ? 'w-9 shrink-0' : 'gap-1.5')}
+                  aria-label={t('aiConfig.starGraph.boxSelectBtn')}
+                  onClick={() => setIsSelectMode((v) => !v)}
+                >
+                  <SquareDashedMousePointer className="h-3.5 w-3.5 shrink-0" />
+                  {!isCompactToolbar && (
+                    <span className="truncate">{t('aiConfig.starGraph.boxSelectBtn')}</span>
+                  )}
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent side="bottom">{t('aiConfig.starGraph.boxSelectHint')}</TooltipContent>
+            </Tooltip>
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 min-w-0">
@@ -1616,45 +1690,71 @@ export function TaskRoutingGraphSection({
               ]}
             />
 
-            <Button
-              type="button"
-              variant="outline"
-              size="icon"
-              disabled={!canUndo}
-              title={t('aiConfig.starGraph.undoShortcutHint')}
-              aria-label={t('aiConfig.starGraph.undoShortcutHint')}
-              className="h-9 w-9 shrink-0"
-              onClick={() => undo()}
-            >
-              <Undo2 className="h-3.5 w-3.5 shrink-0" />
-            </Button>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <span className="inline-flex">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon"
+                    disabled={!canUndo}
+                    aria-label={t('aiConfig.starGraph.undoShortcutHint')}
+                    className="h-9 w-9 shrink-0"
+                    onClick={() => undo()}
+                  >
+                    <Undo2 className="h-3.5 w-3.5 shrink-0" />
+                  </Button>
+                </span>
+              </TooltipTrigger>
+              <TooltipContent side="bottom">
+                {t('aiConfig.starGraph.undoShortcutHint')}
+              </TooltipContent>
+            </Tooltip>
 
-            {hasExpandableParents && (
-              <Button
-                type="button"
-                variant={showAllChildren ? 'default' : 'outline'}
-                size={isCompactToolbar ? 'icon' : 'sm'}
-                className={cn('h-9 text-xs', isCompactToolbar ? 'w-9 shrink-0' : 'gap-1.5')}
-                title={
+            {hasExpandableParents ? (
+              <SplitButton
+                variant="outline"
+                size="sm"
+                primaryActive={showAllChildren}
+                matchTriggerWidth={!isCompactToolbar}
+                primaryClassName={isCompactToolbar ? 'px-2.5' : undefined}
+                primaryTooltip={
                   showAllChildren
                     ? t('aiConfig.starGraph.collapseLowFreq')
                     : t('aiConfig.starGraph.expandAllTasks')
                 }
-                aria-label={
+                primaryAriaLabel={
                   showAllChildren
                     ? t('aiConfig.starGraph.collapseLowFreq')
                     : t('aiConfig.starGraph.expandAllTasks')
                 }
-                onClick={() => {
-                  setShowAllChildren((prev) => {
-                    const next = !prev;
-                    if (!next) {
-                      collapseExpandedParents();
-                    }
-                    return next;
-                  });
-                  requestFitCamera();
-                }}
+                menuLabel={t('aiConfig.starGraph.layoutActionsMenu')}
+                onClick={handleToggleShowAllChildren}
+                menuContent={
+                  <>
+                    <DropdownMenuItem onSelect={handleToggleShowAllChildren}>
+                      {showAllChildren ? (
+                        <ListCollapse className="mr-2 h-4 w-4 shrink-0" />
+                      ) : (
+                        <ListTree className="mr-2 h-4 w-4 shrink-0" />
+                      )}
+                      <span className="truncate">
+                        {showAllChildren
+                          ? t('aiConfig.starGraph.collapseLowFreq')
+                          : t('aiConfig.starGraph.expandAllTasks')}
+                      </span>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      onSelect={() => {
+                        rearrangeLayout(isNarrow);
+                        requestFitCamera();
+                      }}
+                    >
+                      <Sparkles className="mr-2 h-4 w-4 shrink-0" />
+                      <span className="truncate">{t('aiConfig.starGraph.rearrangeLayout')}</span>
+                    </DropdownMenuItem>
+                  </>
+                }
               >
                 {showAllChildren ? (
                   <ListCollapse className="h-3.5 w-3.5 shrink-0" />
@@ -1668,44 +1768,61 @@ export function TaskRoutingGraphSection({
                       : t('aiConfig.starGraph.expandAllTasks')}
                   </span>
                 )}
-              </Button>
+              </SplitButton>
+            ) : (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size={isCompactToolbar ? 'icon' : 'sm'}
+                    className={cn('h-9 text-xs', isCompactToolbar ? 'w-9 shrink-0' : 'gap-1.5')}
+                    aria-label={t('aiConfig.starGraph.rearrangeLayout')}
+                    onClick={() => {
+                      rearrangeLayout(isNarrow);
+                      requestFitCamera();
+                    }}
+                  >
+                    <Sparkles className="h-3.5 w-3.5 shrink-0" />
+                    {!isCompactToolbar && (
+                      <span className="truncate">{t('aiConfig.starGraph.rearrangeLayout')}</span>
+                    )}
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent side="bottom">{t('aiConfig.starGraph.autoLayout')}</TooltipContent>
+              </Tooltip>
             )}
 
-            <Button
-              type="button"
-              variant="outline"
-              size={isCompactToolbar ? 'icon' : 'sm'}
-              className={cn('h-9 text-xs', isCompactToolbar ? 'w-9 shrink-0' : 'gap-1.5')}
-              title={t('aiConfig.starGraph.autoLayout')}
-              aria-label={t('aiConfig.starGraph.rearrangeLayout')}
-              onClick={() => {
-                rearrangeLayout(isNarrow);
-                requestFitCamera();
-              }}
-            >
-              <Sparkles className="h-3.5 w-3.5 shrink-0" />
-              {!isCompactToolbar && (
-                <span className="truncate">{t('aiConfig.starGraph.rearrangeLayout')}</span>
-              )}
-            </Button>
-
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              className="h-9 w-9 shrink-0"
-              title={
-                isFullscreen
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="h-9 w-9 shrink-0"
+                  aria-label={
+                    isFullscreen
+                      ? t('aiConfig.starGraph.exitFullscreen')
+                      : t('aiConfig.starGraph.fullscreen')
+                  }
+                  onClick={() => {
+                    pendingFitAfterResizeRef.current = true;
+                    setIsFullscreen((v) => !v);
+                  }}
+                >
+                  {isFullscreen ? (
+                    <Minimize2 className="h-4 w-4" />
+                  ) : (
+                    <Maximize2 className="h-4 w-4" />
+                  )}
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent side="bottom">
+                {isFullscreen
                   ? t('aiConfig.starGraph.exitFullscreen')
-                  : t('aiConfig.starGraph.fullscreen')
-              }
-              onClick={() => {
-                pendingFitAfterResizeRef.current = true;
-                setIsFullscreen((v) => !v);
-              }}
-            >
-              {isFullscreen ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
-            </Button>
+                  : t('aiConfig.starGraph.fullscreen')}
+              </TooltipContent>
+            </Tooltip>
           </div>
         </div>
 
@@ -1803,10 +1920,10 @@ export function TaskRoutingGraphSection({
 
         {/* 未配置 '+' 星核提示条 / 未保存提示条 */}
         {(unconfiguredHubIds.length > 0 || isGraphDirty) && (
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/30 bg-muted/25 px-3 sm:px-4 py-1.5 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-500/25 bg-amber-500/10 px-3 sm:px-4 py-1.5 text-xs text-amber-700 dark:text-amber-300">
             {unconfiguredHubIds.length > 0 ? (
               <>
-                <span className="inline-flex items-center gap-1.5 text-amber-600 dark:text-amber-400 min-w-0">
+                <span className="inline-flex items-center gap-1.5 min-w-0">
                   <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
                   <span className="truncate">{t('aiConfig.starGraph.unconfiguredHubBlocked')}</span>
                 </span>
@@ -1815,7 +1932,7 @@ export function TaskRoutingGraphSection({
                     type="button"
                     variant="outline"
                     size="sm"
-                    className="h-6 px-2 text-[11px] shrink-0"
+                    className="h-6 border-amber-500/40 px-2 text-[11px] shrink-0 text-amber-700 hover:bg-amber-500/15 dark:text-amber-300"
                     onClick={() => focusHubById(unconfiguredHubIds[0])}
                   >
                     {t('aiConfig.starGraph.locateHubBtn')}
@@ -1825,7 +1942,7 @@ export function TaskRoutingGraphSection({
                       type="button"
                       variant="outline"
                       size="sm"
-                      className="h-6 px-2 text-[11px] shrink-0 gap-1"
+                      className="h-6 border-amber-500/40 px-2 text-[11px] shrink-0 gap-1 text-amber-700 hover:bg-amber-500/15 dark:text-amber-300"
                       onClick={() => discardDraftChanges()}
                     >
                       <Eraser className="h-3 w-3 shrink-0" />
@@ -1836,14 +1953,15 @@ export function TaskRoutingGraphSection({
               </>
             ) : (
               <>
-                <span className="text-primary font-medium truncate">
-                  {t('aiConfig.starGraph.unsavedDraftHint')}
+                <span className="inline-flex items-center gap-1.5 font-medium min-w-0">
+                  <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate">{t('aiConfig.starGraph.unsavedDraftHint')}</span>
                 </span>
                 <Button
                   type="button"
                   variant="outline"
                   size="sm"
-                  className="h-6 px-2 text-[11px] shrink-0 gap-1"
+                  className="h-6 border-amber-500/40 px-2 text-[11px] shrink-0 gap-1 text-amber-700 hover:bg-amber-500/15 dark:text-amber-300"
                   onClick={() => discardDraftChanges()}
                 >
                   <Eraser className="h-3 w-3 shrink-0" />
@@ -1889,28 +2007,33 @@ export function TaskRoutingGraphSection({
                   const isActive = activeFocusId === sat.id;
                   const isOtherDimmed = Boolean(activeFocusId && activeFocusId !== sat.id);
                   return (
-                    <button
-                      key={`bar-${sat.id}`}
-                      type="button"
-                      aria-label={`${title} ${valLabel} ${shareStr}`}
-                      title={`${title} · ${valLabel} (${shareStr})`}
-                      style={{
-                        flexGrow: sat.usageShare,
-                        flexBasis: 0,
-                        minWidth: 5,
-                        backgroundColor: color,
-                      }}
-                      onMouseEnter={() => setStripHoveredSatId(sat.id)}
-                      onMouseLeave={() => setStripHoveredSatId(null)}
-                      onFocus={() => setStripHoveredSatId(sat.id)}
-                      onBlur={() => setStripHoveredSatId(null)}
-                      onClick={() => handleFocusSatelliteFromStrip(sat)}
-                      className={cn(
-                        'h-full rounded-full transition-opacity duration-150 cursor-pointer focus:outline-none',
-                        isOtherDimmed ? 'opacity-35' : 'opacity-95 hover:opacity-100',
-                        isActive && 'opacity-100 brightness-110',
-                      )}
-                    />
+                    <Tooltip key={`bar-${sat.id}`} delayDuration={120}>
+                      <TooltipTrigger asChild>
+                        <button
+                          type="button"
+                          aria-label={`${title} ${valLabel} ${shareStr}`}
+                          style={{
+                            flexGrow: sat.usageShare,
+                            flexBasis: 0,
+                            minWidth: 5,
+                            backgroundColor: color,
+                          }}
+                          onMouseEnter={() => setStripHoveredSatId(sat.id)}
+                          onMouseLeave={() => setStripHoveredSatId(null)}
+                          onFocus={() => setStripHoveredSatId(sat.id)}
+                          onBlur={() => setStripHoveredSatId(null)}
+                          onClick={() => handleFocusSatelliteFromStrip(sat)}
+                          className={cn(
+                            'h-full rounded-full transition-opacity duration-150 cursor-pointer focus:outline-none',
+                            isOtherDimmed ? 'opacity-35' : 'opacity-95 hover:opacity-100',
+                            isActive && 'opacity-100 brightness-110',
+                          )}
+                        />
+                      </TooltipTrigger>
+                      <TooltipContent side="bottom" className="text-xs tabular-nums">
+                        {title} · {valLabel} ({shareStr})
+                      </TooltipContent>
+                    </Tooltip>
                   );
                 })}
               </div>
@@ -1930,32 +2053,37 @@ export function TaskRoutingGraphSection({
                 const activeFocusId = stripHoveredSatId ?? canvasHoveredSatId;
                 const isActive = activeFocusId === sat.id || openSatPopoverId === sat.id;
                 return (
-                  <button
-                    key={`chip-${sat.id}`}
-                    type="button"
-                    title={`${title} · ${valLabel} (${shareStr})`}
-                    onMouseEnter={() => setStripHoveredSatId(sat.id)}
-                    onMouseLeave={() => setStripHoveredSatId(null)}
-                    onClick={() => handleFocusSatelliteFromStrip(sat)}
-                    className={cn(
-                      'inline-flex max-w-[180px] items-center gap-1.5 rounded-md border px-1.5 py-0.5 text-[11px] transition-colors cursor-pointer',
-                      isActive
-                        ? 'border-primary/55 bg-primary/10 text-foreground'
-                        : 'border-transparent bg-foreground/[0.04] text-muted-foreground hover:bg-foreground/[0.08] hover:text-foreground',
-                    )}
-                  >
-                    <span
-                      className="h-2 w-2 rounded-full shrink-0"
-                      style={{ backgroundColor: color }}
-                    />
-                    <span className="truncate text-foreground/90">{title}</span>
-                    <span className="font-semibold tabular-nums text-foreground shrink-0">
-                      {shareStr}
-                    </span>
-                    <span className="hidden sm:inline text-[10px] tabular-nums text-muted-foreground shrink-0">
-                      {valLabel}
-                    </span>
-                  </button>
+                  <Tooltip key={`chip-${sat.id}`} delayDuration={120}>
+                    <TooltipTrigger asChild>
+                      <button
+                        type="button"
+                        onMouseEnter={() => setStripHoveredSatId(sat.id)}
+                        onMouseLeave={() => setStripHoveredSatId(null)}
+                        onClick={() => handleFocusSatelliteFromStrip(sat)}
+                        className={cn(
+                          'inline-flex max-w-[180px] items-center gap-1.5 rounded-md border px-1.5 py-0.5 text-[11px] transition-colors cursor-pointer',
+                          isActive
+                            ? 'border-primary/55 bg-primary/10 text-foreground'
+                            : 'border-transparent bg-foreground/[0.04] text-muted-foreground hover:bg-foreground/[0.08] hover:text-foreground',
+                        )}
+                      >
+                        <span
+                          className="h-2 w-2 rounded-full shrink-0"
+                          style={{ backgroundColor: color }}
+                        />
+                        <span className="truncate text-foreground/90">{title}</span>
+                        <span className="font-semibold tabular-nums text-foreground shrink-0">
+                          {shareStr}
+                        </span>
+                        <span className="hidden sm:inline text-[10px] tabular-nums text-muted-foreground shrink-0">
+                          {valLabel}
+                        </span>
+                      </button>
+                    </TooltipTrigger>
+                    <TooltipContent side="bottom" className="text-xs tabular-nums">
+                      {title} · {valLabel} ({shareStr})
+                    </TooltipContent>
+                  </Tooltip>
                 );
               })}
               {rankedActiveSatellites.length > 5 && (
@@ -1985,9 +2113,107 @@ export function TaskRoutingGraphSection({
             isSelectMode ? 'cursor-crosshair' : 'cursor-grab active:cursor-grabbing',
             isFullscreen
               ? 'flex-1 min-h-0 overscroll-contain touch-none'
-              : 'h-[380px] sm:h-[clamp(360px,calc(100dvh-400px),520px)] touch-pan-y',
+              : 'h-[380px] md:h-auto md:flex-1 md:min-h-[360px] touch-pan-y',
           )}
         >
+          {/* 画布空白区右键选单：作为底层兄弟元素挂载，不拦截节点/浮层/缩放栏事件 */}
+          <ContextMenu
+            onOpenChange={(next) => {
+              if (next) {
+                setOpenHubPopoverId(null);
+                setOpenSatPopoverId(null);
+                setAddHubPopoverOpen(false);
+              }
+            }}
+          >
+            <ContextMenuTrigger asChild>
+              <div
+                className="absolute inset-0"
+                onContextMenu={(e) => {
+                  contextMenuWorldPosRef.current = clientToWorld(e.clientX, e.clientY);
+                }}
+                onPointerDown={(e) => {
+                  if (e.pointerType !== 'mouse' && activeTouchesRef.current.size === 0) {
+                    contextMenuWorldPosRef.current = clientToWorld(e.clientX, e.clientY);
+                  }
+                }}
+              />
+            </ContextMenuTrigger>
+            <ContextMenuContent className="w-52">
+              <ContextMenuItem onSelect={handleCreateConfigFromContextMenu}>
+                <Plus className="mr-2 h-4 w-4 shrink-0" />
+                <span className="truncate">{t('aiConfig.openaiConfig.createNew')}</span>
+              </ContextMenuItem>
+              <ContextMenuSub>
+                <ContextMenuSubTrigger>
+                  <FolderPlus className="mr-2 h-4 w-4 shrink-0" />
+                  <span className="truncate">{t('aiConfig.starGraph.addExistingConfig')}</span>
+                </ContextMenuSubTrigger>
+                <ContextMenuSubContent
+                  sideOffset={6}
+                  collisionPadding={12}
+                  className="w-72 max-w-[min(19rem,calc(100vw-2rem))]"
+                  onWheel={(e) => e.stopPropagation()}
+                >
+                  <div className="max-h-72 overflow-y-auto space-y-0.5">
+                    {allConfigsList.length === 0 ? (
+                      <ContextMenuItem disabled className="text-xs text-muted-foreground">
+                        {t('aiConfig.taskConfig.emptyHint')}
+                      </ContextMenuItem>
+                    ) : (
+                      allConfigsList.map((cfg) => {
+                        const inGraph = usedPrimarySet.has(cfg.name);
+                        return (
+                          <ContextMenuItem
+                            key={cfg.name}
+                            disabled={inGraph}
+                            onSelect={() => handleAddExistingFromContextMenu(cfg.name)}
+                            className="flex items-center gap-2 py-1.5"
+                          >
+                            <ModelBrandIcon
+                              modelName={cfg.model_name}
+                              provider={cfg.provider}
+                              size={16}
+                            />
+                            <div className="min-w-0 flex-1">
+                              <p className="truncate text-sm font-medium" title={cfg.config_name}>
+                                {cfg.config_name}
+                              </p>
+                              <div className="mt-0.5 flex min-w-0 items-center gap-1.5">
+                                <span className="inline-flex shrink-0 items-center gap-1 text-[10px] text-muted-foreground">
+                                  <ProviderBrandIcon
+                                    provider={cfg.provider}
+                                    size={10}
+                                    className="shrink-0"
+                                  />
+                                  {getProviderLabel(cfg.provider)}
+                                </span>
+                                <span
+                                  className="truncate text-[10px] text-muted-foreground"
+                                  title={cfg.model_name}
+                                >
+                                  {cfg.model_name}
+                                </span>
+                              </div>
+                            </div>
+                            {inGraph && (
+                              <Badge
+                                variant="outline"
+                                className="h-4 shrink-0 px-1 text-[10px] font-normal"
+                              >
+                                {t('aiConfig.starGraph.alreadyInGraph')}
+                              </Badge>
+                            )}
+                          </ContextMenuItem>
+                        );
+                      })
+                    )}
+                  </div>
+                </ContextMenuSubContent>
+              </ContextMenuSub>
+            </ContextMenuContent>
+          </ContextMenu>
+
           {/* 批量选中快捷连接悬浮条 */}
           {selectedTaskIds.size > 0 && (
             <div
@@ -2030,17 +2256,22 @@ export function TaskRoutingGraphSection({
                   );
                 })}
               </div>
-              <button
-                type="button"
-                title={t('common.cancel')}
-                onClick={() => {
-                  setSelectedTaskIds(new Set());
-                  setIsSelectMode(false);
-                }}
-                className="ml-auto inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <button
+                    type="button"
+                    aria-label={t('common.cancel')}
+                    onClick={() => {
+                      setSelectedTaskIds(new Set());
+                      setIsSelectMode(false);
+                    }}
+                    className="ml-auto inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </TooltipTrigger>
+                <TooltipContent side="bottom">{t('common.cancel')}</TooltipContent>
+              </Tooltip>
             </div>
           )}
 
@@ -2363,11 +2594,6 @@ export function TaskRoutingGraphSection({
           {/* 右下角缩放胶囊 */}
           <div
             className="absolute bottom-3 right-3 flex items-center gap-0.5 rounded-xl border border-border/50 bg-background/80 p-1 backdrop-blur-md"
-            title={
-              isFullscreen
-                ? t('aiConfig.starGraph.legendWheelFullscreenHint')
-                : t('aiConfig.starGraph.legendWheelInlineHint')
-            }
             onPointerDown={(e) => e.stopPropagation()}
           >
             <Button
@@ -2385,13 +2611,22 @@ export function TaskRoutingGraphSection({
             >
               <ZoomOut className="h-3.5 w-3.5" />
             </Button>
-            <button
-              type="button"
-              onClick={fitCameraToBounds}
-              className="min-w-[42px] px-1 text-center text-[11px] tabular-nums text-muted-foreground hover:text-foreground"
-            >
-              {Math.round(camera.zoom * 100)}%
-            </button>
+            <Tooltip delayDuration={200}>
+              <TooltipTrigger asChild>
+                <button
+                  type="button"
+                  onClick={fitCameraToBounds}
+                  className="min-w-[42px] px-1 text-center text-[11px] tabular-nums text-muted-foreground hover:text-foreground"
+                >
+                  {Math.round(camera.zoom * 100)}%
+                </button>
+              </TooltipTrigger>
+              <TooltipContent side="top" className="text-xs">
+                {isFullscreen
+                  ? t('aiConfig.starGraph.legendWheelFullscreenHint')
+                  : t('aiConfig.starGraph.legendWheelInlineHint')}
+              </TooltipContent>
+            </Tooltip>
             <Button
               type="button"
               variant="ghost"
@@ -2407,16 +2642,21 @@ export function TaskRoutingGraphSection({
             >
               <ZoomIn className="h-3.5 w-3.5" />
             </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              className="h-7 w-7"
-              title={t('aiConfig.starGraph.fitView')}
-              onClick={fitCameraToBounds}
-            >
-              <Expand className="h-3.5 w-3.5" />
-            </Button>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="h-7 w-7"
+                  aria-label={t('aiConfig.starGraph.fitView')}
+                  onClick={fitCameraToBounds}
+                >
+                  <Expand className="h-3.5 w-3.5" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent side="top">{t('aiConfig.starGraph.fitView')}</TooltipContent>
+            </Tooltip>
           </div>
         </div>
       </div>
