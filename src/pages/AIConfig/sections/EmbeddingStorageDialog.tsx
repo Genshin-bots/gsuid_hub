@@ -348,7 +348,7 @@ export function EmbeddingStorageDialog({ open, onOpenChange, t }: EmbeddingStora
   return (
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="max-w-[1320px] w-[95vw] h-[min(680px,84vh)] flex flex-col gap-4">
+        <DialogContent className="w-[95vw] max-w-[95vw] max-h-[88dvh] lg:w-[75vw] lg:min-w-[min(94vw,1080px)] lg:max-w-[min(94vw,1800px)] lg:h-[75vh] lg:min-h-[min(86vh,680px)] flex flex-col gap-4">
           <DialogHeader className="pr-10">
             <div className="flex items-start justify-between gap-3">
               <div className="space-y-1">
@@ -381,7 +381,7 @@ export function EmbeddingStorageDialog({ open, onOpenChange, t }: EmbeddingStora
               <span>...</span>
             </div>
           ) : report ? (
-            <div className="grid grid-cols-1 lg:grid-cols-[252px_minmax(0,1fr)] gap-4 flex-1 min-h-0">
+            <div className="grid grid-cols-1 lg:grid-cols-[296px_minmax(0,1fr)] gap-4 flex-1 min-h-0">
               {/* 左侧：状态摘要、视图切换与全局操作 */}
               <aside className="flex flex-col gap-3 shrink-0 lg:h-full">
                 <div className="rounded-lg border border-border/50 bg-background/40 p-3.5 space-y-3">

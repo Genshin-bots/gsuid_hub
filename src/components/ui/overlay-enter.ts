@@ -12,6 +12,8 @@ export function useOverlayEnterCallback() {
     cancelAnimationFrame(frames.current.prep);
     cancelAnimationFrame(frames.current.fade);
     if (!node) return;
+    // 已完成入场的节点不要在父组件重渲染（内联 ref 重绑）时退回 prep/透明
+    if (node.getAttribute('data-overlay-enter') === 'true') return;
     frames.current.prep = requestAnimationFrame(() => {
       node.setAttribute('data-overlay-enter', 'prep');
       frames.current.fade = requestAnimationFrame(() => {

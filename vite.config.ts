@@ -429,10 +429,29 @@ export default defineConfig(({ command, mode }) => {
         };
       })(),
     ].filter(Boolean),
+    optimizeDeps: {
+      // 路由全部按需 lazy 加载；把共用 DismissableLayer / FocusScope 单例的 Radix 弹层包
+      // 在启动阶段一起预打包，避免开发期切换页面触发二次预优化、导致 Dialog 与 Popover 拿到两份单例。
+      include: [
+        '@radix-ui/react-alert-dialog',
+        '@radix-ui/react-collapsible',
+        '@radix-ui/react-context-menu',
+        '@radix-ui/react-dialog',
+        '@radix-ui/react-dropdown-menu',
+        '@radix-ui/react-hover-card',
+        '@radix-ui/react-popover',
+        '@radix-ui/react-scroll-area',
+        '@radix-ui/react-select',
+        '@radix-ui/react-slot',
+        '@radix-ui/react-tabs',
+        '@radix-ui/react-tooltip',
+      ],
+    },
     resolve: {
       alias: {
         '@': path.resolve(__dirname, './src'),
       },
+      dedupe: ['react', 'react-dom'],
     },
     build: {
       // 生产默认 dist/；`pnpm build:core` 用 --outDir 写到 gsuid_core/webconsole/dist。

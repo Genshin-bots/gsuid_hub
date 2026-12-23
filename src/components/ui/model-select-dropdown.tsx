@@ -153,6 +153,10 @@ export function ModelSelectDropdown({
         key={option}
         data-active={safeValue === option ? 'true' : undefined}
         className="menu-option cursor-pointer px-3 py-2 text-sm"
+        onMouseDown={(e) => {
+          // 阻止点击选项前搜索框失焦触发外层焦点抢占或收起竞态
+          e.preventDefault();
+        }}
         onClick={() => {
           onChange(option);
           setOpen(false);

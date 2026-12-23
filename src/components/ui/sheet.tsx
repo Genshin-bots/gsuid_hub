@@ -3,10 +3,26 @@ import { cva, type VariantProps } from 'class-variance-authority';
 import { X } from 'lucide-react';
 import * as React from 'react';
 
+import {
+  ModalOverlayProvider,
+  useModalOverlayController,
+} from '@/components/ui/modal-overlay-context';
 import { useOverlayEnterCallback } from '@/components/ui/overlay-enter';
 import { cn } from '@/lib/utils';
 
-const Sheet = SheetPrimitive.Root;
+const SheetModalContext = React.createContext(true);
+
+const Sheet = ({
+  modal = true,
+  children,
+  ...props
+}: React.ComponentPropsWithoutRef<typeof SheetPrimitive.Root>) => (
+  <SheetModalContext.Provider value={modal}>
+    <SheetPrimitive.Root modal={modal} {...props}>
+      {children}
+    </SheetPrimitive.Root>
+  </SheetModalContext.Provider>
+);
 
 const SheetTrigger = SheetPrimitive.Trigger;
 
@@ -21,6 +37,14 @@ const SheetOverlay = React.forwardRef<
   }
 >(({ className, overlayClassName, ...props }, ref) => {
   const markEnter = useOverlayEnterCallback();
+  const mergedRef = React.useCallback(
+    (node: React.ElementRef<typeof SheetPrimitive.Overlay> | null) => {
+      markEnter(node);
+      if (typeof ref === 'function') ref(node);
+      else if (ref) ref.current = node;
+    },
+    [markEnter, ref],
+  );
   return (
     <SheetPrimitive.Overlay
       className={cn(
@@ -29,11 +53,7 @@ const SheetOverlay = React.forwardRef<
         className,
       )}
       {...props}
-      ref={(node) => {
-        markEnter(node);
-        if (typeof ref === 'function') ref(node);
-        else if (ref) ref.current = node;
-      }}
+      ref={mergedRef}
       data-dialog-overlay=""
       data-deferred-enter=""
     />
@@ -69,30 +89,63 @@ interface SheetContentProps
 const SheetContent = React.forwardRef<
   React.ElementRef<typeof SheetPrimitive.Content>,
   SheetContentProps
->(({ side = 'right', className, overlayClassName, children, ...props }, ref) => {
-  const markEnter = useOverlayEnterCallback();
-  return (
-    <SheetPortal>
-      <SheetOverlay overlayClassName={overlayClassName} />
-      <SheetPrimitive.Content
-        ref={(node) => {
-          markEnter(node);
-          if (typeof ref === 'function') ref(node);
-          else if (ref) ref.current = node;
-        }}
-        className={cn(sheetVariants({ side }), className)}
-        {...props}
-        data-deferred-enter=""
-      >
-        {children}
-        <SheetPrimitive.Close className="absolute right-4 top-4 rounded-sm opacity-70 ring-offset-background transition-opacity data-[state=open]:bg-secondary hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none">
-          <X className="h-4 w-4" />
-          <span className="sr-only">Close</span>
-        </SheetPrimitive.Close>
-      </SheetPrimitive.Content>
-    </SheetPortal>
-  );
-});
+>(
+  (
+    {
+      side = 'right',
+      className,
+      overlayClassName,
+      children,
+      onPointerDownOutside,
+      onInteractOutside,
+      ...props
+    },
+    ref,
+  ) => {
+    const markEnter = useOverlayEnterCallback();
+    const isModal = React.useContext(SheetModalContext);
+    const { contextValue, hasOpenNestedPopover } = useModalOverlayController(isModal);
+    const mergedRef = React.useCallback(
+      (node: React.ElementRef<typeof SheetPrimitive.Content> | null) => {
+        markEnter(node);
+        if (typeof ref === 'function') ref(node);
+        else if (ref) ref.current = node;
+      },
+      [markEnter, ref],
+    );
+    return (
+      <SheetPortal>
+        <SheetOverlay overlayClassName={overlayClassName} />
+        <SheetPrimitive.Content
+          ref={mergedRef}
+          className={cn(sheetVariants({ side }), className)}
+          onPointerDownOutside={(event) => {
+            if (hasOpenNestedPopover()) {
+              event.preventDefault();
+              return;
+            }
+            onPointerDownOutside?.(event);
+          }}
+          onInteractOutside={(event) => {
+            if (hasOpenNestedPopover()) {
+              event.preventDefault();
+              return;
+            }
+            onInteractOutside?.(event);
+          }}
+          {...props}
+          data-deferred-enter=""
+        >
+          <ModalOverlayProvider value={contextValue}>{children}</ModalOverlayProvider>
+          <SheetPrimitive.Close className="absolute right-4 top-4 rounded-sm opacity-70 ring-offset-background transition-opacity data-[state=open]:bg-secondary hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none">
+            <X className="h-4 w-4" />
+            <span className="sr-only">Close</span>
+          </SheetPrimitive.Close>
+        </SheetPrimitive.Content>
+      </SheetPortal>
+    );
+  },
+);
 SheetContent.displayName = SheetPrimitive.Content.displayName;
 
 const SheetHeader = ({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) => (

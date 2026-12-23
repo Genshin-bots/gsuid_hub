@@ -1,6 +1,10 @@
 import * as React from 'react';
 import * as AlertDialogPrimitive from '@radix-ui/react-alert-dialog';
 
+import {
+  ModalOverlayProvider,
+  useModalOverlayController,
+} from '@/components/ui/modal-overlay-context';
 import { useOverlayEnterCallback } from '@/components/ui/overlay-enter';
 import { cn } from '@/lib/utils';
 import { buttonVariants } from '@/components/ui/button';
@@ -16,6 +20,14 @@ const AlertDialogOverlay = React.forwardRef<
   React.ComponentPropsWithoutRef<typeof AlertDialogPrimitive.Overlay>
 >(({ className, ...props }, ref) => {
   const markEnter = useOverlayEnterCallback();
+  const mergedRef = React.useCallback(
+    (node: React.ElementRef<typeof AlertDialogPrimitive.Overlay> | null) => {
+      markEnter(node);
+      if (typeof ref === 'function') ref(node);
+      else if (ref) ref.current = node;
+    },
+    [markEnter, ref],
+  );
   return (
     <AlertDialogPrimitive.Overlay
       className={cn(
@@ -25,11 +37,7 @@ const AlertDialogOverlay = React.forwardRef<
       {...props}
       data-dialog-overlay=""
       data-deferred-enter=""
-      ref={(node) => {
-        markEnter(node);
-        if (typeof ref === 'function') ref(node);
-        else if (ref) ref.current = node;
-      }}
+      ref={mergedRef}
     />
   );
 });
@@ -38,17 +46,22 @@ AlertDialogOverlay.displayName = AlertDialogPrimitive.Overlay.displayName;
 const AlertDialogContent = React.forwardRef<
   React.ElementRef<typeof AlertDialogPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof AlertDialogPrimitive.Content>
->(({ className, ...props }, ref) => {
+>(({ className, children, ...props }, ref) => {
   const markEnter = useOverlayEnterCallback();
+  const { contextValue } = useModalOverlayController(true);
+  const mergedRef = React.useCallback(
+    (node: React.ElementRef<typeof AlertDialogPrimitive.Content> | null) => {
+      markEnter(node);
+      if (typeof ref === 'function') ref(node);
+      else if (ref) ref.current = node;
+    },
+    [markEnter, ref],
+  );
   return (
     <AlertDialogPortal>
       <AlertDialogOverlay />
       <AlertDialogPrimitive.Content
-        ref={(node) => {
-          markEnter(node);
-          if (typeof ref === 'function') ref(node);
-          else if (ref) ref.current = node;
-        }}
+        ref={mergedRef}
         className={cn(
           /* 与 DialogContent 同款：dialog-content 承担移动端边距/限高/滚动，glass-card 适配多主题风格 */
           'dialog-content glass-card fixed left-[50%] top-[50%] z-50 grid w-full max-w-lg translate-x-[-50%] translate-y-[-50%] gap-4 p-4 shadow-lg duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[state=closed]:slide-out-to-left-1/2 data-[state=closed]:slide-out-to-top-[48%] data-[state=open]:slide-in-from-left-1/2 data-[state=open]:slide-in-from-top-[48%] sm:rounded-lg sm:p-6',
@@ -56,7 +69,9 @@ const AlertDialogContent = React.forwardRef<
         )}
         {...props}
         data-deferred-enter=""
-      />
+      >
+        <ModalOverlayProvider value={contextValue}>{children}</ModalOverlayProvider>
+      </AlertDialogPrimitive.Content>
     </AlertDialogPortal>
   );
 });

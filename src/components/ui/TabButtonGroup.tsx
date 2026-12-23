@@ -167,6 +167,7 @@ interface TabSegmentDropdownItemProps {
   option: TabButtonOption;
   isActive: boolean;
   isDisabled: boolean;
+  isOptionDisabled?: boolean;
   buttonClassName?: string;
   segmentYClass: string;
   singleRowOnMobile?: boolean;
@@ -180,6 +181,7 @@ function TabSegmentDropdownItem({
   option,
   isActive,
   isDisabled,
+  isOptionDisabled = isDisabled,
   buttonClassName,
   segmentYClass,
   singleRowOnMobile,
@@ -211,7 +213,7 @@ function TabSegmentDropdownItem({
         <div
           data-segment-active={isActive ? 'true' : undefined}
           className={cn(
-            tabSegmentClassName(isActive, isDisabled, omitPaddingClasses(buttonClassName)),
+            tabSegmentClassName(isActive, isOptionDisabled, omitPaddingClasses(buttonClassName)),
             // 外层只负责底色/对齐；padding 由内层主区 / ▾ 自己带。
             // 必须写在 buttonClassName 之后：无前缀 p-0 盖不住 sm:px-*。
             'inline-flex min-w-0 items-stretch justify-center overflow-hidden rounded-md gap-0 p-0',
@@ -405,13 +407,16 @@ export function TabButtonGroup({
             cn('tab-segment-single-row grid sm:inline-flex', GRID_COLS_CLASS[options.length]),
           // 横向滚动形态：不换行，宽度跟内容走；内容不足时铺满整行，超出时由外层滚动
           scrollOnMobile && 'max-md:w-max max-md:min-w-full max-md:flex-nowrap',
+          // 整组禁用时统一降透明（含 LiquidSegmentThumb），避免滑块黑底压灰字
+          disabled && 'opacity-50 cursor-not-allowed pointer-events-none',
           className,
         )}
       >
         <LiquidSegmentThumb containerRef={rowRef} activeSelector="[data-segment-active='true']" />
         {options.map((option) => {
           const isActive = value === option.value;
-          const isDisabled = disabled || !!option.disabled;
+          const isOptionDisabled = !!option.disabled;
+          const isDisabled = disabled || isOptionDisabled;
           const dropdown = option.dropdown;
 
           if (
@@ -424,6 +429,7 @@ export function TabButtonGroup({
                 option={option}
                 isActive={isActive}
                 isDisabled={isDisabled}
+                isOptionDisabled={isOptionDisabled}
                 buttonClassName={buttonClassName}
                 segmentYClass={segmentYClass}
                 singleRowOnMobile={singleRowOnMobile}
@@ -443,7 +449,7 @@ export function TabButtonGroup({
               onClick={() => onValueChange(option.value)}
               disabled={isDisabled}
               className={cn(
-                tabSegmentClassName(isActive, isDisabled, buttonClassName),
+                tabSegmentClassName(isActive, isOptionDisabled, buttonClassName),
                 'rounded-md px-2.5 sm:px-4',
                 segmentYClass,
                 singleRowOnMobile &&

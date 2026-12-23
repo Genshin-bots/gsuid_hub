@@ -263,6 +263,7 @@ export function TaskRoutingGraphSection({
   const uiScaleFactor = uiScale / 100;
   const isCompactToolbar = viewportSize.width < 960 * uiScaleFactor;
   const [addHubPopoverOpen, setAddHubPopoverOpen] = useState(false);
+  const [selectedHubId, setSelectedHubId] = useState<string | null>(null);
   const [openHubPopoverId, setOpenHubPopoverId] = useState<string | null>(null);
   const [openSatPopoverId, setOpenSatPopoverId] = useState<string | null>(null);
   const [hoveredHubId, setHoveredHubId] = useState<string | null>(null);
@@ -450,44 +451,6 @@ export function TaskRoutingGraphSection({
     }
   }, [hasMeasuredViewport, layout.hubs.length, viewportSize.height, viewportSize.width]);
 
-  // Escape 键退出全屏、框选、关闭弹窗并收回已展开的子节点；Ctrl+Z / Cmd+Z 撤回最近一步图谱操作（焦点在输入框时不劫持）
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        if (isFullscreenRef.current) {
-          pendingFitAfterResizeRef.current = true;
-          setIsFullscreen(false);
-        }
-        setSelectedTaskIds(new Set());
-        setIsSelectMode(false);
-        setOpenSatPopoverId(null);
-        setOpenHubPopoverId(null);
-        if (!showAllChildren) {
-          collapseExpandedParents();
-        }
-        return;
-      }
-      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'z') {
-        const target = e.target as HTMLElement | null;
-        if (
-          target &&
-          (target.tagName === 'INPUT' ||
-            target.tagName === 'TEXTAREA' ||
-            target.tagName === 'SELECT' ||
-            target.isContentEditable)
-        ) {
-          return;
-        }
-        if (canUndo) {
-          e.preventDefault();
-          undo();
-        }
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [canUndo, collapseExpandedParents, showAllChildren, undo]);
-
   // 点击画布外部区域（排除弹窗与顶部占比条）时自动收回单独展开的子节点
   useEffect(() => {
     if (expandedParentIds.size === 0 || showAllChildren) return;
@@ -574,6 +537,102 @@ export function TaskRoutingGraphSection({
     for (const h of layout.hubs) map.set(h.node.id, h);
     return map;
   }, [layout.hubs]);
+
+  // 若当前激活的配置节点已被移除（如撤销 / 同步），自动清空选中态
+  useEffect(() => {
+    if (!selectedHubId) return;
+    if (!draftGraph?.nodes.some((n) => n.id === selectedHubId)) {
+      setSelectedHubId(null);
+    }
+  }, [draftGraph, selectedHubId]);
+
+  const handleRequestRemoveHub = useCallback(
+    (node: AITaskGraphHubNode, connectedCount: number) => {
+      if (!draftGraph || draftGraph.nodes.length <= 1) return;
+      if (connectedCount <= 0) {
+        removeHubNode(node.id);
+        setSelectedHubId((prev) => (prev === node.id ? null : prev));
+        setOpenHubPopoverId((prev) => (prev === node.id ? null : prev));
+        return;
+      }
+      const candidate = draftGraph.nodes.find((n) => n.id !== node.id)?.id ?? '';
+      setRemovingHubState({
+        node,
+        connectedCount,
+        migrateTargetId: candidate,
+      });
+    },
+    [draftGraph, removeHubNode],
+  );
+
+  // Escape 键退出全屏、框选、关闭弹窗并收回已展开的子节点；Ctrl+Z / Cmd+Z 撤回；Delete / Backspace 移除当前激活的配置节点
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (isFullscreenRef.current) {
+          pendingFitAfterResizeRef.current = true;
+          setIsFullscreen(false);
+        }
+        setSelectedTaskIds(new Set());
+        setSelectedHubId(null);
+        setIsSelectMode(false);
+        setOpenSatPopoverId(null);
+        setOpenHubPopoverId(null);
+        if (!showAllChildren) {
+          collapseExpandedParents();
+        }
+        return;
+      }
+      const target = e.target as HTMLElement | null;
+      const isEditableTarget =
+        Boolean(target) &&
+        (target!.tagName === 'INPUT' ||
+          target!.tagName === 'TEXTAREA' ||
+          target!.tagName === 'SELECT' ||
+          target!.isContentEditable);
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'z') {
+        if (isEditableTarget) return;
+        if (canUndo) {
+          e.preventDefault();
+          undo();
+        }
+        return;
+      }
+      if (
+        (e.key === 'Delete' || e.key === 'Backspace') &&
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !e.altKey &&
+        !isEditableTarget &&
+        !removingHubState &&
+        !document.querySelector('[role="alertdialog"], .dialog-content')
+      ) {
+        const focusedHubId = document.activeElement
+          ?.closest('[data-hub-id]')
+          ?.getAttribute('data-hub-id');
+        const targetHubId = openHubPopoverId ?? selectedHubId ?? focusedHubId ?? null;
+        if (!targetHubId) return;
+        const hubItem = hubById.get(targetHubId);
+        if (!hubItem || !draftGraph || draftGraph.nodes.length <= 1) return;
+        e.preventDefault();
+        setOpenHubPopoverId(null);
+        handleRequestRemoveHub(hubItem.node, hubItem.connectedTaskCount);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [
+    canUndo,
+    collapseExpandedParents,
+    draftGraph,
+    handleRequestRemoveHub,
+    hubById,
+    openHubPopoverId,
+    removingHubState,
+    selectedHubId,
+    showAllChildren,
+    undo,
+  ]);
 
   const hasExpandableParents = useMemo(
     () => layout.satellites.some((s) => s.childKinds.length > 0),
@@ -837,6 +896,7 @@ export function TaskRoutingGraphSection({
       if (panDragRef.current) {
         if (!panDragRef.current.moved && !isSelectMode) {
           setSelectedTaskIds((prev) => (prev.size > 0 ? new Set() : prev));
+          setSelectedHubId(null);
           if (!showAllChildren) {
             collapseExpandedParents();
           }
@@ -1066,6 +1126,7 @@ export function TaskRoutingGraphSection({
     }
     if (e.button !== 0) return;
     e.stopPropagation();
+    setSelectedHubId(hubId);
     const hub = hubById.get(hubId);
     if (!hub) return;
 
@@ -1307,20 +1368,6 @@ export function TaskRoutingGraphSection({
     if (suppressNextClickRef.current) return;
     markPendingBindHub(hubId);
     onOpenCreateConfig();
-  };
-
-  const handleRequestRemoveHub = (node: AITaskGraphHubNode, connectedCount: number) => {
-    if (!draftGraph || draftGraph.nodes.length <= 1) return;
-    if (connectedCount <= 0) {
-      removeHubNode(node.id);
-      return;
-    }
-    const candidate = draftGraph.nodes.find((n) => n.id !== node.id)?.id ?? '';
-    setRemovingHubState({
-      node,
-      connectedCount,
-      migrateTargetId: candidate,
-    });
   };
 
   const hubLabel = (node: AITaskGraphHubNode): string => {
@@ -2190,6 +2237,7 @@ export function TaskRoutingGraphSection({
                   isHighlighted={
                     hoveredHubId === hub.node.id ||
                     openHubPopoverId === hub.node.id ||
+                    selectedHubId === hub.node.id ||
                     Boolean(
                       stripHoveredSatId && satById.get(stripHoveredSatId)?.hubId === hub.node.id,
                     )
@@ -2199,10 +2247,12 @@ export function TaskRoutingGraphSection({
                   isDragging={activeDraggingIds.has(hub.node.id)}
                   canRemove={draftGraph.nodes.length > 1}
                   popoverOpen={openHubPopoverId === hub.node.id}
+                  onActivateHub={(hubId) => setSelectedHubId(hubId)}
                   onPopoverOpenChange={(next) => {
                     if (suppressNextClickRef.current) return;
                     setOpenHubPopoverId(next ? hub.node.id : null);
                     if (next) {
+                      setSelectedHubId(hub.node.id);
                       setOpenSatPopoverId(null);
                       if (!showAllChildren) collapseExpandedParents();
                     }
@@ -2258,7 +2308,10 @@ export function TaskRoutingGraphSection({
                   onPopoverOpenChange={(next) => {
                     if (suppressNextClickRef.current) return;
                     setOpenSatPopoverId(next ? sat.id : null);
-                    if (next) setOpenHubPopoverId(null);
+                    if (next) {
+                      setOpenHubPopoverId(null);
+                      setSelectedHubId(null);
+                    }
                   }}
                   onPointerDownSatellite={handlePointerDownSatellite}
                   onPointerDownWireHandle={handlePointerDownWireHandle}
@@ -2426,6 +2479,8 @@ export function TaskRoutingGraphSection({
               onClick={() => {
                 if (removingHubState) {
                   removeHubNode(removingHubState.node.id, removingHubState.migrateTargetId);
+                  setSelectedHubId((prev) => (prev === removingHubState.node.id ? null : prev));
+                  setOpenHubPopoverId((prev) => (prev === removingHubState.node.id ? null : prev));
                   setRemovingHubState(null);
                   requestFitCamera();
                 }
