@@ -13,6 +13,7 @@ import {
   Key,
   KeyRound,
   Layers,
+  Link2,
   Lock,
   Network,
   Plus,
@@ -48,7 +49,7 @@ import { useLanguage } from '@/contexts/LanguageContext';
 import { cn } from '@/lib/utils';
 import { passthroughRender } from '../shared/PassthroughOption';
 import { ServiceAccountJsonField } from '../shared/ServiceAccountJsonField';
-import { getModelCapabilities } from '../constants.tsx';
+import { DEFAULT_SESSION_ID_HEADER_OPTIONS, getModelCapabilities } from '../constants.tsx';
 import {
   getApiBaseUrlDescription,
   getModelEffortLabel,
@@ -113,6 +114,8 @@ export interface CreateConfigDialogProps {
   forwardEndUserId: string;
   /** OpenAI / Anthropic / Gemini：`hashed` 模式的盐值 */
   endUserIdSalt: string;
+  /** 全 provider 共有：会话 ID 请求头（如 x-opencode-session / CommandCode-Session-Id） */
+  sessionIdHeader: string;
   /** 仅 OpenAI 系列：视频输入格式 file/video_url */
   videoInputFormat: string;
   /** 仅 OpenAI 系列：视频采样帧率 */
@@ -169,6 +172,8 @@ export interface CreateConfigDialogProps {
   onChangeForwardEndUserId: (v: string) => void;
   /** OpenAI / Anthropic / Gemini */
   onChangeEndUserIdSalt: (v: string) => void;
+  /** 全 provider 共有：会话 ID 请求头 */
+  onChangeSessionIdHeader: (v: string) => void;
   /** 仅 OpenAI 系列 */
   onChangeVideoInputFormat: (v: string) => void;
   /** 仅 OpenAI 系列 */
@@ -216,6 +221,7 @@ export function CreateConfigDialog(props: CreateConfigDialogProps) {
     sendBackThinking,
     forwardEndUserId,
     endUserIdSalt,
+    sessionIdHeader,
     videoInputFormat,
     videoFps,
     videoPartExtra,
@@ -249,6 +255,7 @@ export function CreateConfigDialog(props: CreateConfigDialogProps) {
     onChangeSendBackThinking,
     onChangeForwardEndUserId,
     onChangeEndUserIdSalt,
+    onChangeSessionIdHeader,
     onChangeVideoInputFormat,
     onChangeVideoFps,
     onChangeVideoPartExtra,
@@ -416,6 +423,10 @@ export function CreateConfigDialog(props: CreateConfigDialogProps) {
     options?.forward_end_user_id && options.forward_end_user_id.length > 0
       ? options.forward_end_user_id
       : ['off', 'hashed', 'raw'];
+  const sessionIdHeaderOptions =
+    options?.session_id_header && options.session_id_header.length > 0
+      ? options.session_id_header
+      : DEFAULT_SESSION_ID_HEADER_OPTIONS;
   const rawVideoInputFormatOptions =
     options?.video_input_format && options.video_input_format.length > 0
       ? options.video_input_format
@@ -508,12 +519,23 @@ export function CreateConfigDialog(props: CreateConfigDialogProps) {
     setUnlockConfirmOpen(true);
   };
 
+  const clearPresetSessionHeaderIfChanged = (nextProvider: string) => {
+    if (
+      selectedPreset?.session_id_header &&
+      nextProvider !== selectedPreset.provider &&
+      sessionIdHeader === selectedPreset.session_id_header
+    ) {
+      onChangeSessionIdHeader('');
+    }
+  };
+
   const handleSelectProvider = (nextProvider: string) => {
     if (nextProvider === provider) return;
     if (isPresetLocked) {
       requestUnlock({ kind: 'provider', value: nextProvider });
       return;
     }
+    clearPresetSessionHeaderIfChanged(nextProvider);
     onChangeProvider(nextProvider);
     onFetchProviderConfigOptions(nextProvider);
   };
@@ -538,6 +560,7 @@ export function CreateConfigDialog(props: CreateConfigDialogProps) {
     setPendingUnlockAction(null);
     setUnlockConfirmOpen(false);
     if (action?.kind === 'provider') {
+      clearPresetSessionHeaderIfChanged(action.value);
       onChangeProvider(action.value);
       onFetchProviderConfigOptions(action.value);
     } else if (action?.kind === 'auth_mode') {
@@ -1577,6 +1600,27 @@ export function CreateConfigDialog(props: CreateConfigDialogProps) {
                       />
                     </ConfigRow>
                   )}
+
+                  <ConfigRow
+                    label={
+                      <LabelWithHelp
+                        icon={<Link2 className="w-3.5 h-3.5" />}
+                        label={t('aiConfig.serviceProvider.sessionIdHeader')}
+                        description={t('aiConfig.serviceProvider.sessionIdHeaderDesc')}
+                      />
+                    }
+                  >
+                    <InputWithDropdown
+                      value={sessionIdHeader}
+                      onChange={onChangeSessionIdHeader}
+                      options={sessionIdHeaderOptions}
+                      formatLabel={(raw) =>
+                        raw ? raw : t('aiConfig.serviceProvider.sessionIdHeaderOff')
+                      }
+                      placeholder={t('aiConfig.serviceProvider.sessionIdHeaderPlaceholder')}
+                      inputPlaceholder={t('aiConfig.serviceProvider.sessionIdHeaderPlaceholder')}
+                    />
+                  </ConfigRow>
                 </div>
               )}
             </div>

@@ -42,6 +42,7 @@ import {
   SiliconcloudSiliconflow,
   Stepfun,
   Spark,
+  Opencode,
   Openrouter,
   NewApi,
 } from '@thesvg/react';
@@ -49,7 +50,7 @@ import { Bot } from 'lucide-react';
 import { useId, type ComponentType } from 'react';
 import { cn } from '@/lib/utils';
 
-/** Command Code 品牌图标（@thesvg/react 暂无内置，使用主题自适应圆角终端徽章）。 */
+/** Command Code 官方品牌图标（圆角方框 + ⌘ 镂空，明暗主题自适应 currentColor）。 */
 function CommandCodeIcon({
   width = 16,
   height = 16,
@@ -61,7 +62,7 @@ function CommandCodeIcon({
   className?: string;
   'aria-hidden'?: boolean;
 }) {
-  const gradId = `cmdcode-${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
+  const maskId = `cmdcode-${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
   return (
     <svg
       width={width}
@@ -72,18 +73,27 @@ function CommandCodeIcon({
       aria-hidden={ariaHidden}
     >
       <defs>
-        <linearGradient id={gradId} x1="0" y1="0" x2="24" y2="24" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#6366F1" />
-          <stop offset="100%" stopColor="#8B5CF6" />
-        </linearGradient>
+        <mask id={maskId}>
+          <rect width="24" height="24" fill="#FFFFFF" />
+          <path
+            d="M15 6v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3V6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3"
+            transform="translate(12 12) scale(0.72) translate(-12 -12)"
+            fill="none"
+            stroke="#000000"
+            strokeWidth="2.4"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </mask>
       </defs>
-      <rect width="24" height="24" rx="6" fill={`url(#${gradId})`} />
-      <path
-        d="M6.5 8.5L10.5 12L6.5 15.5M12.5 15.5H17.5"
-        stroke="#FFFFFF"
-        strokeWidth="2.1"
-        strokeLinecap="round"
-        strokeLinejoin="round"
+      <rect
+        x="1.5"
+        y="1.5"
+        width="21"
+        height="21"
+        rx="5.5"
+        fill="currentColor"
+        mask={`url(#${maskId})`}
       />
     </svg>
   );
@@ -148,7 +158,8 @@ const BRAND_RULES: BrandRule[] = [
   // ----- Google Gemini / Vertex AI -----
   { pattern: /(^|[-_./])gemini/i, Component: Gemini, variant: 'default' },
   { pattern: /vertex|google[-_ ]?cloud/i, Component: VertexaiGoogle, variant: 'default' },
-  // ----- Command Code / 聚合与网关 -----
+  // ----- OpenCode / Command Code / 聚合与网关 -----
+  { pattern: /open[-_ ]?code/i, Component: Opencode, variant: 'default' },
   { pattern: /command[-_ ]?code/i, Component: CommandCodeIcon, variant: 'default' },
   { pattern: /siliconflow|siliconcloud/i, Component: SiliconcloudSiliconflow, variant: 'default' },
   // OpenRouter default 为纯白描边，统一用 mono(currentColor) 兼容浅/深色主题

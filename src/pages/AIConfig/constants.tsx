@@ -142,6 +142,16 @@ export const getRemoteWebSearchLabel = (t: (key: string) => string, raw: string)
 export const getSendBackThinkingLabel = (t: (key: string) => string, raw: string): string =>
   getEnumLabel(t, 'aiConfig.serviceProvider.sendBackThinkingOptions', raw);
 
+/** `session_id_header` 默认候选（后端未返回 options 时的回退值，空串表示不发送） */
+export const DEFAULT_SESSION_ID_HEADER_OPTIONS: string[] = [
+  '',
+  'x-opencode-session',
+  'CommandCode-Session-Id',
+  'x-session-id',
+  'x-session-affinity',
+  'session-id',
+];
+
 /** `forward_end_user_id`：`off / hashed / raw`（终端用户标识透传） */
 export const getForwardEndUserIdLabel = (t: (key: string) => string, raw: string): string =>
   getEnumLabel(t, 'aiConfig.serviceProvider.forwardEndUserIdOptions', raw);

@@ -1204,6 +1204,7 @@ export default function AIConfigPage() {
         sendBackThinking={provider.newConfigSendBackThinking}
         forwardEndUserId={provider.newConfigForwardEndUserId}
         endUserIdSalt={provider.newConfigEndUserIdSalt}
+        sessionIdHeader={provider.newConfigSessionIdHeader}
         videoInputFormat={provider.newConfigVideoInputFormat}
         videoFps={provider.newConfigVideoFps}
         videoPartExtra={provider.newConfigVideoPartExtra}
@@ -1237,6 +1238,7 @@ export default function AIConfigPage() {
         onChangeSendBackThinking={provider.setNewConfigSendBackThinking}
         onChangeForwardEndUserId={provider.setNewConfigForwardEndUserId}
         onChangeEndUserIdSalt={provider.setNewConfigEndUserIdSalt}
+        onChangeSessionIdHeader={provider.setNewConfigSessionIdHeader}
         onChangeVideoInputFormat={provider.setNewConfigVideoInputFormat}
         onChangeVideoFps={provider.setNewConfigVideoFps}
         onChangeVideoPartExtra={provider.setNewConfigVideoPartExtra}

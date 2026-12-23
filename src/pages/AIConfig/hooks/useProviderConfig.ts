@@ -67,6 +67,8 @@ export interface UseProviderConfigReturn {
   newConfigForwardEndUserId: string;
   /** OpenAI / Anthropic / Gemini：`hashed` 模式的盐值 */
   newConfigEndUserIdSalt: string;
+  /** 全 provider 共有：会话 ID 请求头名称 */
+  newConfigSessionIdHeader: string;
   /** 仅 OpenAI 系列在 UI 暴露：视频输入格式 file/video_url */
   newConfigVideoInputFormat: string;
   /** 仅 OpenAI 系列在 UI 暴露：视频采样帧率 */
@@ -115,6 +117,8 @@ export interface UseProviderConfigReturn {
   setNewConfigSendBackThinking: (v: string) => void;
   setNewConfigForwardEndUserId: (v: string) => void;
   setNewConfigEndUserIdSalt: (v: string) => void;
+  /** 全 provider 共有：会话 ID 请求头名称 */
+  setNewConfigSessionIdHeader: (v: string) => void;
   setNewConfigVideoInputFormat: (v: string) => void;
   setNewConfigVideoFps: (v: number) => void;
   setNewConfigVideoPartExtra: (v: string) => void;
@@ -225,6 +229,7 @@ export function useProviderConfig(options?: UseProviderConfigOptions): UseProvid
   // 默认 off：透传终端用户标识属于要显式打开的行为，不能默认外发
   const [newConfigForwardEndUserId, setNewConfigForwardEndUserId] = useState('off');
   const [newConfigEndUserIdSalt, setNewConfigEndUserIdSalt] = useState('');
+  const [newConfigSessionIdHeader, setNewConfigSessionIdHeader] = useState('');
   const [newConfigVideoInputFormat, setNewConfigVideoInputFormat] = useState('video_url');
   const [newConfigVideoFps, setNewConfigVideoFps] = useState(0);
   const [newConfigVideoPartExtra, setNewConfigVideoPartExtra] = useState('');
@@ -254,11 +259,6 @@ export function useProviderConfig(options?: UseProviderConfigOptions): UseProvid
     [],
   );
 
-  const getFirstApiKey = useCallback(
-    (apiKeys: string[]) => apiKeys.find((key) => key.trim())?.trim() || '',
-    [],
-  );
-
   const normalizeConfigName = useCallback((name: string, configs: AllConfigItem[]): string => {
     if (!name) return '';
     if (name.includes('++')) return name;
@@ -280,42 +280,75 @@ export function useProviderConfig(options?: UseProviderConfigOptions): UseProvid
     }
   }, []);
 
-  const fetchProviderModels = useCallback(
-    async (
-      provider: string,
-      baseUrl: string,
-      apiKeys: string[],
-      onSuccess: (models: string[]) => void,
-      setLoading: (loading: boolean) => void,
-    ) => {
-      if (provider === 'vertex') {
-        onSuccess([]);
-        return;
-      }
-      const trimmedBaseUrl = baseUrl.trim();
-      const apiKey = getFirstApiKey(apiKeys);
-      if (!trimmedBaseUrl || !apiKey || baseUrlHasTrailingSlash(trimmedBaseUrl)) {
-        onSuccess([]);
-        return;
+  const probeProviderModels = useCallback(
+    (opts: {
+      provider: string;
+      baseUrl: string;
+      apiKeys: string[];
+      authMode?: string;
+      project?: string;
+      location?: string;
+      serviceAccountJson?: string;
+      configName?: string;
+      debounceMs?: number;
+      onSuccess: (models: string[]) => void;
+      setLoading: (loading: boolean) => void;
+    }): (() => void) | undefined => {
+      const trimmedBaseUrl = opts.baseUrl.trim();
+      const nonEmptyKeys = opts.apiKeys.map((k) => k.trim()).filter(Boolean);
+      const isVertex = opts.provider === 'vertex';
+      const isSaMode = isVertex && (opts.authMode || 'api_key') === 'service_account';
+      const canProbe = isSaMode
+        ? Boolean((opts.project ?? '').trim() || (opts.serviceAccountJson ?? '').trim())
+        : isVertex
+          ? nonEmptyKeys.length > 0 && !baseUrlHasTrailingSlash(trimmedBaseUrl)
+          : Boolean(
+              trimmedBaseUrl && !baseUrlHasTrailingSlash(trimmedBaseUrl) && nonEmptyKeys.length > 0,
+            );
+      if (!canProbe) {
+        opts.onSuccess([]);
+        return undefined;
       }
 
-      try {
-        setLoading(true);
-        const models =
-          provider === 'anthropic'
-            ? await providerConfigApi.fetchAnthropicModels(trimmedBaseUrl, apiKey)
-            : provider === 'gemini'
-              ? await providerConfigApi.fetchGeminiModels(trimmedBaseUrl, apiKey)
-              : await providerConfigApi.fetchOpenAIModels(trimmedBaseUrl, apiKey);
-        onSuccess(models);
-      } catch (error) {
-        console.error(`Failed to fetch ${provider} models:`, error);
-        onSuccess([]);
-      } finally {
-        setLoading(false);
-      }
+      let cancelled = false;
+      const timeout = window.setTimeout(async () => {
+        try {
+          opts.setLoading(true);
+          const models = await providerConfigApi.probeModels({
+            provider: opts.provider,
+            base_url: trimmedBaseUrl,
+            api_key: nonEmptyKeys,
+            ...(isVertex
+              ? {
+                  auth_mode: opts.authMode || 'api_key',
+                  project: (opts.project ?? '').trim(),
+                  location: (opts.location ?? '').trim() || 'global',
+                  service_account_json: (opts.serviceAccountJson ?? '').trim(),
+                }
+              : {}),
+            ...(opts.configName ? { config_name: opts.configName } : {}),
+          });
+          if (!cancelled) {
+            opts.onSuccess(models);
+          }
+        } catch (error) {
+          if (!cancelled) {
+            console.error(`Failed to probe ${opts.provider} models:`, error);
+            opts.onSuccess([]);
+          }
+        } finally {
+          if (!cancelled) {
+            opts.setLoading(false);
+          }
+        }
+      }, opts.debounceMs ?? 500);
+
+      return () => {
+        cancelled = true;
+        window.clearTimeout(timeout);
+      };
     },
-    [baseUrlHasTrailingSlash, getFirstApiKey],
+    [baseUrlHasTrailingSlash],
   );
 
   const fetchConfigDetailForEdit = useCallback(
@@ -346,6 +379,7 @@ export function useProviderConfig(options?: UseProviderConfigOptions): UseProvid
           send_back_thinking: cfg.send_back_thinking?.data as string | undefined,
           forward_end_user_id: cfg.forward_end_user_id?.data as string | undefined,
           end_user_id_salt: cfg.end_user_id_salt?.data as string | undefined,
+          session_id_header: cfg.session_id_header?.data as string | undefined,
           video_input_format: cfg.video_input_format?.data as string | undefined,
           video_fps:
             typeof cfg.video_fps?.data === 'number' ? (cfg.video_fps.data as number) : undefined,
@@ -418,6 +452,7 @@ export function useProviderConfig(options?: UseProviderConfigOptions): UseProvid
       setNewConfigSendBackThinking(preset.send_back_thinking || 'auto');
       setNewConfigVideoInputFormat(preset.video_input_format || 'video_url');
       setNewConfigMaxTokens(preset.max_tokens || '8192');
+      setNewConfigSessionIdHeader(preset.session_id_header || '');
       if (preset.provider === 'vertex') {
         setNewConfigAuthMode(preset.auth_mode || 'api_key');
         setNewConfigLocation(preset.location || 'global');
@@ -470,51 +505,22 @@ export function useProviderConfig(options?: UseProviderConfigOptions): UseProvid
     });
   }, [highLevelConfig, lowLevelConfig, allConfigs, modelSupportMap]);
 
-  // ---------- 实时拉取 CreateConfigDialog 中的 model 列表 ----------
+  // ---------- 实时经后端代理拉取 CreateConfigDialog 中的 model 列表 ----------
   useEffect(() => {
-    if (newConfigProvider === 'vertex') {
-      const hasApiKey = newConfigApiKeys.some((k) => k.trim());
-      const canProbe =
-        newConfigAuthMode === 'service_account'
-          ? Boolean(newConfigProject.trim() || newConfigServiceAccountJson.trim())
-          : hasApiKey;
-      if (!canProbe) {
-        setNewConfigFetchedModels([]);
-        return;
-      }
-      const timeout = window.setTimeout(async () => {
-        try {
-          setIsFetchingNewConfigModels(true);
-          const models = await providerConfigApi.fetchVertexModels({
-            auth_mode: newConfigAuthMode,
-            api_key: newConfigApiKeys,
-            project: newConfigProject.trim(),
-            location: newConfigLocation.trim() || 'global',
-            service_account_json: newConfigServiceAccountJson.trim(),
-            base_url: newConfigBaseUrl.trim(),
-          });
-          setNewConfigFetchedModels(models);
-        } catch (error) {
-          console.error('Failed to probe Vertex AI models:', error);
-          setNewConfigFetchedModels([]);
-        } finally {
-          setIsFetchingNewConfigModels(false);
-        }
-      }, 600);
-      return () => window.clearTimeout(timeout);
-    }
-    const timeout = window.setTimeout(() => {
-      fetchProviderModels(
-        newConfigProvider,
-        newConfigBaseUrl,
-        newConfigApiKeys,
-        setNewConfigFetchedModels,
-        setIsFetchingNewConfigModels,
-      );
-    }, 500);
-    return () => window.clearTimeout(timeout);
+    return probeProviderModels({
+      provider: newConfigProvider,
+      baseUrl: newConfigBaseUrl,
+      apiKeys: newConfigApiKeys,
+      authMode: newConfigAuthMode,
+      project: newConfigProject,
+      location: newConfigLocation,
+      serviceAccountJson: newConfigServiceAccountJson,
+      debounceMs: newConfigProvider === 'vertex' ? 600 : 500,
+      onSuccess: setNewConfigFetchedModels,
+      setLoading: setIsFetchingNewConfigModels,
+    });
   }, [
-    fetchProviderModels,
+    probeProviderModels,
     newConfigProvider,
     newConfigBaseUrl,
     newConfigApiKeys,
@@ -529,47 +535,21 @@ export function useProviderConfig(options?: UseProviderConfigOptions): UseProvid
       setEditConfigFetchedModels([]);
       return;
     }
-    if (editingConfigProvider === 'vertex') {
-      const mode = openaiConfigData.auth_mode || 'api_key';
-      const hasKey = (openaiConfigData.api_key || []).some((k) => k.trim());
-      if (mode === 'api_key' && !hasKey) {
-        setEditConfigFetchedModels([]);
-        return;
-      }
-      const timeout = window.setTimeout(async () => {
-        try {
-          setIsFetchingEditConfigModels(true);
-          const models = await providerConfigApi.fetchVertexModels({
-            auth_mode: mode,
-            api_key: openaiConfigData.api_key || [],
-            project: (openaiConfigData.project ?? '').trim(),
-            location: (openaiConfigData.location ?? '').trim() || 'global',
-            service_account_json: openaiConfigData.service_account_json ?? '',
-            base_url: openaiConfigData.base_url.trim(),
-            config_name: editingConfigName,
-          });
-          setEditConfigFetchedModels(models);
-        } catch (error) {
-          console.error('Failed to probe Vertex AI models:', error);
-          setEditConfigFetchedModels([]);
-        } finally {
-          setIsFetchingEditConfigModels(false);
-        }
-      }, 600);
-      return () => window.clearTimeout(timeout);
-    }
-    const timeout = window.setTimeout(() => {
-      fetchProviderModels(
-        editingConfigProvider,
-        openaiConfigData.base_url,
-        openaiConfigData.api_key || [],
-        setEditConfigFetchedModels,
-        setIsFetchingEditConfigModels,
-      );
-    }, 500);
-    return () => window.clearTimeout(timeout);
+    return probeProviderModels({
+      provider: editingConfigProvider,
+      baseUrl: openaiConfigData.base_url,
+      apiKeys: openaiConfigData.api_key || [],
+      authMode: openaiConfigData.auth_mode || 'api_key',
+      project: openaiConfigData.project ?? '',
+      location: openaiConfigData.location ?? '',
+      serviceAccountJson: openaiConfigData.service_account_json ?? '',
+      configName: editingConfigName,
+      debounceMs: editingConfigProvider === 'vertex' ? 600 : 500,
+      onSuccess: setEditConfigFetchedModels,
+      setLoading: setIsFetchingEditConfigModels,
+    });
   }, [
-    fetchProviderModels,
+    probeProviderModels,
     editingConfigProvider,
     editingConfigName,
     openaiConfigData?.base_url,
@@ -601,6 +581,9 @@ export function useProviderConfig(options?: UseProviderConfigOptions): UseProvid
         // 盐值允许为空串（无密钥摘要），所以不能用 `||` 兜底成默认值
         end_user_id_salt: {
           data: openaiConfigData.end_user_id_salt ?? '',
+        },
+        session_id_header: {
+          data: (openaiConfigData.session_id_header ?? '').trim(),
         },
       };
       // 按 provider 增删字段，避免 backend 报「未知字段」
@@ -682,6 +665,7 @@ export function useProviderConfig(options?: UseProviderConfigOptions): UseProvid
     setNewConfigSendBackThinking('auto');
     setNewConfigForwardEndUserId('off');
     setNewConfigEndUserIdSalt('');
+    setNewConfigSessionIdHeader('');
     setNewConfigVideoInputFormat('video_url');
     setNewConfigVideoFps(0);
     setNewConfigVideoPartExtra('');
@@ -728,6 +712,7 @@ export function useProviderConfig(options?: UseProviderConfigOptions): UseProvid
         max_concurrency: { data: newConfigMaxConcurrency },
         forward_end_user_id: { data: newConfigForwardEndUserId },
         end_user_id_salt: { data: newConfigEndUserIdSalt },
+        session_id_header: { data: newConfigSessionIdHeader.trim() },
       };
       if (newConfigProvider === 'anthropic') {
         configData.max_tokens = { data: newConfigMaxTokens };
@@ -775,6 +760,7 @@ export function useProviderConfig(options?: UseProviderConfigOptions): UseProvid
     newConfigSendBackThinking,
     newConfigForwardEndUserId,
     newConfigEndUserIdSalt,
+    newConfigSessionIdHeader,
     newConfigVideoInputFormat,
     newConfigVideoFps,
     newConfigVideoPartExtra,
@@ -962,6 +948,7 @@ export function useProviderConfig(options?: UseProviderConfigOptions): UseProvid
     newConfigSendBackThinking,
     newConfigForwardEndUserId,
     newConfigEndUserIdSalt,
+    newConfigSessionIdHeader,
     newConfigVideoInputFormat,
     newConfigVideoFps,
     newConfigVideoPartExtra,
@@ -1001,6 +988,7 @@ export function useProviderConfig(options?: UseProviderConfigOptions): UseProvid
     setNewConfigSendBackThinking,
     setNewConfigForwardEndUserId,
     setNewConfigEndUserIdSalt,
+    setNewConfigSessionIdHeader,
     setNewConfigVideoInputFormat,
     setNewConfigVideoFps,
     setNewConfigVideoPartExtra,

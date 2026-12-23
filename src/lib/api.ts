@@ -10,7 +10,6 @@ import {
   type EncryptedPayload,
 } from './authCrypto';
 import { BackendUnreachableError, isUnreachableResponse } from './backendReachability';
-import { stripGeminiBaseUrlSuffix } from './geminiBaseUrl';
 import { isEndpointNotFoundError, isMissingConfigItemError } from './pluginSource';
 // Demo 模式：<img src> 不走 fetch（mockServer 拦不到），故图片 URL 构造函数在 VITE_DEMO 下
 // 直接返回内置 SVG 占位图，避免一墙裂图。普通构建下分支为 dead code，import 会被 tree-shake。
@@ -1641,6 +1640,12 @@ export interface OpenAIConfigData {
    */
   end_user_id_salt?: string;
   /**
+   * 会话 ID 请求头名称（全 provider 共有）：
+   * 非空时每次 LLM 请求携带稳定会话 ID（如 `x-opencode-session`、`CommandCode-Session-Id`），
+   * 供上游按会话路由与命中前缀缓存；留空表示不发送。
+   */
+  session_id_header?: string;
+  /**
    * 视频输入格式。**仅 OpenAI 系列才有此字段**：
    * `file`（兼容 LiteLLM / Gemini 中转）/
    * `video_url`（适配 MiMo / 阿里百炼 / OpenRouter 等全模态模型，仅 chat_completions 生效）。
@@ -1810,18 +1815,20 @@ export interface ProviderPreset {
   max_tokens: string;
   auth_mode: string;
   location: string;
+  session_id_header?: string;
   key_prefix_hint: string;
   note: string;
   icon_model_hint: string;
 }
 
-export interface VertexModelsProbePayload {
-  auth_mode: string;
+export interface ProviderModelsProbePayload {
+  provider: string;
+  base_url?: string;
   api_key?: string[];
+  auth_mode?: string;
   project?: string;
   location?: string;
   service_account_json?: string;
-  base_url?: string;
   config_name?: string;
 }
 
@@ -1851,6 +1858,8 @@ export interface ProviderConfigOptions {
     send_back_thinking?: string[];
     /** 终端用户标识透传候选值（off / hashed / raw）。OpenAI / Anthropic / Gemini 均会返回。 */
     forward_end_user_id?: string[];
+    /** 会话 ID 请求头候选值（如 x-opencode-session / CommandCode-Session-Id）。 */
+    session_id_header?: string[];
     /** 视频输入格式候选值（file / video_url）。仅 OpenAI 系列会返回。 */
     video_input_format?: string[];
     /** 视频采样帧率候选值（如 [0, 0.5, 1, 2, 4]）。 */
@@ -1875,9 +1884,9 @@ export const providerConfigApi = {
   // 获取厂商与套餐声明式预设
   getPresets: () => api.get<{ presets: ProviderPreset[] }>('/api/provider_config/presets'),
 
-  // 经后端代理探测 Vertex AI 基础发布模型
-  fetchVertexModels: async (payload: VertexModelsProbePayload): Promise<string[]> => {
-    const res = await api.post<{ models: string[] }>('/api/provider_config/vertex/models', payload);
+  // 统一经后端代理探测可用模型（openai / anthropic / gemini / vertex），避开 CORS 与密钥直露
+  probeModels: async (payload: ProviderModelsProbePayload): Promise<string[]> => {
+    const res = await api.post<{ models: string[] }>('/api/provider_config/models', payload);
     return res.models || [];
   },
 
@@ -2000,60 +2009,6 @@ export const providerConfigApi = {
       msg: string;
       data: { task_level: string; config_name: string; provider: string };
     }>(`/api/provider_config/task_config/low`, { config_name: configName, provider }),
-
-  // 获取模型列表（OpenAI 兼容格式�?
-  fetchOpenAIModels: async (baseUrl: string, apiKey: string): Promise<string[]> => {
-    const url = baseUrl.endsWith('/') ? `${baseUrl}models` : `${baseUrl}/models`;
-    const response = await fetch(url, {
-      method: 'GET',
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        'Content-Type': 'application/json',
-      },
-    });
-    if (!response.ok) {
-      throw new Error(`Failed to fetch models: HTTP ${response.status}`);
-    }
-    const data = await response.json();
-    const models = (data.data || []) as Array<{ id?: string; name?: string }>;
-    return models.map((m) => m.id || m.name || '').filter(Boolean);
-  },
-
-  // 获取模型列表（Anthropic 格式�?
-  fetchAnthropicModels: async (baseUrl: string, apiKey: string): Promise<string[]> => {
-    const url = baseUrl.endsWith('/') ? `${baseUrl}models` : `${baseUrl}/models`;
-    const response = await fetch(url, {
-      method: 'GET',
-      headers: {
-        'x-api-key': apiKey,
-        'anthropic-version': '2023-06-01',
-        'Content-Type': 'application/json',
-      },
-    });
-    if (!response.ok) {
-      throw new Error(`Failed to fetch models: HTTP ${response.status}`);
-    }
-    const data = await response.json();
-    const models = (data.data || []) as Array<{ id?: string; name?: string }>;
-    return models.map((m) => m.id || m.name || '').filter(Boolean);
-  },
-
-  // 获取模型列表（Gemini 原生格式：GET {base}/v1beta/models?key=API_KEY）
-  fetchGeminiModels: async (baseUrl: string, apiKey: string): Promise<string[]> => {
-    const base = stripGeminiBaseUrlSuffix(baseUrl);
-    const url = `${base}/v1beta/models?key=${encodeURIComponent(apiKey)}&pageSize=200`;
-    const response = await fetch(url, {
-      method: 'GET',
-      headers: { 'Content-Type': 'application/json' },
-    });
-    if (!response.ok) {
-      throw new Error(`Failed to fetch models: HTTP ${response.status}`);
-    }
-    const data = await response.json();
-    const models = (data.models || []) as Array<{ name?: string }>;
-    // name 形如 "models/gemini-2.5-flash"，去掉前缀取模型 id
-    return models.map((m) => (m.name || '').replace(/^models\//, '')).filter(Boolean);
-  },
 };
 
 // ===================

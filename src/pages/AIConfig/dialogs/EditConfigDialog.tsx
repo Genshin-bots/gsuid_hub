@@ -10,6 +10,7 @@ import {
   Hash,
   Key,
   KeyRound,
+  Link2,
   Loader2,
   Network,
   Plug2,
@@ -43,7 +44,7 @@ import { getProviderLabel } from '@/lib/providerBrand';
 import { cn } from '@/lib/utils';
 import { passthroughRender } from '../shared/PassthroughOption';
 import { ServiceAccountJsonField } from '../shared/ServiceAccountJsonField';
-import { getModelCapabilities } from '../constants.tsx';
+import { DEFAULT_SESSION_ID_HEADER_OPTIONS, getModelCapabilities } from '../constants.tsx';
 import {
   getApiBaseUrlDescription,
   getModelEffortLabel,
@@ -182,6 +183,10 @@ export function EditConfigDialog({
     options?.forward_end_user_id && options.forward_end_user_id.length > 0
       ? options.forward_end_user_id
       : ['off', 'hashed', 'raw'];
+  const sessionIdHeaderOptions =
+    options?.session_id_header && options.session_id_header.length > 0
+      ? options.session_id_header
+      : DEFAULT_SESSION_ID_HEADER_OPTIONS;
   const rawVideoInputFormatOptions =
     options?.video_input_format && options.video_input_format.length > 0
       ? options.video_input_format
@@ -1028,6 +1033,27 @@ export function EditConfigDialog({
                         />
                       </ConfigRow>
                     )}
+
+                    <ConfigRow
+                      label={
+                        <LabelWithHelp
+                          icon={<Link2 className="w-3.5 h-3.5" />}
+                          label={t('aiConfig.serviceProvider.sessionIdHeader')}
+                          description={t('aiConfig.serviceProvider.sessionIdHeaderDesc')}
+                        />
+                      }
+                    >
+                      <InputWithDropdown
+                        value={data.session_id_header || ''}
+                        onChange={(val) => onChangeField('session_id_header', val)}
+                        options={sessionIdHeaderOptions}
+                        formatLabel={(raw) =>
+                          raw ? raw : t('aiConfig.serviceProvider.sessionIdHeaderOff')
+                        }
+                        placeholder={t('aiConfig.serviceProvider.sessionIdHeaderPlaceholder')}
+                        inputPlaceholder={t('aiConfig.serviceProvider.sessionIdHeaderPlaceholder')}
+                      />
+                    </ConfigRow>
                   </div>
                 )}
               </div>
