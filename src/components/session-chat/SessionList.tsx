@@ -70,6 +70,8 @@ interface SessionListProps {
   onKeywordChange: (value: string) => void;
   botKey: string;
   onBotChange: (value: string) => void;
+  /** 服务端聚合的全量 Bot 选项 */
+  botOptions?: { value: string; label: string }[];
   chatType: ChatType;
   onChatTypeChange: (value: ChatType) => void;
   /** 后面还有没有下一页，滚到底时去拉 */
@@ -101,6 +103,7 @@ export function SessionList({
   onKeywordChange,
   botKey,
   onBotChange,
+  botOptions: botOptionsProp,
   chatType,
   onChatTypeChange,
   hasMore = false,
@@ -130,9 +133,12 @@ export function SessionList({
     [t],
   );
 
-  // Bot 列表直接从会话里聚合：只列出发过消息的号，冷启动时也不会空
+  // Bot 选项：优先用服务端给的全量列表，再用已加载会话补漏
   const botOptions = useMemo(() => {
     const map = new Map<string, string>();
+    for (const item of botOptionsProp ?? []) {
+      if (item.value && !map.has(item.value)) map.set(item.value, item.label);
+    }
     for (const item of [...sessions, ...virtualSessions]) {
       const key = botKeyOf(item);
       if (!map.has(key)) {
@@ -140,7 +146,7 @@ export function SessionList({
       }
     }
     return Array.from(map, ([value, label]) => ({ value, label }));
-  }, [sessions, virtualSessions, t]);
+  }, [botOptionsProp, sessions, virtualSessions, t]);
 
   // 当前选中的 Bot 被删干净了就退回「全部」，否则列表会一直空着
   useEffect(() => {
@@ -181,11 +187,15 @@ export function SessionList({
     );
   });
 
-  // 有筛选（搜索 / Bot / 群私聊 / 虚拟）时只能数已经加载的；没筛选就报服务端的总数 + 虚拟会话数
-  const filtered = Boolean(keyword.trim()) || botKey !== 'all' || chatType !== 'all';
-  const shownCount = filtered
-    ? visible.length
-    : Math.max((total ?? 0) + virtualSessions.length, visible.length);
+  const searching = Boolean(keyword.trim());
+  const matchingVirtualCount =
+    chatType === 'all'
+      ? virtualSessions.filter((item) => botKey === 'all' || botKeyOf(item) === botKey).length
+      : 0;
+  const shownCount =
+    !searching && chatType !== 'virtual'
+      ? Math.max((total ?? 0) + matchingVirtualCount, visible.length)
+      : visible.length;
 
   return (
     <div className="flex h-full min-h-0 w-full shrink-0 flex-col border-r border-border/60 sm:w-72">

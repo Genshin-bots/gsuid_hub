@@ -1,10 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import {
   VIRTUAL_SESSION_PREFIX,
+  botKeyOf,
   chatBlocksToMsgSegs,
   conversationToSessionItem,
+  hasRepeatableContent,
   isVirtualSessionId,
   liveChatMessageToChatMsg,
+  parseSessionId,
+  type ChatMsg,
 } from './index';
 import type { ChatMessage, Conversation, LiveChatIdentity } from '@/lib/liveChat';
 
@@ -162,5 +166,68 @@ describe('virtual session bridge', () => {
     expect(botMsg.user_avatar).toBe('/api/persona/%E6%97%A9%E6%9F%9A/avatar');
     expect(botMsg.sender.nickname).toBe('早柚');
     expect(botMsg.sender.avatar).toBe('/api/persona/%E6%97%A9%E6%9F%9A/avatar');
+  });
+
+  it('parses session_id consistently with botKeyOf and detects repeatable content', () => {
+    const parsed = parseSessionId('ws_a:onebot:100000001:group:group_1');
+    expect(parsed).toEqual({
+      wsBotId: 'ws_a',
+      botId: 'onebot',
+      botSelfId: '100000001',
+      type: 'group',
+      targetId: 'group_1',
+      botKey: 'ws_a:100000001',
+    });
+    expect(parseSessionId('ws_a:onebot:100000001:invalid:1')).toBeNull();
+    expect(parseSessionId('broken')).toBeNull();
+
+    const sessionItem = conversationToSessionItem(
+      {
+        id: 'group:web_group_01',
+        type: 'group',
+        targetId: 'web_group_01',
+        name: 'Test Group',
+        updatedAt: 1_700_000_000_000,
+        messages: [],
+      },
+      mockIdentity,
+    );
+    expect(botKeyOf(sessionItem)).toBe('webconsole_livechat:gscore_bot');
+
+    const baseMsg: ChatMsg = {
+      key: 'c1',
+      role: 'user',
+      self: false,
+      user_id: '100000002',
+      timestamp: 1_700_000_000,
+      content: '',
+      segments: [],
+      sender: {},
+    };
+    expect(
+      hasRepeatableContent({
+        ...baseMsg,
+        segments: [{ type: 'image', url: '/api/history/resource/img_abc' }],
+      }),
+    ).toBe(true);
+    expect(
+      hasRepeatableContent({
+        ...baseMsg,
+        segments: [{ type: 'markdown', content: '**hello**' }],
+      }),
+    ).toBe(true);
+    expect(
+      hasRepeatableContent({
+        ...baseMsg,
+        segments: [{ type: 'image', url: '', error: 'expired' }],
+        content: '[图片]',
+      }),
+    ).toBe(false);
+    expect(
+      hasRepeatableContent({
+        ...baseMsg,
+        segments: [{ type: 'at', qq: '100000001' }],
+      }),
+    ).toBe(false);
   });
 });

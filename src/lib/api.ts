@@ -5256,6 +5256,11 @@ export const historyApi = {
 // 附带置顶 / 备注 / 拉黑等面板状态。类型定义在 @/lib/sessionChat。
 // ===================
 
+export interface SessionBotOption {
+  value: string;
+  label: string;
+}
+
 export interface SessionChatListData {
   sessions: SessionItem[];
   count: number;
@@ -5265,6 +5270,8 @@ export interface SessionChatListData {
   has_more?: boolean;
   /** 下一页游标，空串表示到底了 */
   next_cursor?: string;
+  /** 全量 Bot 选项，首屏用于下拉 */
+  bots?: SessionBotOption[];
 }
 
 export interface SessionChatMessagesData {
@@ -5301,11 +5308,22 @@ export interface SessionChatCacheConfig {
 }
 
 export const sessionChatApi = {
-  /** 会话列表分页：cursor 传上一页的 next_cursor，响应里的 has_more 决定要不要再拉 */
-  getSessions: (limit = 30, cursor = '') =>
-    api.get<SessionChatListData>(
-      `/api/history/chat/sessions?limit=${limit}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`,
-    ),
+  /**
+   * 会话列表分页：cursor 传上一页的 next_cursor，响应里的 has_more 决定要不要再拉。
+   * bot 传 `{WS_BOT_ID}:{bot_self_id}`（兼容仅传 Bot 号），type 传 group/private。
+   * 过滤在排序分页之前生效，bots 仅在首页返回。
+   */
+  getSessions: (
+    limit = 30,
+    cursor = '',
+    filters?: { bot?: string; type?: 'group' | 'private' },
+  ) => {
+    const params = [`limit=${limit}`];
+    if (cursor) params.push(`cursor=${encodeURIComponent(cursor)}`);
+    if (filters?.bot) params.push(`bot=${encodeURIComponent(filters.bot)}`);
+    if (filters?.type) params.push(`type=${encodeURIComponent(filters.type)}`);
+    return api.get<SessionChatListData>(`/api/history/chat/sessions?${params.join('&')}`);
+  },
 
   /** 只取指定的几个会话（不分页）：新会话第一次说话时插进列表用，不重拉已翻的页 */
   getSessionsByIds: (ids: string[]) =>
@@ -5369,6 +5387,22 @@ export const sessionChatApi = {
       form,
     );
   },
+
+  /** 按原消息定位符由服务端重发文字、Markdown 与图片 */
+  repeat: (
+    sessionId: string,
+    payload: {
+      key?: string;
+      msg_id?: string;
+      timestamp?: number;
+      role?: string;
+      content?: string;
+    },
+  ) =>
+    api.post<SessionChatSendData>(
+      `/api/history/chat/${encodeURIComponent(sessionId)}/repeat`,
+      payload,
+    ),
 
   updatePrefs: (
     sessionId: string,
