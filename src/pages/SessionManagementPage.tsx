@@ -222,6 +222,8 @@ export default function SessionManagementPage() {
   const [activeId, setActiveId] = useState('');
   // Bot 与群/私聊/虚拟分组：只影响列表的可见范围，会话本身不区分
   const [botKey, setBotKey] = useState('all');
+  // 服务端聚合的全量 Bot 选项
+  const [botOptions, setBotOptions] = useState<{ value: string; label: string }[]>([]);
   const [chatType, setChatType] = useState<ChatType>('all');
 
   const [messages, setMessages] = useState<ChatMsg[]>([]);
@@ -317,6 +319,16 @@ export default function SessionManagementPage() {
   messagesRef.current = messages;
   // 列表下一页的游标，空串表示到底；刷新时清空
   const sessionsCursorRef = useRef('');
+  // 上一次加载用的过滤条件（Bot + 群/私聊）
+  const sessionsFilterRef = useRef('all|all');
+  // 列表请求序号：快速切换 Bot 时丢弃过期响应
+  const sessionsReqSeqRef = useRef(0);
+  // 当前过滤条件给加载 / WS 回调用：
+  const filterRef = useRef<{ botKey: string; chatType: ChatType }>({
+    botKey: 'all',
+    chatType: 'all',
+  });
+  filterRef.current = { botKey, chatType };
   // 正在为「列表里还没有的会话」补数据的，别同一条帧来两次就查两次
   const pendingSessionRef = useRef<Set<string>>(new Set());
   // 往上翻的请求在飞的时候别再发一次，滚动事件触发得太密
@@ -755,13 +767,41 @@ export default function SessionManagementPage() {
   // 真实会话列表与消息加载
   // =========================================================================
   const loadSessions = useCallback(
-    async (append = false, size = SESSION_PAGE_SIZE) => {
+    async (
+      append = false,
+      size = SESSION_PAGE_SIZE,
+      scope?: { botKey: string; chatType: ChatType },
+    ) => {
+      const seq = ++sessionsReqSeqRef.current;
+      const { botKey: scopeBotKey, chatType: scopeChatType } = scope ?? filterRef.current;
+      // 虚拟会话视图只读本地会话，不拉真实会话
+      if (scopeChatType === 'virtual') {
+        sessionsFilterRef.current = `|${scopeChatType}`;
+        setSessionsLoading(false);
+        setSessionsLoadingMore(false);
+        return [];
+      }
+      const filterKey = `${scopeBotKey}|${scopeChatType}`;
+      const filterChanged = sessionsFilterRef.current !== filterKey;
       if (append) setSessionsLoadingMore(true);
-      else setSessionsLoading(true);
+      else {
+        setSessionsLoading(true);
+        if (filterChanged) setSessionsTotal(0);
+      }
       try {
         const cursor = append ? sessionsCursorRef.current : '';
-        const data = await sessionChatApi.getSessions(size, cursor);
+        const data = await sessionChatApi.getSessions(size, cursor, {
+          bot: scopeBotKey !== 'all' ? scopeBotKey : undefined,
+          type:
+            scopeChatType === 'group' || scopeChatType === 'private'
+              ? scopeChatType
+              : undefined,
+        });
+        // 期间又切了筛选 / 刷新过，这份响应已经过期
+        if (seq !== sessionsReqSeqRef.current) return [];
         const list = data.sessions ?? [];
+        if (!append && data.bots) setBotOptions(data.bots);
+        sessionsFilterRef.current = filterKey;
         sessionsCursorRef.current = data.next_cursor ?? '';
         setSessionsHasMore(Boolean(data.has_more));
         if (!append) setSessionsTotal(Number(data.total ?? list.length));
@@ -770,20 +810,33 @@ export default function SessionManagementPage() {
             const seen = new Set(prev.map((item) => item.session_id));
             return [...prev, ...list.filter((item) => !seen.has(item.session_id))];
           }
-          const keep = prev.find((item) => item.session_id === activeIdRef.current);
+          const keep = filterChanged
+            ? undefined
+            : prev.find((item) => item.session_id === activeIdRef.current);
           if (!keep || list.some((item) => item.session_id === keep.session_id)) return list;
           const merged = [...list];
           const at = merged.findIndex((item) => sortSessions(keep, item) < 0);
           merged.splice(at < 0 ? merged.length : at, 0, keep);
           return merged;
         });
+        if (filterChanged && !append) {
+          // 切换筛选后：当前会话还在新列表里就保留，否则桌面端选第一条、移动端回列表屏
+          setActiveId((prev) => {
+            if (prev && list.some((item) => item.session_id === prev)) return prev;
+            return window.matchMedia('(min-width: 640px)').matches ? (list[0]?.session_id ?? '') : '';
+          });
+        }
         return list;
       } catch (error) {
-        toast.error(getApiErrorMessage(error, t('sessionManagement.loadFailed')));
+        if (seq === sessionsReqSeqRef.current) {
+          toast.error(getApiErrorMessage(error, t('sessionManagement.loadFailed')));
+        }
         return [];
       } finally {
-        setSessionsLoading(false);
-        setSessionsLoadingMore(false);
+        if (seq === sessionsReqSeqRef.current) {
+          setSessionsLoading(false);
+          setSessionsLoadingMore(false);
+        }
       }
     },
     [t],
@@ -795,11 +848,11 @@ export default function SessionManagementPage() {
   }, [sessionsHasMore, sessionsLoading, sessionsLoadingMore, keyword, loadSessions]);
 
   useEffect(() => {
-    void loadSessions().then((list) => {
+    void loadSessions(false, SESSION_PAGE_SIZE, { botKey, chatType }).then((list) => {
       const wide = window.matchMedia('(min-width: 640px)').matches;
       if (list.length > 0 && wide) setActiveId((prev) => prev || list[0].session_id);
     });
-  }, [loadSessions]);
+  }, [loadSessions, botKey, chatType]);
 
   // 消息：首屏只拿最新一页（仅针对真实会话）
   const loadMessages = useCallback(
@@ -985,6 +1038,18 @@ export default function SessionManagementPage() {
 
         if (frame.type === 'message') {
           const incoming = frame.message;
+          // 选了 Bot / 群私聊后，其他范围的实时帧直接忽略
+          const scope = filterRef.current;
+          if (scope.botKey !== 'all' || scope.chatType !== 'all') {
+            if (scope.chatType === 'virtual') return;
+            const parts = frame.session_id.split(':');
+            const frameBotKey = parts[2] ?? '';
+            const frameType = parts[3] === 'group' ? 'group' : 'private';
+            const inScope =
+              (scope.botKey === 'all' || frameBotKey === scope.botKey) &&
+              (scope.chatType === 'all' || scope.chatType === frameType);
+            if (!inScope) return;
+          }
           if (
             !sessionsRef.current.some((item) => item.session_id === frame.session_id) &&
             !pendingSessionRef.current.has(frame.session_id)
@@ -999,11 +1064,21 @@ export default function SessionManagementPage() {
                   void loadSessions();
                   return;
                 }
+                // 请求期间又切了筛选：不在当前范围就别塞进列表
+                const currentScope = filterRef.current;
+                const itemType = item.type === 'group' ? 'group' : 'private';
+                const inScope =
+                  currentScope.chatType !== 'virtual' &&
+                  (currentScope.botKey === 'all' || botKeyOf(item) === currentScope.botKey) &&
+                  (currentScope.chatType === 'all' || currentScope.chatType === itemType);
+                if (!inScope) return;
+                if (sessionsRef.current.some((row) => row.session_id === item.session_id)) return;
                 setSessions((prev) =>
                   prev.some((row) => row.session_id === item.session_id)
                     ? prev
                     : [...prev, item].sort(sortSessions),
                 );
+                setSessionsTotal((prev) => prev + 1);
               })
               .catch(() => {})
               .finally(() => pendingSessionRef.current.delete(newId));
@@ -1572,6 +1647,7 @@ export default function SessionManagementPage() {
             onKeywordChange={setKeyword}
             botKey={botKey}
             onBotChange={setBotKey}
+            botOptions={botOptions}
             chatType={chatType}
             onChatTypeChange={setChatType}
             hasMore={sessionsHasMore}

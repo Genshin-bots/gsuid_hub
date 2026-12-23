@@ -431,9 +431,9 @@ export interface SendPayload {
   files?: File[];
 }
 
-/** Bot 的唯一键：一个适配器下可能挂多个号，WS_BOT_ID 也要算进去 */
+/** Bot 的唯一键：按 Bot 号归属 */
 export function botKeyOf(session: SessionItem): string {
-  return `${session.WS_BOT_ID ?? ''}:${session.bot_self_id ?? ''}`;
+  return session.bot_self_id || session.bot_id || '';
 }
 
 /** 群身份 → i18n key。认不出就原样显示 role 原文 */
