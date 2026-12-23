@@ -188,10 +188,13 @@ export function SessionList({
   });
 
   const searching = Boolean(keyword.trim());
-  const virtualExtra = chatType === 'all' && botKey === 'all' ? virtualSessions.length : 0;
+  const matchingVirtualCount =
+    chatType === 'all'
+      ? virtualSessions.filter((item) => botKey === 'all' || botKeyOf(item) === botKey).length
+      : 0;
   const shownCount =
     !searching && chatType !== 'virtual'
-      ? Math.max((total ?? 0) + virtualExtra, visible.length)
+      ? Math.max((total ?? 0) + matchingVirtualCount, visible.length)
       : visible.length;
 
   return (

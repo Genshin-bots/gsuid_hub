@@ -426,16 +426,41 @@ export interface SendPayload {
   at?: string;
   reply?: string;
   images?: File[];
-  /** 图片地址，复读原消息时直接带上 */
-  imageSrcs?: string[];
   records?: File[];
   videos?: File[];
   files?: File[];
 }
 
-/** Bot 的唯一键：按 Bot 号归属 */
+export interface ParsedSessionId {
+  wsBotId: string;
+  botId: string;
+  botSelfId: string;
+  type: 'group' | 'private';
+  targetId: string;
+  botKey: string;
+}
+
+/** 解析 `{WS_BOT_ID}:{bot_id}:{bot_self_id}:{group|private}:{target_id}`。 */
+export function parseSessionId(sessionId: string): ParsedSessionId | null {
+  const parts = sessionId.split(':');
+  if (parts.length < 5) return null;
+  const [wsBotId, botId, botSelfId, rawType, ...rest] = parts;
+  const targetId = rest.join(':');
+  if (!wsBotId || !botId || !botSelfId || !targetId) return null;
+  if (rawType !== 'group' && rawType !== 'private') return null;
+  return {
+    wsBotId,
+    botId,
+    botSelfId,
+    type: rawType,
+    targetId,
+    botKey: `${wsBotId}:${botSelfId}`,
+  };
+}
+
+/** Bot 的唯一键：一个适配器下可能挂多个号，WS_BOT_ID 也要算进去 */
 export function botKeyOf(session: SessionItem): string {
-  return session.bot_self_id || session.bot_id || '';
+  return `${session.WS_BOT_ID ?? ''}:${session.bot_self_id ?? ''}`;
 }
 
 /** 群身份 → i18n key。认不出就原样显示 role 原文 */
@@ -668,29 +693,16 @@ export function messageToText(msg: ChatMsg): string {
   return out.trim();
 }
 
-/** 复读用图片地址：取图片段的展示地址，转成后端 / 虚拟会话可回传的形态 */
-export function messageRepeatImages(msg: ChatMsg): string[] {
-  const out: string[] = [];
-  for (const seg of msg.segments ?? []) {
-    if (seg.type !== 'image') continue;
-    const raw = (seg.url ?? '').trim();
-    if (!raw) continue;
-    if (raw.startsWith('link://')) out.push(raw.slice('link://'.length));
-    else if (/^(https?:\/\/|data:image\/)/i.test(raw)) out.push(raw);
-  }
-  return out;
-}
-
-/** 复读用文本：只取正文段（文本 / markdown），没有正文返回空串 */
-export function messageRepeatText(msg: ChatMsg): string {
-  let out = '';
-  for (const seg of msg.segments ?? []) {
-    if (seg.type === 'text') out += seg.text ?? '';
-    else if (seg.type === 'markdown') out += seg.content ?? '';
-  }
-  const body = out.trim();
-  if (body || (msg.segments ?? []).length > 0) return body;
-  return (msg.content ?? '').trim();
+/** 消息是否含服务端可复读内容（文字 / markdown / 有地址的图片）。 */
+export function hasRepeatableContent(msg: ChatMsg): boolean {
+  const segments = msg.segments ?? [];
+  if (segments.length === 0) return Boolean((msg.content ?? '').trim());
+  return segments.some(
+    (seg) =>
+      (seg.type === 'text' && Boolean((seg.text ?? '').trim())) ||
+      (seg.type === 'markdown' && Boolean((seg.content ?? '').trim())) ||
+      (seg.type === 'image' && Boolean((seg.url ?? '').trim())),
+  );
 }
 
 /** 资源地址：直链原样用，`/api/...` 在自定义后端时补 host（实现见 `lib/api`） */

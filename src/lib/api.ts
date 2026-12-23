@@ -5310,7 +5310,8 @@ export interface SessionChatCacheConfig {
 export const sessionChatApi = {
   /**
    * 会话列表分页：cursor 传上一页的 next_cursor，响应里的 has_more 决定要不要再拉。
-   * bot / type 是服务端过滤条件（在排序分页之前生效），切换后直接拿该范围的第一页。
+   * bot 传 `{WS_BOT_ID}:{bot_self_id}`（兼容仅传 Bot 号），type 传 group/private。
+   * 过滤在排序分页之前生效，bots 仅在首页返回。
    */
   getSessions: (
     limit = 30,
@@ -5372,9 +5373,6 @@ export const sessionChatApi = {
     payload.images?.forEach((file) => {
       form.append('images', file);
     });
-    payload.imageSrcs?.forEach((src) => {
-      form.append('image_srcs', src);
-    });
     payload.records?.forEach((file) => {
       form.append('records', file);
     });
@@ -5389,6 +5387,22 @@ export const sessionChatApi = {
       form,
     );
   },
+
+  /** 按原消息定位符由服务端重发文字、Markdown 与图片 */
+  repeat: (
+    sessionId: string,
+    payload: {
+      key?: string;
+      msg_id?: string;
+      timestamp?: number;
+      role?: string;
+      content?: string;
+    },
+  ) =>
+    api.post<SessionChatSendData>(
+      `/api/history/chat/${encodeURIComponent(sessionId)}/repeat`,
+      payload,
+    ),
 
   updatePrefs: (
     sessionId: string,

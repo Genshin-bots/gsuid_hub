@@ -82,12 +82,12 @@ import {
   conversationToSessionItem,
   formatClock,
   formatDay,
+  hasRepeatableContent,
   isVirtualSessionId,
   liveChatMessageToChatMsg,
-  messageRepeatImages,
-  messageRepeatText,
   messageToText,
   needDayDivider,
+  parseSessionId,
   SessionChatWs,
   VIRTUAL_SESSION_PREFIX,
   type BtnItem,
@@ -357,6 +357,8 @@ export default function SessionManagementPage() {
       }),
     [conversations, identity, virtualMeta, personaNameSet, personaAvatarMap],
   );
+  const virtualSessionsRef = useRef<SessionItem[]>([]);
+  virtualSessionsRef.current = virtualSessions;
 
   const activeSession = useMemo(
     () =>
@@ -776,20 +778,17 @@ export default function SessionManagementPage() {
     ) => {
       const seq = ++sessionsReqSeqRef.current;
       const { botKey: scopeBotKey, chatType: scopeChatType } = scope ?? filterRef.current;
+      const filterKey = `${scopeBotKey}|${scopeChatType}`;
       // 虚拟会话视图只读本地会话，不拉真实会话
       if (scopeChatType === 'virtual') {
-        sessionsFilterRef.current = `|${scopeChatType}`;
+        sessionsFilterRef.current = filterKey;
         setSessionsLoading(false);
         setSessionsLoadingMore(false);
         return [];
       }
-      const filterKey = `${scopeBotKey}|${scopeChatType}`;
       const filterChanged = sessionsFilterRef.current !== filterKey;
       if (append) setSessionsLoadingMore(true);
-      else {
-        setSessionsLoading(true);
-        if (filterChanged) setSessionsTotal(0);
-      }
+      else setSessionsLoading(true);
       try {
         const cursor = append ? sessionsCursorRef.current : '';
         const data = await sessionChatApi.getSessions(size, cursor, {
@@ -800,7 +799,7 @@ export default function SessionManagementPage() {
         // 期间又切了筛选 / 刷新过，这份响应已经过期
         if (seq !== sessionsReqSeqRef.current) return [];
         const list = data.sessions ?? [];
-        if (!append && data.bots) setBotOptions(data.bots);
+        if (!append && !cursor && Array.isArray(data.bots)) setBotOptions(data.bots);
         sessionsFilterRef.current = filterKey;
         sessionsCursorRef.current = data.next_cursor ?? '';
         setSessionsHasMore(Boolean(data.has_more));
@@ -820,9 +819,18 @@ export default function SessionManagementPage() {
           return merged;
         });
         if (filterChanged && !append) {
-          // 切换筛选后：当前会话还在新列表里就保留，否则桌面端选第一条、移动端回列表屏
+          // 切换筛选后：当前可见的虚拟会话或新列表内会话保留，否则桌面端选第一条、移动端回列表屏
           setActiveId((prev) => {
-            if (prev && list.some((item) => item.session_id === prev)) return prev;
+            if (prev) {
+              const keepVirtual =
+                isVirtualSessionId(prev) &&
+                scopeChatType === 'all' &&
+                (scopeBotKey === 'all' ||
+                  virtualSessionsRef.current.some(
+                    (item) => item.session_id === prev && botKeyOf(item) === scopeBotKey,
+                  ));
+              if (keepVirtual || list.some((item) => item.session_id === prev)) return prev;
+            }
             return window.matchMedia('(min-width: 640px)').matches
               ? (list[0]?.session_id ?? '')
               : '';
@@ -1044,12 +1052,11 @@ export default function SessionManagementPage() {
           const scope = filterRef.current;
           if (scope.botKey !== 'all' || scope.chatType !== 'all') {
             if (scope.chatType === 'virtual') return;
-            const parts = frame.session_id.split(':');
-            const frameBotKey = parts[2] ?? '';
-            const frameType = parts[3] === 'group' ? 'group' : 'private';
+            const parsed = parseSessionId(frame.session_id);
             const inScope =
-              (scope.botKey === 'all' || frameBotKey === scope.botKey) &&
-              (scope.chatType === 'all' || scope.chatType === frameType);
+              parsed !== null &&
+              (scope.botKey === 'all' || parsed.botKey === scope.botKey) &&
+              (scope.chatType === 'all' || scope.chatType === parsed.type);
             if (!inScope) return;
           }
           if (
@@ -1074,13 +1081,11 @@ export default function SessionManagementPage() {
                   (currentScope.botKey === 'all' || botKeyOf(item) === currentScope.botKey) &&
                   (currentScope.chatType === 'all' || currentScope.chatType === itemType);
                 if (!inScope) return;
-                if (sessionsRef.current.some((row) => row.session_id === item.session_id)) return;
                 setSessions((prev) =>
                   prev.some((row) => row.session_id === item.session_id)
                     ? prev
                     : [...prev, item].sort(sortSessions),
                 );
-                setSessionsTotal((prev) => prev + 1);
               })
               .catch(() => {})
               .finally(() => pendingSessionRef.current.delete(newId));
@@ -1379,13 +1384,26 @@ export default function SessionManagementPage() {
 
   const handleRepeatMessage = async (msg: ChatMsg) => {
     if (!activeId || sending) return;
-    const text = messageRepeatText(msg);
-    const imageSrcs = messageRepeatImages(msg);
-    if (!text && imageSrcs.length === 0) {
+    if (!hasRepeatableContent(msg)) {
       toast.info(t('sessionManagement.nothingToRepeat'));
       return;
     }
-    await handleSend({ mode: 'plain', text, ...(imageSrcs.length ? { imageSrcs } : {}) });
+    setSending(true);
+    try {
+      await sessionChatApi.repeat(activeId, {
+        key: msg.key || '',
+        msg_id: msg.msg_id || '',
+        timestamp: msg.timestamp || 0,
+        role: msg.role || '',
+        content: msg.content || '',
+      });
+      toast.success(t('sessionManagement.sendSuccess'));
+      if (wsState !== 'open') await loadMessages(activeId);
+    } catch (error) {
+      setSendError(getApiErrorMessage(error, t('sessionManagement.sendFailed')));
+    } finally {
+      setSending(false);
+    }
   };
 
   const handleVirtualRetry = useCallback(
