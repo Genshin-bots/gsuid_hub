@@ -16,6 +16,9 @@ import { ChipGroup } from '@/components/ui/MultiSelectChipGroup';
 import { DynamicConfigPanel, type ConfigValue } from '@/components/config';
 import anysearchIcon from '@/assets/search-providers/anysearch.ico';
 import keenableIcon from '@/assets/search-providers/keenable.ico';
+import parallelIcon from '@/assets/search-providers/parallel.ico';
+import specstreamIcon from '@/assets/search-providers/specstream.ico';
+import tinyfishIcon from '@/assets/search-providers/tinyfish.ico';
 import { pageStackClass } from '@/components/layout/PinnedPage';
 import type { LocalFrameworkConfig } from '../types';
 import {
@@ -59,6 +62,9 @@ function getFetchProviderIcon(provider: string) {
   if (key === 'exa') return <Exa width={14} height={14} variant="default" />;
   if (key === 'anysearch') return <FaviconIcon src={anysearchIcon} alt="AnySearch" />;
   if (key === 'keenable') return <FaviconIcon src={keenableIcon} alt="Keenable" />;
+  if (key === 'parallel') return <FaviconIcon src={parallelIcon} alt="Parallel" />;
+  if (key === 'specstream') return <FaviconIcon src={specstreamIcon} alt="SpecStream" />;
+  if (key === 'tinyfish') return <FaviconIcon src={tinyfishIcon} alt="TinyFish" />;
   if (key === 'local') return <HardDrive className="w-3.5 h-3.5" />;
   return <Globe className="w-3.5 h-3.5" />;
 }
@@ -75,7 +81,17 @@ const STRATEGY_ICONS: Record<string, ReactNode> = {
 export function WebFetchSection({
   t,
   webfetchProvider,
-  webfetchProviderOptions = ['Jina', 'DeepSeek', 'Exa', 'AnySearch', 'local'],
+  webfetchProviderOptions = [
+    'Jina',
+    'DeepSeek',
+    'Exa',
+    'AnySearch',
+    'local',
+    'Keenable',
+    'Parallel',
+    'SpecStream',
+    'TinyFish',
+  ],
   providerDesc,
   webfetchLbStrategy,
   webfetchLbStrategyOptions = ['none', 'error_switch', 'auto_balance'],
@@ -93,6 +109,10 @@ export function WebFetchSection({
     DeepSeek: t('aiConfig.webFetch.providerDeepSeek'),
     Exa: t('aiConfig.webFetch.providerExa'),
     AnySearch: t('aiConfig.webFetch.providerAnySearch'),
+    Keenable: t('aiConfig.webFetch.providerKeenable'),
+    Parallel: t('aiConfig.webFetch.providerParallel'),
+    SpecStream: t('aiConfig.webFetch.providerSpecStream'),
+    TinyFish: t('aiConfig.webFetch.providerTinyFish'),
   };
 
   const providerHints: Record<string, string> = {
@@ -101,6 +121,10 @@ export function WebFetchSection({
     deepseek: t('aiConfig.webFetch.deepseekHint'),
     exa: t('aiConfig.webFetch.exaHint'),
     anysearch: t('aiConfig.webFetch.anysearchHint'),
+    keenable: t('aiConfig.webFetch.keenableHint'),
+    parallel: t('aiConfig.webFetch.parallelHint'),
+    specstream: t('aiConfig.webFetch.specstreamHint'),
+    tinyfish: t('aiConfig.webFetch.tinyfishHint'),
   };
 
   const strategyLabels: Record<string, string> = {
@@ -140,6 +164,10 @@ export function WebFetchSection({
     if (k === 'deepseek') return providerLabels.DeepSeek || p;
     if (k === 'exa') return providerLabels.Exa || p;
     if (k === 'anysearch') return providerLabels.AnySearch || p;
+    if (k === 'keenable') return providerLabels.Keenable || p;
+    if (k === 'parallel') return providerLabels.Parallel || p;
+    if (k === 'specstream') return providerLabels.SpecStream || p;
+    if (k === 'tinyfish') return providerLabels.TinyFish || p;
     if (k === 'local') return providerLabels.local || p;
     return p;
   };
@@ -149,6 +177,10 @@ export function WebFetchSection({
     deepseek: 'aiConfig.webFetch.deepseekConfigNotLoaded',
     exa: 'aiConfig.webFetch.exaConfigNotLoaded',
     anysearch: 'aiConfig.webFetch.anysearchConfigNotLoaded',
+    keenable: 'aiConfig.webFetch.keenableConfigNotLoaded',
+    parallel: 'aiConfig.webFetch.parallelNoConfigNeeded',
+    specstream: 'aiConfig.webFetch.specstreamConfigNotLoaded',
+    tinyfish: 'aiConfig.webFetch.tinyfishConfigNotLoaded',
     local: 'aiConfig.webFetch.configNotLoaded',
   };
 

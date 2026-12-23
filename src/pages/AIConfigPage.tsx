@@ -352,6 +352,10 @@ export default function AIConfigPage() {
     'Exa',
     'AnySearch',
     'local',
+    'Keenable',
+    'Parallel',
+    'SpecStream',
+    'TinyFish',
   ]) as string[];
   const webfetchLbStrategyOptions = (aiConfig?.config.webfetch_lb_strategy?.options || [
     'none',

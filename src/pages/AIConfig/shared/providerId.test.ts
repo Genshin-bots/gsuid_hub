@@ -24,6 +24,7 @@ describe('resolveProviderFrameworkConfig', () => {
     'GsCore AI AnySearch搜索配置': makeCfg('AnySearch搜索配置'),
     'GsCore AI Firecrawl搜索配置': makeCfg('Firecrawl搜索配置'),
     'GsCore AI SpecStream搜索配置': makeCfg(' SpecStream搜索配置', 'GsCore AI SpecStream搜索配置'),
+    'GsCore AI TinyFish搜索配置': makeCfg('TinyFish搜索配置'),
     'GsCore AI Keenable搜索抓取配置': makeCfg('Keenable搜索抓取配置'),
     'GsCore AI Jina搜索抓取配置': makeCfg('Jina搜索抓取配置'),
     'GsCore AI DeepSeek搜索抓取配置': makeCfg('DeepSeek搜索抓取配置'),
@@ -46,6 +47,13 @@ describe('resolveProviderFrameworkConfig', () => {
     expect(resolveProviderFrameworkConfig(configs, 'SpecStream', 'search')?.full_name).toBe(
       'GsCore AI SpecStream搜索配置',
     );
+    expect(resolveProviderFrameworkConfig(configs, 'SpecStream', 'fetch')?.full_name).toBe(
+      'GsCore AI SpecStream搜索配置',
+    );
+    expect(resolveProviderFrameworkConfig(configs, 'TinyFish', 'fetch')?.name).toBe(
+      'TinyFish搜索配置',
+    );
+    expect(resolveProviderFrameworkConfig(configs, 'Parallel', 'fetch')).toBeUndefined();
     expect(resolveProviderFrameworkConfig(configs, 'Jina', 'search')?.name).toBe(
       'Jina搜索抓取配置',
     );
