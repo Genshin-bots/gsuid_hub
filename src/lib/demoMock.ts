@@ -3810,11 +3810,28 @@ export const generateBatchPushTargets = (params?: URLSearchParams) => {
 export const generateKnowledgeBackupExport = () => 'documents';
 export const generateMemeExportName = () => `memes-${new Date().toISOString().split('T')[0]}.meme`;
 
-// ---- AI Artifacts 全局列表（按 root_task_id / task_id 分页）----
+export const generateOutputsIndexStatus = () => {
+  const allCount = generateKanbanArtifacts().items.length;
+  return {
+    ready: true,
+    indexing: false,
+    failed: false,
+    indexed_artifacts: allCount,
+    indexed_tool_outputs: 0,
+    total_artifacts: allCount,
+    total_tool_outputs: 0,
+  };
+};
+
+// ---- AI Artifacts 全局列表（按 root_task_id / task_id / 摘要 / 类型 / 生成时间分页）----
 export const generateAllArtifacts = (params: URLSearchParams) => {
   const rootTaskId = params.get('root_task_id') ?? '';
   const taskId = params.get('task_id') ?? '';
   const fromProfile = params.get('from_profile') ?? '';
+  const artifactKind = params.get('artifact_kind') ?? '';
+  const keyword = (params.get('keyword') ?? '').trim().toLowerCase();
+  const createdFrom = (params.get('created_from') ?? '').trim();
+  const createdTo = (params.get('created_to') ?? '').trim();
   const includeExpired = params.get('include_expired') === 'true';
   const limitRaw = Number.parseInt(params.get('limit') ?? '500', 10);
   const offsetRaw = Number.parseInt(params.get('offset') ?? '0', 10);
@@ -3825,6 +3842,22 @@ export const generateAllArtifacts = (params: URLSearchParams) => {
   if (taskId) items = items.filter((item) => item.task_id === taskId);
   else if (rootTaskId) items = items.filter((item) => item.root_task_id === rootTaskId);
   if (fromProfile) items = items.filter((item) => item.from_profile === fromProfile);
+  if (artifactKind) items = items.filter((item) => item.artifact_kind === artifactKind);
+  if (keyword) {
+    items = items.filter((item) =>
+      `${item.summary} ${item.id} ${item.root_task_id} ${item.task_id} ${item.from_profile}`
+        .toLowerCase()
+        .includes(keyword),
+    );
+  }
+  if (createdFrom) {
+    items = items.filter(
+      (item) => (item.created_at ?? '').slice(0, 10) >= createdFrom.slice(0, 10),
+    );
+  }
+  if (createdTo) {
+    items = items.filter((item) => (item.created_at ?? '').slice(0, 10) <= createdTo.slice(0, 10));
+  }
   if (!includeExpired) {
     items = items.filter((item) => {
       if (!item.expires_at) return true;
@@ -3842,27 +3875,31 @@ export const generateAllArtifacts = (params: URLSearchParams) => {
     limit,
     offset,
     has_more: offset + page.length < total,
+    search_engine: params.get('search_body') === 'true' && keyword ? 'fts' : 'sql',
+    index_status: generateOutputsIndexStatus(),
   };
 };
 
-// ---- AI Artifacts From 去重列表（筛选下拉补全）----
+// ---- AI Artifacts From 与类型去重列表（筛选下拉补全）----
 export const generateArtifactFromProfiles = (params: URLSearchParams) => {
   const includeExpired = params.get('include_expired') === 'true';
   const now = Date.now();
   const counts = new Map<string, number>();
+  const kinds = new Set<string>();
   for (const item of generateKanbanArtifacts().items) {
     if (!includeExpired && item.expires_at) {
       const expiresAt = Date.parse(item.expires_at);
       if (!Number.isNaN(expiresAt) && expiresAt < now) continue;
     }
     counts.set(item.from_profile, (counts.get(item.from_profile) ?? 0) + 1);
+    if (item.artifact_kind) kinds.add(item.artifact_kind);
   }
   const items = [...counts.entries()]
     .sort(([aName, aCount], [bName, bCount]) =>
       aCount === bCount ? aName.localeCompare(bName) : bCount - aCount,
     )
     .map(([from_profile, count]) => ({ from_profile, count }));
-  return { items, count: items.length };
+  return { items, count: items.length, artifact_kinds: [...kinds] };
 };
 
 // ---- 自主行动 feed（/ai-artifacts「自主行动」页签）----

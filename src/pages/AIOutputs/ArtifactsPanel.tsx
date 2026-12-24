@@ -7,10 +7,10 @@
  * - ArtifactsPanel：列表卡片 + 详情 Dialog
  *
  * 筛选状态提升到合并页（筛选行在常驻区），列表加载仍留在本组件内；
- * 回车 / 刷新由合并页递增 refreshKey 触发，不跨组件传函数引用。
+ * 回车 / 查询 / 刷新由合并页递增 refreshKey 触发，不跨组件传函数引用。
  */
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { Check, Code2, Copy, Download, Eye, FileText, RefreshCw, Trash2 } from 'lucide-react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { Check, Code2, Copy, Download, Eye, FileText, RefreshCw, Trash2, X } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
 import rehypeRaw from 'rehype-raw';
 import rehypeSanitize from 'rehype-sanitize';
@@ -31,9 +31,15 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { InputWithDropdown } from '@/components/ui/input-with-dropdown';
-import { PluginIcon } from '@/components/ui/plugin-icon';
 import { Label } from '@/components/ui/label';
-import { TruncatedText } from '@/components/ui/truncated-text';
+import { PluginIcon } from '@/components/ui/plugin-icon';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Switch } from '@/components/ui/switch';
 import { tabToolbarControlClass } from '@/components/ui/TabButtonGroup';
@@ -45,15 +51,24 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { TruncatedText } from '@/components/ui/truncated-text';
 import {
   aiArtifactsApi,
   getApiErrorMessage,
   type AIArtifactDetail,
   type AIArtifactItem,
+  type AIOutputsIndexStatus,
 } from '@/lib/api';
 import { readmeSanitizeSchema } from '@/lib/githubAlerts';
 import { cn, copyTextToClipboard, formatBytes } from '@/lib/utils';
 import { sourceTriggerDisplay } from '@/pages/AIKanban/triggerMeta';
+import {
+  ARTIFACT_KIND_ALL,
+  formatCompactTimestamp,
+  getArtifactDownloadFilename,
+} from './constants';
+import { DateRangePicker } from './DateRangePicker';
 import {
   detailAsideClass,
   detailBodyClass,
@@ -61,16 +76,35 @@ import {
   detailHeaderClass,
   detailMainClass,
 } from './detailLayout';
-import { MetaRow } from './shared';
+import {
+  IndexProgressBadge,
+  MatchSnippetsBox,
+  MetaRow,
+  OutputsPagination,
+  SearchDegradedBadge,
+} from './shared';
+import { useOutputsIndexPolling } from './useOutputsIndexPolling';
 
 const PAGE_SIZE = 50;
 
 export interface ArtifactsPanelProps {
+  /** 来自 ?root_task_id= 深链的精确任务树过滤（为空时走全局 scope=all） */
   rootTaskId: string;
-  onRootTaskIdChange: (value: string) => void;
-  /** true = 全局浏览；false = 按 root_task_id 过滤 */
-  useAll: boolean;
-  onUseAllChange: (value: boolean) => void;
+  onClearRootTaskId: () => void;
+  /** 已提交的检索关键词（回车 / 点「查询」写入） */
+  keyword: string;
+  keywordDraft: string;
+  onKeywordDraftChange: (value: string) => void;
+  onSearch: () => void;
+  /** true = 同步检索落盘正文全文（FTS5） */
+  searchBody: boolean;
+  onSearchBodyChange: (value: boolean) => void;
+  createdFrom: string;
+  createdTo: string;
+  onCreatedRangeChange: (range: { from: string; to: string }) => void;
+  artifactKind: string;
+  onArtifactKindChange: (value: string) => void;
+  artifactKinds: string[];
   fromProfile: string;
   onFromProfileChange: (value: string) => void;
   /** 已出现过的产出代理，供 From 下拉补全 */
@@ -86,43 +120,88 @@ export interface ArtifactsPanelProps {
   onRefresh: () => void;
 }
 
-/** 常驻筛选行。控件高度对齐 TabButtonGroup 内钮（h-10），与页签行同一视觉节奏。 */
+/** 常驻筛选行。所有控件高度统一为 tabToolbarControlClass（h-10）。 */
 export function ArtifactsFilters(props: ArtifactsPanelProps) {
   const { t } = useLanguage();
+  const expiredSwitchId = useId();
   const {
-    rootTaskId,
-    onRootTaskIdChange,
-    useAll,
-    onUseAllChange,
+    keywordDraft,
+    onKeywordDraftChange,
+    onSearch,
+    searchBody,
+    onSearchBodyChange,
+    createdFrom,
+    createdTo,
+    onCreatedRangeChange,
+    artifactKind,
+    onArtifactKindChange,
+    artifactKinds,
     fromProfile,
     onFromProfileChange,
     fromProfiles,
     profileIconPlugins,
     includeExpired,
     onIncludeExpiredChange,
-    onRefresh,
   } = props;
 
   return (
-    // 一行放完：root 输入框 + From 下拉 + 「全部」切换 + 含已过期开关。
-    // 窄屏整行铺满：两个输入控件 flex-1 吃掉剩余宽度；≥768 固定宽度、行右对齐。
-    <div className="flex w-full min-w-0 flex-wrap items-center justify-start gap-2 md:w-auto md:min-w-auto md:justify-end">
+    <div className="grid w-full min-w-0 grid-cols-2 items-center gap-2 md:flex md:flex-wrap md:items-center">
       <Input
-        className={cn(
-          tabToolbarControlClass,
-          // 内容等宽便于核对 ID；框内灰字是中文，placeholder 单独回正常字体
-          'min-w-0 flex-1 font-mono placeholder:font-sans md:w-[280px] md:flex-initial',
-        )}
-        placeholder={t('aiArtifacts.toolbar.filterRoot')}
-        value={rootTaskId}
-        onChange={(e) => onRootTaskIdChange(e.target.value)}
+        className={cn(tabToolbarControlClass, 'col-span-2 min-w-0 md:min-w-[220px] md:flex-1')}
+        placeholder={
+          searchBody
+            ? t('aiArtifacts.toolbar.keywordBodyPlaceholder')
+            : t('aiArtifacts.toolbar.keywordPlaceholder')
+        }
+        value={keywordDraft}
+        onChange={(e) => onKeywordDraftChange(e.target.value)}
         onKeyDown={(e) => {
-          // rootTaskId 不进自动加载的依赖（否则每敲一个字都打一次接口），
-          // 回车显式触发一次刷新。
-          if (e.key === 'Enter') onRefresh();
+          if (e.key === 'Enter') onSearch();
         }}
-        disabled={useAll}
       />
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Button
+            type="button"
+            variant={searchBody ? 'default' : 'outline'}
+            className={cn(
+              tabToolbarControlClass,
+              'order-4 w-full gap-1.5 md:order-none md:w-auto md:shrink-0',
+            )}
+            onClick={() => onSearchBodyChange(!searchBody)}
+          >
+            <FileText className="h-4 w-4 shrink-0" />
+            <span className="truncate">{t('aiOutputs.searchBody')}</span>
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent>{t('aiOutputs.searchBodyHint')}</TooltipContent>
+      </Tooltip>
+      <DateRangePicker
+        from={createdFrom}
+        to={createdTo}
+        onChange={onCreatedRangeChange}
+        className="order-1 min-w-0 w-full md:order-none md:w-[196px] md:flex-none"
+      />
+      <Select value={artifactKind} onValueChange={onArtifactKindChange}>
+        <SelectTrigger
+          className={cn(
+            tabToolbarControlClass,
+            'order-2 min-w-0 w-full md:order-none md:w-[136px] md:flex-none',
+          )}
+        >
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value={ARTIFACT_KIND_ALL}>
+            {t('aiArtifacts.toolbar.filterKindAll')}
+          </SelectItem>
+          {artifactKinds.map((kind) => (
+            <SelectItem key={kind} value={kind}>
+              {kind}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
       <InputWithDropdown
         value={fromProfile}
         onChange={onFromProfileChange}
@@ -137,20 +216,24 @@ export function ArtifactsFilters(props: ArtifactsPanelProps) {
         )}
         className={cn(
           tabToolbarControlClass,
-          'min-w-0 flex-1 font-mono md:w-[200px] md:flex-initial',
+          'order-3 min-w-0 w-full font-mono md:order-none md:w-[190px] md:flex-none',
         )}
         popoverWidth="w-[var(--radix-popover-trigger-width)] min-w-[220px] max-w-[calc(100vw-1.5rem)]"
       />
       <Button
-        variant={useAll ? 'default' : 'outline'}
-        className={cn(tabToolbarControlClass, 'shrink-0')}
-        onClick={() => onUseAllChange(!useAll)}
+        type="button"
+        className={cn(tabToolbarControlClass, 'order-5 w-full md:order-none md:w-auto md:shrink-0')}
+        onClick={onSearch}
       >
-        {t('aiArtifacts.toolbar.filterRootAll')}
+        {t('aiArtifacts.toolbar.search')}
       </Button>
-      <div className="flex shrink-0 items-center gap-2 pl-1">
-        <Switch checked={includeExpired} onCheckedChange={onIncludeExpiredChange} />
-        <Label className="whitespace-nowrap cursor-pointer">
+      <div className="order-6 flex h-10 items-center justify-center gap-2 md:order-none md:h-auto md:shrink-0 md:justify-start md:pl-1">
+        <Switch
+          id={expiredSwitchId}
+          checked={includeExpired}
+          onCheckedChange={onIncludeExpiredChange}
+        />
+        <Label htmlFor={expiredSwitchId} className="whitespace-nowrap cursor-pointer">
           {t('aiArtifacts.toolbar.includeExpired')}
         </Label>
       </div>
@@ -160,10 +243,24 @@ export function ArtifactsFilters(props: ArtifactsPanelProps) {
 
 export function ArtifactsPanel(props: ArtifactsPanelProps) {
   const { t } = useLanguage();
-  const { useAll, rootTaskId, fromProfile, includeExpired, offset, onOffsetChange, refreshKey } =
-    props;
+  const {
+    rootTaskId,
+    onClearRootTaskId,
+    keyword,
+    searchBody,
+    createdFrom,
+    createdTo,
+    artifactKind,
+    fromProfile,
+    includeExpired,
+    offset,
+    onOffsetChange,
+    refreshKey,
+  } = props;
   const [items, setItems] = useState<AIArtifactItem[]>([]);
   const [total, setTotal] = useState(0);
+  const [indexStatus, setIndexStatus] = useState<AIOutputsIndexStatus | null>(null);
+  const [searchEngine, setSearchEngine] = useState<string | null>(null);
   // 旧后端不回 total。用本页长度当 total 会忽略 offset，反复拿到同一批。
   const [paging, setPaging] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -173,43 +270,46 @@ export function ArtifactsPanel(props: ArtifactsPanelProps) {
   const [detail, setDetail] = useState<{
     item: AIArtifactDetail;
     payloadPreview: string | null;
-    payloadKind: 'text' | 'image' | string;
+    payloadKind: 'text' | 'image' | 'binary' | string;
   } | null>(null);
   const [imageObjectUrl, setImageObjectUrl] = useState<string | null>(null);
   const imageObjectUrlRef = useRef<string | null>(null);
   const [payloadCopied, setPayloadCopied] = useState(false);
   const payloadCopyTimerRef = useRef<number | null>(null);
+  const loadReqIdRef = useRef(0);
+  const detailReqIdRef = useRef(0);
 
-  const revokeImageUrl = () => {
+  const revokeImageUrl = useCallback(() => {
     if (imageObjectUrlRef.current) {
       URL.revokeObjectURL(imageObjectUrlRef.current);
       imageObjectUrlRef.current = null;
     }
     setImageObjectUrl(null);
-  };
+  }, []);
+
+  useEffect(() => () => revokeImageUrl(), [revokeImageUrl]);
+
+  const effectiveSearchBody = Boolean(keyword.trim() && searchBody);
 
   const load = useCallback(async () => {
-    if (!useAll && !rootTaskId.trim()) {
-      toast.error(t('aiArtifacts.messages.filterNeeded'));
-      return;
-    }
+    const reqId = ++loadReqIdRef.current;
     setLoading(true);
     try {
-      // 全局浏览必须显式传 scope=all，后端据此走「按 created_at 倒序分页」分支
-      const res = useAll
-        ? await aiArtifactsApi.listByRoot('', {
-            includeExpired,
-            limit: PAGE_SIZE,
-            offset,
-            scope: 'all',
-            fromProfile: fromProfile.trim() || undefined,
-          })
-        : await aiArtifactsApi.listByRoot(rootTaskId.trim(), {
-            includeExpired,
-            limit: PAGE_SIZE,
-            offset,
-            fromProfile: fromProfile.trim() || undefined,
-          });
+      const res = await aiArtifactsApi.listByRoot(rootTaskId, {
+        scope: rootTaskId ? undefined : 'all',
+        keyword: keyword.trim() || undefined,
+        searchBody: effectiveSearchBody || undefined,
+        createdFrom: createdFrom || undefined,
+        createdTo: createdTo || undefined,
+        artifactKind: artifactKind === ARTIFACT_KIND_ALL ? undefined : artifactKind,
+        fromProfile: fromProfile.trim() || undefined,
+        includeExpired,
+        limit: PAGE_SIZE,
+        offset,
+      });
+      if (reqId !== loadReqIdRef.current) return;
+      setIndexStatus(res.index_status ?? null);
+      setSearchEngine(res.search_engine ?? null);
       const pageItems = res.items ?? [];
       setItems(pageItems);
       if (typeof res.total === 'number') {
@@ -220,46 +320,59 @@ export function ArtifactsPanel(props: ArtifactsPanelProps) {
         setPaging(false);
       }
     } catch (e) {
+      if (reqId !== loadReqIdRef.current) return;
       setItems([]);
       setTotal(0);
       setPaging(false);
-      // 全量浏览失败 → 降级为空列表并提示（旧版后端缺 scope=all）
-      if (useAll) {
-        console.warn('[AIArtifacts] global list unavailable, backend may need upgrade:', e);
-      } else {
-        toast.error(getApiErrorMessage(e, t('aiArtifacts.messages.loadFail')));
-      }
+      setSearchEngine(null);
+      console.warn('[AIArtifacts] global list unavailable, backend may need upgrade:', e);
+      toast.error(getApiErrorMessage(e, t('aiArtifacts.messages.loadFail')));
     } finally {
-      setLoading(false);
+      if (reqId === loadReqIdRef.current) {
+        setLoading(false);
+      }
     }
-  }, [useAll, rootTaskId, fromProfile, includeExpired, offset, t]);
+  }, [
+    rootTaskId,
+    keyword,
+    effectiveSearchBody,
+    createdFrom,
+    createdTo,
+    artifactKind,
+    fromProfile,
+    includeExpired,
+    offset,
+    t,
+  ]);
 
-  // load 跟着 rootTaskId 变。自动加载只看筛选、翻页和 refreshKey，
-  // 所以用 ref 取最新实现，不把 load 放进 effect 依赖。
   const loadRef = useRef(load);
   loadRef.current = load;
-  const rootTaskIdRef = useRef(rootTaskId);
-  rootTaskIdRef.current = rootTaskId;
 
   useEffect(() => {
-    // 「按 root_task_id 过滤」且输入框还空着时不自动拉：此时拉也只会弹「请提供 root_task_id」。
-    // 合并页切页签会卸载本面板，切回来时若正停在「输入框为空」状态，
-    // 原先靠 justToggled 判跳转过的写法会误弹 toast，改成直接判「现在能不能拉」。
-    if (!useAll && !rootTaskIdRef.current.trim()) {
-      setItems([]);
-      setTotal(0);
-      setPaging(false);
-      return;
-    }
     void loadRef.current();
-  }, [useAll, fromProfile, includeExpired, offset, refreshKey]);
+  }, [
+    rootTaskId,
+    keyword,
+    effectiveSearchBody,
+    createdFrom,
+    createdTo,
+    artifactKind,
+    fromProfile,
+    includeExpired,
+    offset,
+    refreshKey,
+  ]);
+
+  useOutputsIndexPolling(indexStatus, setIndexStatus, () => void loadRef.current());
 
   const openDetail = async (id: string) => {
+    const reqId = ++detailReqIdRef.current;
     setOpenId(id);
     revokeImageUrl();
     setDetail(null);
     try {
-      const data = await aiArtifactsApi.getDetail(id);
+      const data = await aiArtifactsApi.getDetail(id, keyword.trim() || undefined);
+      if (reqId !== detailReqIdRef.current) return;
       const kind = data.payload_kind || (data.mime?.startsWith('image/') ? 'image' : 'text');
       setDetail({
         item: data,
@@ -270,23 +383,29 @@ export function ArtifactsPanel(props: ArtifactsPanelProps) {
       if (kind === 'image' && data.has_payload_path) {
         try {
           const blob = await aiArtifactsApi.downloadRaw(id);
+          if (reqId !== detailReqIdRef.current) return;
+          revokeImageUrl();
           const url = URL.createObjectURL(blob);
           imageObjectUrlRef.current = url;
           setImageObjectUrl(url);
         } catch (imgErr) {
-          console.warn('[AIArtifacts] image preview failed', imgErr);
+          if (reqId === detailReqIdRef.current) {
+            console.warn('[AIArtifacts] image preview failed', imgErr);
+          }
         }
       }
     } catch (e) {
+      if (reqId !== detailReqIdRef.current) return;
       toast.error(getApiErrorMessage(e, t('aiArtifacts.messages.loadFail')));
       setDetail(null);
     }
   };
 
-  // 切换 / 关闭 dialog 时重置视图、copied 反馈与图片 blob URL
+  // 切换 / 关闭 dialog 时使飞行中详情请求失效，并清理视图状态与 blob URL
   useEffect(() => {
     setShowRawPayload(false);
     if (!openId) {
+      detailReqIdRef.current += 1;
       revokeImageUrl();
       if (payloadCopyTimerRef.current) {
         window.clearTimeout(payloadCopyTimerRef.current);
@@ -299,7 +418,7 @@ export function ArtifactsPanel(props: ArtifactsPanelProps) {
         window.clearTimeout(payloadCopyTimerRef.current);
       }
     };
-  }, [openId]);
+  }, [openId, revokeImageUrl]);
 
   const handleCopyPayload = async () => {
     const text = detail?.payloadPreview;
@@ -322,7 +441,6 @@ export function ArtifactsPanel(props: ArtifactsPanelProps) {
       await aiArtifactsApi.delete(id);
       toast.success(t('aiArtifacts.messages.deleted'));
       if (openId === id) setOpenId(null);
-      // 本页删空后回到上一页，由 offset 变化触发加载，避免和这里再打一次。
       if (items.length <= 1 && offset > 0) {
         onOffsetChange(Math.max(0, offset - PAGE_SIZE));
       } else {
@@ -343,12 +461,30 @@ export function ArtifactsPanel(props: ArtifactsPanelProps) {
     }
   };
 
+  const downloadRow = async (id: string, mime?: string | null) => {
+    try {
+      const blob = await aiArtifactsApi.downloadRaw(id);
+      const url = URL.createObjectURL(blob);
+      const win = window.open(url, '_blank', 'noopener,noreferrer');
+      if (!win) {
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = getArtifactDownloadFilename(id, mime ?? blob.type);
+        link.rel = 'noopener noreferrer';
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+      }
+      window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    } catch (e) {
+      toast.error(getApiErrorMessage(e, t('aiArtifacts.messages.loadFail')));
+    }
+  };
+
   const detailTrigger = detail ? sourceTriggerDisplay(detail.item) : null;
 
   const pageFrom = total === 0 ? 0 : offset + 1;
   const pageTo = Math.min(offset + items.length, total);
-  const canPrev = offset > 0;
-  const canNext = paging && offset + PAGE_SIZE < total;
 
   return (
     <>
@@ -356,16 +492,43 @@ export function ArtifactsPanel(props: ArtifactsPanelProps) {
         <CardHeader className="flex flex-row items-start justify-between gap-3 space-y-0">
           <div className="min-w-0 space-y-1.5">
             <CardTitle>{t('aiArtifacts.title')}</CardTitle>
-            <CardDescription>
-              {useAll
-                ? t('aiArtifacts.modeAll')
-                : t('aiArtifacts.modeRoot', { root: rootTaskId || '—' })}
-            </CardDescription>
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
+              <CardDescription>
+                {t('aiArtifacts.modeAll', { from: pageFrom, to: pageTo, total })}
+              </CardDescription>
+              {rootTaskId && (
+                <Badge
+                  variant="secondary"
+                  className="inline-flex max-w-full items-center gap-1 font-mono text-xs font-normal"
+                  title={rootTaskId}
+                >
+                  <span className="truncate">root_task_id: {rootTaskId}</span>
+                  <button
+                    type="button"
+                    aria-label={t('aiArtifacts.rootFilterClear')}
+                    className="ml-0.5 rounded-sm p-0.5 hover:bg-muted-foreground/20"
+                    onClick={onClearRootTaskId}
+                  >
+                    <X className="h-3 w-3 shrink-0" />
+                  </button>
+                </Badge>
+              )}
+            </div>
           </div>
-          <Button variant="outline" className="shrink-0" onClick={() => void loadRef.current()}>
-            <RefreshCw className="w-4 h-4" />
-            {t('aiArtifacts.toolbar.refresh')}
-          </Button>
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
+            <SearchDegradedBadge
+              show={effectiveSearchBody && searchEngine === 'sql' && !indexStatus?.indexing}
+            />
+            <IndexProgressBadge
+              status={indexStatus}
+              kind="artifact"
+              onStatusChange={setIndexStatus}
+            />
+            <Button variant="outline" className="shrink-0" onClick={() => void loadRef.current()}>
+              <RefreshCw className="w-4 h-4" />
+              {t('aiArtifacts.toolbar.refresh')}
+            </Button>
+          </div>
         </CardHeader>
         <CardContent className="space-y-3 md:space-y-4">
           {loading ? (
@@ -375,112 +538,185 @@ export function ArtifactsPanel(props: ArtifactsPanelProps) {
               {t('aiArtifacts.table.noData')}
             </p>
           ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>{t('aiArtifacts.table.kind')}</TableHead>
-                  <TableHead>{t('aiArtifacts.table.summary')}</TableHead>
-                  <TableHead>{t('aiArtifacts.table.profile')}</TableHead>
-                  <TableHead>{t('aiArtifacts.table.size')}</TableHead>
-                  <TableHead>{t('aiArtifacts.table.expiresAt')}</TableHead>
-                  <TableHead className="text-right">{t('aiArtifacts.table.actions')}</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {items.map((a) => (
-                  <TableRow key={a.id} className="cursor-pointer" onClick={() => openDetail(a.id)}>
-                    <TableCell>
-                      <Badge>{a.artifact_kind}</Badge>
-                    </TableCell>
-                    <TableCell className="max-w-[300px]">
-                      <TruncatedText text={a.summary} />
-                    </TableCell>
-                    <TableCell className="font-mono text-xs">
-                      <TruncatedText text={a.from_profile} className="max-w-[20ch]" />
-                    </TableCell>
-                    <TableCell>{formatBytes(a.size_bytes)}</TableCell>
-                    <TableCell className="text-xs text-muted-foreground">
-                      {a.expires_at ?? '—'}
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <div className="inline-flex gap-1">
-                        <Button
-                          size="icon"
-                          variant="ghost"
-                          className="h-8 w-8"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            openDetail(a.id);
-                          }}
-                        >
-                          <Eye className="w-4 h-4" />
-                        </Button>
-                        <Button
-                          size="icon"
-                          variant="ghost"
-                          className="h-8 w-8"
-                          onClick={async (e) => {
-                            e.stopPropagation();
-                            const blob = await aiArtifactsApi.downloadRaw(a.id);
-                            const url = URL.createObjectURL(blob);
-                            window.open(url, '_blank');
-                          }}
-                        >
-                          <Download className="w-4 h-4" />
-                        </Button>
-                        <Button
-                          size="icon"
-                          variant="ghost"
-                          className="h-8 w-8"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            extend(a.id, 30);
-                          }}
-                        >
-                          +30
-                        </Button>
-                        <Button
-                          size="icon"
-                          variant="ghost"
-                          className="h-8 w-8 text-destructive"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            remove(a.id);
-                          }}
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </Button>
-                      </div>
-                    </TableCell>
+            <div className="hidden md:block">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>{t('aiArtifacts.table.kind')}</TableHead>
+                    <TableHead>{t('aiArtifacts.table.summary')}</TableHead>
+                    <TableHead>{t('aiArtifacts.table.profile')}</TableHead>
+                    <TableHead>{t('aiArtifacts.table.size')}</TableHead>
+                    <TableHead>{t('aiArtifacts.table.createdAt')}</TableHead>
+                    <TableHead>{t('aiArtifacts.table.expiresAt')}</TableHead>
+                    <TableHead className="text-right">{t('aiArtifacts.table.actions')}</TableHead>
                   </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+                </TableHeader>
+                <TableBody>
+                  {items.map((a) => (
+                    <TableRow
+                      key={a.id}
+                      className="cursor-pointer"
+                      onClick={() => openDetail(a.id)}
+                    >
+                      <TableCell>
+                        <Badge>{a.artifact_kind}</Badge>
+                      </TableCell>
+                      <TableCell className="max-w-[280px]">
+                        <TruncatedText text={a.summary || a.id} />
+                      </TableCell>
+                      <TableCell className="font-mono text-xs">
+                        <TruncatedText text={a.from_profile || '—'} className="max-w-[18ch]" />
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap tabular-nums">
+                        {formatBytes(a.size_bytes)}
+                      </TableCell>
+                      <TableCell
+                        className="whitespace-nowrap text-xs text-muted-foreground tabular-nums"
+                        title={a.created_at ?? undefined}
+                      >
+                        {formatCompactTimestamp(a.created_at)}
+                      </TableCell>
+                      <TableCell
+                        className="whitespace-nowrap text-xs text-muted-foreground tabular-nums"
+                        title={a.expires_at ?? undefined}
+                      >
+                        {formatCompactTimestamp(a.expires_at)}
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <div className="inline-flex gap-1">
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            className="h-8 w-8"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              openDetail(a.id);
+                            }}
+                          >
+                            <Eye className="w-4 h-4" />
+                          </Button>
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            className="h-8 w-8"
+                            disabled={!a.has_payload_path}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              void downloadRow(a.id, a.mime);
+                            }}
+                          >
+                            <Download className="w-4 h-4" />
+                          </Button>
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            className="h-8 w-8"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              extend(a.id, 30);
+                            }}
+                          >
+                            +30
+                          </Button>
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            className="h-8 w-8 text-destructive"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              remove(a.id);
+                            }}
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </Button>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
           )}
 
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-xs text-muted-foreground">
-              {t('aiArtifacts.pagination.label', { from: pageFrom, to: pageTo, total })}
-            </span>
-            <div className="flex gap-2">
-              <Button
-                variant="outline"
-                className="h-9"
-                disabled={!canPrev || loading}
-                onClick={() => onOffsetChange(Math.max(0, offset - PAGE_SIZE))}
-              >
-                {t('aiArtifacts.pagination.prev')}
-              </Button>
-              <Button
-                variant="outline"
-                className="h-9"
-                disabled={!canNext || loading}
-                onClick={() => onOffsetChange(offset + PAGE_SIZE)}
-              >
-                {t('aiArtifacts.pagination.next')}
-              </Button>
+          {!loading && items.length > 0 && (
+            <div className="md:hidden space-y-2">
+              {items.map((a) => (
+                <div key={a.id} className="rounded-lg border border-border/50 p-3 space-y-2">
+                  <div className="flex items-start gap-2 min-w-0">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <Badge className="whitespace-normal max-w-full">{a.artifact_kind}</Badge>
+                        {a.from_profile && (
+                          <span className="truncate font-mono text-xs text-muted-foreground">
+                            {a.from_profile}
+                          </span>
+                        )}
+                      </div>
+                      <p className="mt-1 text-sm line-clamp-2 break-words">{a.summary || a.id}</p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                    <span className="shrink-0 tabular-nums">{formatBytes(a.size_bytes)}</span>
+                    <span aria-hidden>·</span>
+                    <span className="truncate tabular-nums">
+                      {formatCompactTimestamp(a.created_at)}
+                    </span>
+                    <div className="ml-auto flex shrink-0 gap-1">
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        className="h-9 w-9"
+                        aria-label={t('aiArtifacts.actions.open')}
+                        onClick={() => openDetail(a.id)}
+                      >
+                        <Eye className="w-4 h-4" />
+                      </Button>
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        className="h-9 w-9"
+                        disabled={!a.has_payload_path}
+                        aria-label={t('aiArtifacts.actions.download')}
+                        onClick={() => void downloadRow(a.id, a.mime)}
+                      >
+                        <Download className="w-4 h-4" />
+                      </Button>
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        className="h-9 w-9 text-xs"
+                        aria-label={t('aiArtifacts.actions.extend30')}
+                        onClick={() => extend(a.id, 30)}
+                      >
+                        +30
+                      </Button>
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        className="h-9 w-9 text-destructive"
+                        aria-label={t('aiArtifacts.actions.delete')}
+                        onClick={() => remove(a.id)}
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+              ))}
             </div>
-          </div>
+          )}
+
+          <OutputsPagination
+            label={t('aiArtifacts.pagination.label', { from: pageFrom, to: pageTo, total })}
+            offset={offset}
+            pageSize={PAGE_SIZE}
+            total={total}
+            paging={paging}
+            loading={loading}
+            prevLabel={t('aiArtifacts.pagination.prev')}
+            nextLabel={t('aiArtifacts.pagination.next')}
+            onOffsetChange={onOffsetChange}
+          />
         </CardContent>
       </Card>
 
@@ -488,6 +724,7 @@ export function ArtifactsPanel(props: ArtifactsPanelProps) {
         open={!!openId}
         onOpenChange={(o) => {
           if (!o) {
+            detailReqIdRef.current += 1;
             setOpenId(null);
             revokeImageUrl();
           }
@@ -611,7 +848,8 @@ export function ArtifactsPanel(props: ArtifactsPanelProps) {
                           : t('aiArtifacts.detail.viewRaw')}
                       </Button>
                     )}
-                    {detail.payloadKind === 'image' ? (
+                    {detail.payloadKind === 'image' ||
+                    (detail.payloadKind === 'binary' && detail.item.has_payload_path) ? (
                       <Button
                         type="button"
                         size="sm"
@@ -623,9 +861,16 @@ export function ArtifactsPanel(props: ArtifactsPanelProps) {
                             const url = URL.createObjectURL(blob);
                             const a = document.createElement('a');
                             a.href = url;
-                            a.download = `${detail.item.id}.png`;
+                            a.download = getArtifactDownloadFilename(
+                              detail.item.id,
+                              detail.item.mime || blob.type,
+                              detail.payloadKind,
+                            );
+                            a.rel = 'noopener noreferrer';
+                            document.body.appendChild(a);
                             a.click();
-                            URL.revokeObjectURL(url);
+                            a.remove();
+                            window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
                           } catch (e) {
                             toast.error(getApiErrorMessage(e, t('aiArtifacts.messages.loadFail')));
                           }
@@ -655,6 +900,8 @@ export function ArtifactsPanel(props: ArtifactsPanelProps) {
                 )}
               </div>
 
+              {detail && <MatchSnippetsBox snippets={detail.item.match_snippets} />}
+
               {detail ? (
                 <div className="min-w-0 rounded-xl border border-border bg-background shadow-sm">
                   <div className="p-3">
@@ -672,6 +919,10 @@ export function ArtifactsPanel(props: ArtifactsPanelProps) {
                           </p>
                         )}
                       </div>
+                    ) : detail.payloadKind === 'binary' ? (
+                      <p className="text-sm text-muted-foreground">
+                        {t('aiArtifacts.detail.payloadBinary')}
+                      </p>
                     ) : detail.payloadPreview ? (
                       showRawPayload ? (
                         <pre className="whitespace-pre-wrap break-words font-mono text-xs leading-relaxed">

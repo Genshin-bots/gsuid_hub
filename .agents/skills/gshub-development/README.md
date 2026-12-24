@@ -104,7 +104,7 @@
 | AI 度量 | 3 | `aiStatisticsApi`、`aiPerformanceApi`、`aiBudgetApi` | 同名 |
 | 运维诊断 | 1 | **`opsApi`** | `ops_diagnostics_api.py` |
 | Agent 运行时 | 3 | **`agentKitsApi`**、**`relationshipApi`**、**`cognitionApi`** | `agent_kits_api.py` |
-| 其它 | — | `aiArtifactsApi`、`aiToolOutputsApi`、`batchPushApi`、`brandSettingsApi`、`logsConfigApi`、`memoryApi` / `memorySettingsApi` | 见 CHANGELOG；图标 `getPluginIconUrl` |
+| 其它 | — | `aiArtifactsApi`、`aiToolOutputsApi`、`aiOutputsApi`、`batchPushApi`、`brandSettingsApi`、`logsConfigApi`、`memoryApi` / `memorySettingsApi` | 见 CHANGELOG；图标 `getPluginIconUrl` |
 
 > **完整变更纪要（pnpm、P0–P2、AI Ops、路由清理）**：[`docs/CHANGELOG-2026-07.md`](../../../docs/CHANGELOG-2026-07.md)。
 

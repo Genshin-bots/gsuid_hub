@@ -2,10 +2,12 @@
   "title": "AI Artifacts",
   "description": "Browse intermediate / final artifacts produced by Agent tasks. Delete or extend TTL supported.",
   "toolbar": {
-    "filterRoot": "Filter by root_task_id",
-    "filterRootAll": "All",
+    "keywordPlaceholder": "Search summary / ID / root_task_id / From",
+    "keywordBodyPlaceholder": "Search summary / ID / full body…",
+    "filterKindAll": "All kinds",
     "filterFrom": "Filter by From",
     "filterFromAll": "All From",
+    "search": "Apply",
     "includeExpired": "Include expired",
     "refresh": "Refresh"
   },
@@ -15,6 +17,7 @@
     "task": "Task",
     "profile": "From",
     "size": "Size",
+    "createdAt": "Created",
     "expiresAt": "Expires",
     "actions": "Actions",
     "noData": "No data"
@@ -27,6 +30,7 @@
   "detail": {
     "payloadTitle": "Payload preview",
     "payloadEmpty": "(no inline / on-disk payload)",
+    "payloadBinary": "Binary payload cannot be previewed as text. Use Download above to inspect the original file.",
     "viewRaw": "Raw",
     "viewRendered": "Rendered",
     "summaryTitle": "Summary",
@@ -48,10 +52,9 @@
     "deletedFail": "Delete failed",
     "extended": "TTL extended",
     "extendedFail": "Extend failed",
-    "loadFail": "Load failed",
-    "filterNeeded": "Provide a root_task_id (or use \"All\" to browse globally)"
+    "loadFail": "Load failed"
   },
-  "modeAll": "global",
-  "modeRoot": "root_task_id = {root}",
+  "modeAll": "Showing {from}–{to} of {total}",
+  "rootFilterClear": "Clear exact root_task_id filter",
   "confirmDelete": "Delete artifact {id}?"
 }

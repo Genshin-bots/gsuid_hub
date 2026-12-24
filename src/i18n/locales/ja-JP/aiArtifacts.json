@@ -2,10 +2,12 @@
   "title": "AI 成果物",
   "description": "Agent タスクの中間成果物 / 最終成果をブラウズ。削除・TTL 延長に対応します",
   "toolbar": {
-    "filterRoot": "root_task_id でフィルタ",
-    "filterRootAll": "全て",
+    "keywordPlaceholder": "概要 / ID / root_task_id / From で検索",
+    "keywordBodyPlaceholder": "概要 / ID / 本文全文を検索…",
+    "filterKindAll": "全ての種別",
     "filterFrom": "From で絞込",
     "filterFromAll": "全ての From",
+    "search": "検索",
     "includeExpired": "期限切れを含む",
     "refresh": "再読込"
   },
@@ -15,6 +17,7 @@
     "task": "Task",
     "profile": "From",
     "size": "サイズ",
+    "createdAt": "作成日時",
     "expiresAt": "有効期限",
     "actions": "操作",
     "noData": "データなし"
@@ -27,6 +30,7 @@
   "detail": {
     "payloadTitle": "ペイロードプレビュー",
     "payloadEmpty": "(inline / on-disk payload なし)",
+    "payloadBinary": "バイナリファイルはテキストプレビューに対応していません。右上のダウンロードから元ファイルを確認してください。",
     "viewRaw": "原文",
     "viewRendered": "レンダリング",
     "summaryTitle": "概要",
@@ -48,10 +52,9 @@
     "deletedFail": "削除失敗",
     "extended": "TTL を延長しました",
     "extendedFail": "延長失敗",
-    "loadFail": "読込失敗",
-    "filterNeeded": "root_task_id を指定してください（「全て」で全体表示）"
+    "loadFail": "読込失敗"
   },
-  "modeAll": "グローバル",
-  "modeRoot": "root_task_id = {root}",
+  "modeAll": "{from}–{to} / 全 {total} 件を表示",
+  "rootFilterClear": "root_task_id 完全一致フィルタを解除",
   "confirmDelete": "artifact {id} を削除しますか？"
 }

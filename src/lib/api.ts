@@ -7165,6 +7165,21 @@ export interface AIArtifactItem {
   expires_at: string | null;
 }
 
+export interface AIOutputsIndexStatus {
+  ready: boolean;
+  indexing: boolean;
+  failed?: boolean;
+  indexed_artifacts: number;
+  indexed_tool_outputs: number;
+  total_artifacts: number;
+  total_tool_outputs: number;
+}
+
+export const aiOutputsApi = {
+  indexStatus: () => api.get<AIOutputsIndexStatus>('/api/ai/outputs/index-status'),
+  reconcileIndex: () => api.post<AIOutputsIndexStatus>('/api/ai/outputs/index-reconcile'),
+};
+
 export interface AIArtifactListResponse {
   count: number;
   items: AIArtifactItem[];
@@ -7173,13 +7188,17 @@ export interface AIArtifactListResponse {
   limit?: number;
   offset?: number;
   has_more?: boolean;
+  search_engine?: 'fts' | 'sql' | string;
+  index_status?: AIOutputsIndexStatus;
 }
 
 export interface AIArtifactDetail extends AIArtifactItem {
   payload_preview: string | null;
-  /** text | image — 图片勿当文本预览 */
-  payload_kind?: 'text' | 'image' | string;
+  /** text | image | binary — 图片与二进制文件勿当文本预览 */
+  payload_kind?: 'text' | 'image' | 'binary' | string;
   raw_url?: string | null;
+  /** 关键词检索时的正文命中上下文片段 */
+  match_snippets?: string[];
   /** 触发来源审计（历史任务为空） */
   trigger_source?: string;
   trigger_actor?: string;
@@ -7195,6 +7214,7 @@ export interface AIArtifactFromProfile {
 export interface AIArtifactFromProfilesResponse {
   items: AIArtifactFromProfile[];
   count: number;
+  artifact_kinds?: string[];
 }
 
 export interface AIWorkspaceFile {
@@ -7416,12 +7436,15 @@ export interface AIToolOutputListResponse {
   limit: number;
   offset: number;
   has_more: boolean;
+  search_engine?: 'fts' | 'sql' | string;
+  index_status?: AIOutputsIndexStatus;
 }
 
 export interface AIToolOutputDetail extends AIToolOutputItem {
   payload_preview: string | null;
   payload_truncated: boolean;
   payload_full_chars: number;
+  match_snippets?: string[];
 }
 
 export const aiToolOutputsApi = {
@@ -7430,7 +7453,11 @@ export const aiToolOutputsApi = {
     owner_user_id?: string;
     scope_key?: string;
     session_id?: string;
+    root_task_id?: string;
     keyword?: string;
+    search_body?: boolean;
+    created_from?: string;
+    created_to?: string;
     include_expired?: boolean;
     limit?: number;
     offset?: number;
@@ -7440,7 +7467,11 @@ export const aiToolOutputsApi = {
     if (opts?.owner_user_id) query.set('owner_user_id', opts.owner_user_id);
     if (opts?.scope_key) query.set('scope_key', opts.scope_key);
     if (opts?.session_id) query.set('session_id', opts.session_id);
+    if (opts?.root_task_id) query.set('root_task_id', opts.root_task_id);
     if (opts?.keyword) query.set('keyword', opts.keyword);
+    if (opts?.search_body) query.set('search_body', 'true');
+    if (opts?.created_from) query.set('created_from', opts.created_from);
+    if (opts?.created_to) query.set('created_to', opts.created_to);
     if (opts?.include_expired) query.set('include_expired', 'true');
     if (opts?.limit !== undefined) query.set('limit', String(opts.limit));
     if (opts?.offset !== undefined) query.set('offset', String(opts.offset));
@@ -7448,10 +7479,14 @@ export const aiToolOutputsApi = {
     return api.get<AIToolOutputListResponse>(`/api/ai/tool-outputs${qs ? `?${qs}` : ''}`);
   },
   toolNames: () => api.get<{ tool_names: string[] }>('/api/ai/tool-outputs/meta/tool-names'),
-  getDetail: (id: string, previewChars = 12000) =>
-    api.get<AIToolOutputDetail>(
-      `/api/ai/tool-outputs/${encodeURIComponent(id)}?preview_chars=${previewChars}`,
-    ),
+  getDetail: (id: string, previewChars = 12000, keyword?: string) => {
+    const query = new URLSearchParams();
+    query.set('preview_chars', String(previewChars));
+    if (keyword?.trim()) query.set('keyword', keyword.trim());
+    return api.get<AIToolOutputDetail>(
+      `/api/ai/tool-outputs/${encodeURIComponent(id)}?${query.toString()}`,
+    );
+  },
   delete: (id: string) =>
     api.delete<{ id: string; deleted: number }>(`/api/ai/tool-outputs/${encodeURIComponent(id)}`),
   batchDelete: (ids: string[]) =>
@@ -7534,12 +7569,22 @@ export const aiArtifactsApi = {
       offset?: number;
       scope?: string;
       fromProfile?: string;
+      artifactKind?: string;
+      keyword?: string;
+      searchBody?: boolean;
+      createdFrom?: string;
+      createdTo?: string;
     },
   ) => {
     const query = new URLSearchParams();
     if (rootTaskId) query.set('root_task_id', rootTaskId);
     if (opts?.scope) query.set('scope', opts.scope);
     if (opts?.fromProfile) query.set('from_profile', opts.fromProfile);
+    if (opts?.artifactKind) query.set('artifact_kind', opts.artifactKind);
+    if (opts?.keyword) query.set('keyword', opts.keyword);
+    if (opts?.searchBody) query.set('search_body', 'true');
+    if (opts?.createdFrom) query.set('created_from', opts.createdFrom);
+    if (opts?.createdTo) query.set('created_to', opts.createdTo);
     if (opts?.includeExpired) query.set('include_expired', 'true');
     if (opts?.limit !== undefined) query.set('limit', String(opts.limit));
     if (opts?.offset !== undefined) query.set('offset', String(opts.offset));
@@ -7565,8 +7610,14 @@ export const aiArtifactsApi = {
       `/api/ai/artifacts/from-profiles${qs ? `?${qs}` : ''}`,
     );
   },
-  getDetail: (resId: string) =>
-    api.get<AIArtifactDetail>(`/api/ai/artifacts/${encodeURIComponent(resId)}`),
+  getDetail: (resId: string, keyword?: string) => {
+    const query = new URLSearchParams();
+    if (keyword?.trim()) query.set('keyword', keyword.trim());
+    const qs = query.toString();
+    return api.get<AIArtifactDetail>(
+      `/api/ai/artifacts/${encodeURIComponent(resId)}${qs ? `?${qs}` : ''}`,
+    );
+  },
   delete: (resId: string) =>
     api.delete<{ res_id: string }>(`/api/ai/artifacts/${encodeURIComponent(resId)}`),
   extendTtl: (resId: string, days = 30) =>
@@ -8187,7 +8238,11 @@ export const memoryApi = {
       deleted_preferences?: number;
     }>(`/api/ai/memory/scopes/${encodeURIComponent(scopeKey)}`),
   /** 零 LLM 索引对账重建。scope_key 是 query 参数（POST body 传不进去，后端只认 query）。 */
-  rebuildHierGraph: (params?: { group_id?: string; scope_key?: string; vectors_only?: boolean }) => {
+  rebuildHierGraph: (params?: {
+    group_id?: string;
+    scope_key?: string;
+    vectors_only?: boolean;
+  }) => {
     const query = new URLSearchParams();
     if (params?.group_id) query.set('group_id', params.group_id);
     if (params?.scope_key) query.set('scope_key', params.scope_key);

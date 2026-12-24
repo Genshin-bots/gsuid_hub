@@ -11,8 +11,8 @@
  * 筛选 / 翻页状态提升到合并页，列表加载留在本组件内；
  * 回车 / 查询 / 刷新由合并页递增 refreshKey 触发，不跨组件传函数引用。
  */
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { Check, Copy, Download, Eye, RefreshCw, Trash2 } from 'lucide-react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { Check, Copy, Download, Eye, FileText, RefreshCw, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { useLanguage } from '@/contexts/LanguageContext';
@@ -29,7 +29,6 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { TruncatedText } from '@/components/ui/truncated-text';
 import {
   Select,
   SelectContent,
@@ -48,14 +47,18 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { tabToolbarControlClass } from '@/components/ui/TabButtonGroup';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { TruncatedText } from '@/components/ui/truncated-text';
 import {
   aiToolOutputsApi,
   getApiErrorMessage,
+  type AIOutputsIndexStatus,
   type AIToolOutputDetail,
   type AIToolOutputItem,
 } from '@/lib/api';
 import { cn, copyTextToClipboard, formatBytes } from '@/lib/utils';
-import { TOOL_ALL } from './constants';
+import { formatCompactTimestamp, TOOL_ALL } from './constants';
+import { DateRangePicker } from './DateRangePicker';
 import {
   detailAsideClass,
   detailBodyClass,
@@ -64,7 +67,14 @@ import {
   detailMainClass,
   detailSectionTitleClass,
 } from './detailLayout';
-import { MetaRow } from './shared';
+import {
+  IndexProgressBadge,
+  MatchSnippetsBox,
+  MetaRow,
+  OutputsPagination,
+  SearchDegradedBadge,
+} from './shared';
+import { useOutputsIndexPolling } from './useOutputsIndexPolling';
 
 const PAGE_SIZE = 50;
 
@@ -74,6 +84,12 @@ export interface ToolOutputsPanelProps {
   keywordDraft: string;
   onKeywordDraftChange: (value: string) => void;
   onSearch: () => void;
+  /** true = 同步检索落盘正文全文（FTS5） */
+  searchBody: boolean;
+  onSearchBodyChange: (value: boolean) => void;
+  createdFrom: string;
+  createdTo: string;
+  onCreatedRangeChange: (range: { from: string; to: string }) => void;
   toolName: string;
   onToolNameChange: (value: string) => void;
   toolNames: string[];
@@ -85,13 +101,19 @@ export interface ToolOutputsPanelProps {
   onRefresh: () => void;
 }
 
-/** 常驻筛选行。控件高度对齐 TabButtonGroup 内钮（h-10），与页签行同一视觉节奏。 */
+/** 常驻筛选行。控件高度对齐 TabButtonGroup 外壳（tabToolbarControlClass）。 */
 export function ToolOutputsFilters(props: ToolOutputsPanelProps) {
   const { t } = useLanguage();
+  const expiredSwitchId = useId();
   const {
     keywordDraft,
     onKeywordDraftChange,
     onSearch,
+    searchBody,
+    onSearchBodyChange,
+    createdFrom,
+    createdTo,
+    onCreatedRangeChange,
     toolName,
     onToolNameChange,
     toolNames,
@@ -100,21 +122,49 @@ export function ToolOutputsFilters(props: ToolOutputsPanelProps) {
   } = props;
 
   return (
-    // 窄屏两行、每行都铺满：第一行输入框（basis-full 独占），第二行「工具下拉（flex-1）+ 查询 + 含已过期」；
-    // ≥768 回到原样（一行自适应，工具下拉 150px）。
-    <div className="flex w-full min-w-0 flex-wrap items-center justify-start gap-2 md:w-auto md:min-w-auto md:justify-end">
+    <div className="grid w-full min-w-0 grid-cols-2 items-center gap-2 md:flex md:flex-wrap md:items-center">
       <Input
-        className={cn(tabToolbarControlClass, 'min-w-0 basis-full md:w-[240px] md:flex-initial')}
-        placeholder={t('aiToolOutputs.toolbar.keywordPlaceholder')}
+        className={cn(tabToolbarControlClass, 'col-span-2 min-w-0 md:min-w-[220px] md:flex-1')}
+        placeholder={
+          searchBody
+            ? t('aiToolOutputs.toolbar.keywordBodyPlaceholder')
+            : t('aiToolOutputs.toolbar.keywordPlaceholder')
+        }
         value={keywordDraft}
         onChange={(e) => onKeywordDraftChange(e.target.value)}
         onKeyDown={(e) => {
           if (e.key === 'Enter') onSearch();
         }}
       />
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Button
+            type="button"
+            variant={searchBody ? 'default' : 'outline'}
+            className={cn(
+              tabToolbarControlClass,
+              'order-3 w-full gap-1.5 md:order-none md:w-auto md:shrink-0',
+            )}
+            onClick={() => onSearchBodyChange(!searchBody)}
+          >
+            <FileText className="h-4 w-4 shrink-0" />
+            <span className="truncate">{t('aiOutputs.searchBody')}</span>
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent>{t('aiOutputs.searchBodyHint')}</TooltipContent>
+      </Tooltip>
+      <DateRangePicker
+        from={createdFrom}
+        to={createdTo}
+        onChange={onCreatedRangeChange}
+        className="order-1 min-w-0 w-full md:order-none md:w-[196px] md:flex-none"
+      />
       <Select value={toolName} onValueChange={onToolNameChange}>
         <SelectTrigger
-          className={cn(tabToolbarControlClass, 'w-full min-w-0 flex-1 md:w-[150px] md:flex-none')}
+          className={cn(
+            tabToolbarControlClass,
+            'order-2 min-w-0 w-full md:order-none md:w-[170px] md:flex-none',
+          )}
         >
           <SelectValue />
         </SelectTrigger>
@@ -127,12 +177,23 @@ export function ToolOutputsFilters(props: ToolOutputsPanelProps) {
           ))}
         </SelectContent>
       </Select>
-      <Button className={cn(tabToolbarControlClass, 'shrink-0')} onClick={onSearch}>
+      <Button
+        type="button"
+        className={cn(
+          tabToolbarControlClass,
+          'order-5 col-span-2 w-full md:order-none md:w-auto md:shrink-0',
+        )}
+        onClick={onSearch}
+      >
         {t('aiToolOutputs.toolbar.search')}
       </Button>
-      <div className="flex shrink-0 items-center gap-2 pl-1">
-        <Switch checked={includeExpired} onCheckedChange={onIncludeExpiredChange} />
-        <Label className="whitespace-nowrap cursor-pointer">
+      <div className="order-4 flex h-10 items-center justify-center gap-2 md:order-none md:h-auto md:shrink-0 md:justify-start md:pl-1">
+        <Switch
+          id={expiredSwitchId}
+          checked={includeExpired}
+          onCheckedChange={onIncludeExpiredChange}
+        />
+        <Label htmlFor={expiredSwitchId} className="whitespace-nowrap cursor-pointer">
           {t('aiToolOutputs.toolbar.includeExpired')}
         </Label>
       </div>
@@ -142,50 +203,91 @@ export function ToolOutputsFilters(props: ToolOutputsPanelProps) {
 
 export function ToolOutputsPanel(props: ToolOutputsPanelProps) {
   const { t } = useLanguage();
-  const { keyword, toolName, includeExpired, offset, refreshKey, onOffsetChange } = props;
+  const {
+    keyword,
+    searchBody,
+    createdFrom,
+    createdTo,
+    toolName,
+    includeExpired,
+    offset,
+    refreshKey,
+    onOffsetChange,
+  } = props;
   const [items, setItems] = useState<AIToolOutputItem[]>([]);
   const [total, setTotal] = useState(0);
+  const [indexStatus, setIndexStatus] = useState<AIOutputsIndexStatus | null>(null);
+  const [searchEngine, setSearchEngine] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [openId, setOpenId] = useState<string | null>(null);
   const [detail, setDetail] = useState<AIToolOutputDetail | null>(null);
   const [payloadCopied, setPayloadCopied] = useState(false);
   const payloadCopyTimerRef = useRef<number | null>(null);
+  const loadReqIdRef = useRef(0);
+  const detailReqIdRef = useRef(0);
+
+  const effectiveSearchBody = Boolean(keyword.trim() && searchBody);
 
   const load = useCallback(async () => {
+    const reqId = ++loadReqIdRef.current;
     setLoading(true);
     try {
       const res = await aiToolOutputsApi.list({
         keyword: keyword.trim() || undefined,
+        search_body: effectiveSearchBody || undefined,
+        created_from: createdFrom || undefined,
+        created_to: createdTo || undefined,
         tool_name: toolName === TOOL_ALL ? undefined : toolName,
         include_expired: includeExpired,
         limit: PAGE_SIZE,
         offset,
       });
+      if (reqId !== loadReqIdRef.current) return;
+      setIndexStatus(res.index_status ?? null);
+      setSearchEngine(res.search_engine ?? null);
       setItems(res.items ?? []);
       setTotal(res.total ?? 0);
       setSelected(new Set());
     } catch (e) {
+      if (reqId !== loadReqIdRef.current) return;
       toast.error(getApiErrorMessage(e, t('aiToolOutputs.messages.loadFail')));
       setItems([]);
       setTotal(0);
+      setSearchEngine(null);
     } finally {
-      setLoading(false);
+      if (reqId === loadReqIdRef.current) {
+        setLoading(false);
+      }
     }
-  }, [keyword, toolName, includeExpired, offset, t]);
+  }, [keyword, effectiveSearchBody, createdFrom, createdTo, toolName, includeExpired, offset, t]);
 
   const loadRef = useRef(load);
   loadRef.current = load;
 
   useEffect(() => {
     void loadRef.current();
-  }, [keyword, toolName, includeExpired, offset, refreshKey]);
+  }, [
+    keyword,
+    effectiveSearchBody,
+    createdFrom,
+    createdTo,
+    toolName,
+    includeExpired,
+    offset,
+    refreshKey,
+  ]);
+
+  useOutputsIndexPolling(indexStatus, setIndexStatus, () => void loadRef.current());
 
   useEffect(() => {
-    if (!openId && payloadCopyTimerRef.current) {
-      window.clearTimeout(payloadCopyTimerRef.current);
-      payloadCopyTimerRef.current = null;
-      setPayloadCopied(false);
+    if (!openId) {
+      detailReqIdRef.current += 1;
+      if (payloadCopyTimerRef.current) {
+        window.clearTimeout(payloadCopyTimerRef.current);
+        payloadCopyTimerRef.current = null;
+        setPayloadCopied(false);
+      }
     }
     return () => {
       if (payloadCopyTimerRef.current) {
@@ -195,12 +297,15 @@ export function ToolOutputsPanel(props: ToolOutputsPanelProps) {
   }, [openId]);
 
   const openDetail = async (id: string) => {
+    const reqId = ++detailReqIdRef.current;
     setOpenId(id);
     setDetail(null);
     try {
-      const data = await aiToolOutputsApi.getDetail(id);
+      const data = await aiToolOutputsApi.getDetail(id, 12000, keyword.trim() || undefined);
+      if (reqId !== detailReqIdRef.current) return;
       setDetail(data);
     } catch (e) {
+      if (reqId !== detailReqIdRef.current) return;
       toast.error(getApiErrorMessage(e, t('aiToolOutputs.messages.loadFail')));
     }
   };
@@ -225,8 +330,11 @@ export function ToolOutputsPanel(props: ToolOutputsPanelProps) {
       const a = document.createElement('a');
       a.href = url;
       a.download = `${id}.md`;
+      a.rel = 'noopener noreferrer';
+      document.body.appendChild(a);
       a.click();
-      URL.revokeObjectURL(url);
+      a.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
     } catch (err) {
       toast.error(getApiErrorMessage(err, t('aiToolOutputs.messages.downloadFail')));
     }
@@ -278,8 +386,6 @@ export function ToolOutputsPanel(props: ToolOutputsPanelProps) {
 
   const pageFrom = total === 0 ? 0 : offset + 1;
   const pageTo = Math.min(offset + items.length, total);
-  const canPrev = offset > 0;
-  const canNext = offset + PAGE_SIZE < total;
 
   return (
     <>
@@ -296,6 +402,14 @@ export function ToolOutputsPanel(props: ToolOutputsPanelProps) {
             </CardDescription>
           </div>
           <div className="flex shrink-0 flex-wrap items-center gap-2">
+            <SearchDegradedBadge
+              show={effectiveSearchBody && searchEngine === 'sql' && !indexStatus?.indexing}
+            />
+            <IndexProgressBadge
+              status={indexStatus}
+              kind="tool_output"
+              onStatusChange={setIndexStatus}
+            />
             {selected.size > 0 && (
               <Button variant="destructive" className="whitespace-nowrap" onClick={removeBatch}>
                 <Trash2 className="w-4 h-4" />
@@ -359,9 +473,14 @@ export function ToolOutputsPanel(props: ToolOutputsPanelProps) {
                       <TableCell className="font-mono text-xs max-w-[120px]">
                         <TruncatedText text={row.owner_user_id || '—'} />
                       </TableCell>
-                      <TableCell>{formatBytes(row.size_bytes)}</TableCell>
-                      <TableCell className="text-xs text-muted-foreground">
-                        {row.created_at ?? '—'}
+                      <TableCell className="whitespace-nowrap tabular-nums">
+                        {formatBytes(row.size_bytes)}
+                      </TableCell>
+                      <TableCell
+                        className="whitespace-nowrap text-xs text-muted-foreground tabular-nums"
+                        title={row.created_at ?? undefined}
+                      >
+                        {formatCompactTimestamp(row.created_at)}
                       </TableCell>
                       <TableCell className="text-right">
                         <div className="inline-flex gap-1">
@@ -408,7 +527,7 @@ export function ToolOutputsPanel(props: ToolOutputsPanelProps) {
           )}
 
           {/* 移动端：7 列表格在 ~311px 内只剩复选框一列，操作列够不到 → 卡片替代表格 */}
-          {items.length > 0 && (
+          {!loading && items.length > 0 && (
             <div className="md:hidden space-y-2">
               {items.map((row) => (
                 <div key={row.id} className="rounded-lg border border-border/50 p-3 space-y-2">
@@ -428,9 +547,11 @@ export function ToolOutputsPanel(props: ToolOutputsPanelProps) {
                   <div className="flex items-center gap-2 text-xs text-muted-foreground">
                     <span className="truncate font-mono">{row.owner_user_id || '—'}</span>
                     <span aria-hidden>·</span>
-                    <span className="shrink-0">{formatBytes(row.size_bytes)}</span>
+                    <span className="shrink-0 tabular-nums">{formatBytes(row.size_bytes)}</span>
                     <span aria-hidden>·</span>
-                    <span className="shrink-0">{row.created_at ?? '—'}</span>
+                    <span className="shrink-0 tabular-nums">
+                      {formatCompactTimestamp(row.created_at)}
+                    </span>
                     <div className="ml-auto flex shrink-0 gap-1">
                       <Button
                         size="icon"
@@ -464,33 +585,29 @@ export function ToolOutputsPanel(props: ToolOutputsPanelProps) {
             </div>
           )}
 
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-xs text-muted-foreground">
-              {t('aiToolOutputs.pagination.label', { from: pageFrom, to: pageTo, total })}
-            </span>
-            <div className="flex gap-2">
-              <Button
-                variant="outline"
-                className="h-9"
-                disabled={!canPrev || loading}
-                onClick={() => onOffsetChange(Math.max(0, offset - PAGE_SIZE))}
-              >
-                {t('aiToolOutputs.pagination.prev')}
-              </Button>
-              <Button
-                variant="outline"
-                className="h-9"
-                disabled={!canNext || loading}
-                onClick={() => onOffsetChange(offset + PAGE_SIZE)}
-              >
-                {t('aiToolOutputs.pagination.next')}
-              </Button>
-            </div>
-          </div>
+          <OutputsPagination
+            label={t('aiToolOutputs.pagination.label', { from: pageFrom, to: pageTo, total })}
+            offset={offset}
+            pageSize={PAGE_SIZE}
+            total={total}
+            paging
+            loading={loading}
+            prevLabel={t('aiToolOutputs.pagination.prev')}
+            nextLabel={t('aiToolOutputs.pagination.next')}
+            onOffsetChange={onOffsetChange}
+          />
         </CardContent>
       </Card>
 
-      <Dialog open={!!openId} onOpenChange={(o) => !o && setOpenId(null)}>
+      <Dialog
+        open={!!openId}
+        onOpenChange={(o) => {
+          if (!o) {
+            detailReqIdRef.current += 1;
+            setOpenId(null);
+          }
+        }}
+      >
         <DialogContent className={detailDialogClass}>
           <DialogHeader className={detailHeaderClass}>
             <DialogTitle className="font-mono text-base break-all">{openId ?? '—'}</DialogTitle>
@@ -568,6 +685,8 @@ export function ToolOutputsPanel(props: ToolOutputsPanelProps) {
                   {payloadCopied ? t('aiToolOutputs.detail.copied') : t('common.copy')}
                 </Button>
               </div>
+
+              {detail && <MatchSnippetsBox snippets={detail.match_snippets} />}
 
               {detail ? (
                 <div className="min-w-0 rounded-xl border border-border bg-background shadow-sm">

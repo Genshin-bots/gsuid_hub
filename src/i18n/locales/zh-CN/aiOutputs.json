@@ -1,4 +1,21 @@
 {
   "title": "AI 产出物与落盘",
-  "description": "浏览 Agent 任务产出、工具全文落盘、各人格最近的自主行动，以及全部角色的关系温度。"
+  "description": "浏览 Agent 任务产出、工具全文落盘、各人格最近的自主行动，以及全部角色的关系温度。",
+  "dateRange": {
+    "placeholder": "生成时间",
+    "today": "今天",
+    "last7d": "近 7 天",
+    "last30d": "近 30 天",
+    "clear": "清空"
+  },
+  "searchBody": "搜正文",
+  "searchBodyHint": "同时检索落盘正文全文（FTS5 索引）",
+  "searchBodyFallback": "全文索引未就绪，本次仅搜摘要与元信息",
+  "indexBuilding": "全文索引构建中 {indexed}/{total}",
+  "indexFailed": "全文索引构建失败",
+  "indexRetry": "重试",
+  "matchSnippetsTitle": "正文命中片段 ({count})",
+  "pagination": {
+    "jumpAria": "跳转到指定页"
+  }
 }

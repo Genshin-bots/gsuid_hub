@@ -3,7 +3,8 @@
   "description": "FileOS アーカイブ（web 検索など長いツール戻り値）を閲覧。絞り込み・検索・プレビュー・一括削除。",
   "toolbar": {
     "keyword": "検索",
-    "keywordPlaceholder": "要約 / id / ツール / session",
+    "keywordPlaceholder": "要約 / ID / ツール / session",
+    "keywordBodyPlaceholder": "要約 / ID / 本文全文を検索…",
     "toolName": "ツール",
     "toolAll": "すべてのツール",
     "search": "検索",

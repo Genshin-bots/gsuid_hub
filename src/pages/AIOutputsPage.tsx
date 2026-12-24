@@ -11,7 +11,7 @@
  * - /ai-tool-outputs 旧深链重定向过来，cognition.ts 的 to_ / sa_ 跳转仍落在工具落盘页签；
  * - 分享 / 刷新 URL 能回到同一个页签。
  */
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Compass, FileSearch, Heart, PackageOpen } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
 
@@ -37,7 +37,12 @@ import {
 } from './AIOutputs/ToolOutputsPanel';
 import { AutonomyFilters, AutonomyPanel, type AutonomyPanelProps } from './AIOutputs/AutonomyPanel';
 import { RelationshipPanel } from './AIOutputs/RelationshipPanel';
-import { AUTONOMY_PERSONA_ALL, TOOL_ALL } from './AIOutputs/constants';
+import {
+  ARTIFACT_KIND_ALL,
+  AUTONOMY_PERSONA_ALL,
+  DEFAULT_ARTIFACT_KINDS,
+  TOOL_ALL,
+} from './AIOutputs/constants';
 
 const TAB_OUTPUTS = 'toolOutputs';
 const TAB_AUTONOMY = 'autonomy';
@@ -57,6 +62,8 @@ export default function AIOutputsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   // 产出物是默认页签，URL 保持干净；只有切到工具落盘才带 ?tab=
   const tab = pageTab(searchParams.get('tab'));
+  const urlRootTaskId = (searchParams.get('root_task_id') ?? '').trim();
+
   const changeTab = useCallback(
     (value: string) => {
       if (value === TAB_OUTPUTS || value === TAB_AUTONOMY || value === TAB_RELATIONSHIP) {
@@ -69,8 +76,13 @@ export default function AIOutputsPage() {
   );
 
   // ── 产出物面板的筛选状态（筛选行在常驻区，故提升到这里） ──────────────
-  const [rootTaskId, setRootTaskId] = useState('');
-  const [useAll, setUseAll] = useState(true);
+  const [artifactsKeyword, setArtifactsKeyword] = useState('');
+  const [artifactsKeywordDraft, setArtifactsKeywordDraft] = useState('');
+  const [artifactsSearchBody, setArtifactsSearchBody] = useState(false);
+  const [artifactsDateFrom, setArtifactsDateFrom] = useState('');
+  const [artifactsDateTo, setArtifactsDateTo] = useState('');
+  const [artifactKind, setArtifactKind] = useState(ARTIFACT_KIND_ALL);
+  const [artifactKinds, setArtifactKinds] = useState<string[]>([...DEFAULT_ARTIFACT_KINDS]);
   const [fromProfile, setFromProfile] = useState('');
   const [fromProfiles, setFromProfiles] = useState<string[]>([]);
   /** from_profile（= AgentNode node_id）→ ICON 插件名；查不到节点的历史产出物留空走兜底图标 */
@@ -78,21 +90,34 @@ export default function AIOutputsPage() {
   const [artifactsExpired, setArtifactsExpired] = useState(false);
   const [artifactsOffset, setArtifactsOffset] = useState(0);
   const [artifactsRefreshKey, setArtifactsRefreshKey] = useState(0);
+  const lastUrlRootRef = useRef(urlRootTaskId);
 
-  const refreshArtifacts = useCallback(() => {
+  useEffect(() => {
+    if (urlRootTaskId === lastUrlRootRef.current) return;
+    lastUrlRootRef.current = urlRootTaskId;
     setArtifactsOffset(0);
-    setArtifactsRefreshKey((k) => k + 1);
-  }, []);
-  const changeUseAll = useCallback((next: boolean) => {
-    setUseAll(next);
+  }, [urlRootTaskId]);
+
+  const clearUrlRootTaskId = useCallback(() => {
+    const next = new URLSearchParams(searchParams);
+    next.delete('root_task_id');
+    setSearchParams(next, { replace: true });
     setArtifactsOffset(0);
-    // 切回「全部」时清掉已填的 root_task_id，避免「按 ID 过滤」残留文案干扰
-    if (next) setRootTaskId('');
-  }, []);
+  }, [searchParams, setSearchParams]);
+
+  const bumpArtifactsRefresh = useCallback(() => setArtifactsRefreshKey((k) => k + 1), []);
+  const submitArtifactsSearch = useCallback(() => {
+    setArtifactsOffset(0);
+    setArtifactsKeyword(artifactsKeywordDraft.trim());
+    bumpArtifactsRefresh();
+  }, [artifactsKeywordDraft, bumpArtifactsRefresh]);
 
   // ── 工具落盘面板的筛选状态 ───────────────────────────────────────────
   const [keyword, setKeyword] = useState('');
   const [keywordDraft, setKeywordDraft] = useState('');
+  const [outputsSearchBody, setOutputsSearchBody] = useState(false);
+  const [outputsDateFrom, setOutputsDateFrom] = useState('');
+  const [outputsDateTo, setOutputsDateTo] = useState('');
   const [toolName, setToolName] = useState(TOOL_ALL);
   const [toolNames, setToolNames] = useState<string[]>([]);
   const [outputsExpired, setOutputsExpired] = useState(false);
@@ -128,6 +153,10 @@ export default function AIOutputsPage() {
         const res = await aiArtifactsApi.fromProfiles({ includeExpired: artifactsExpired });
         if (cancelled) return;
         setFromProfiles((res.items ?? []).map((item) => item.from_profile).filter(Boolean));
+        if (Array.isArray(res.artifact_kinds) && res.artifact_kinds.length > 0) {
+          const merged = Array.from(new Set([...DEFAULT_ARTIFACT_KINDS, ...res.artifact_kinds]));
+          setArtifactKinds(merged);
+        }
       } catch (e) {
         if (cancelled) return;
         setFromProfiles([]);
@@ -173,11 +202,55 @@ export default function AIOutputsPage() {
     bumpOutputsRefresh();
   }, [keywordDraft, bumpOutputsRefresh]);
 
+  /** 切换「搜正文」时同步已输入但未按回车的草稿词，并在有词变化时回第一页。 */
+  const toggleSearchBody = (
+    next: boolean,
+    draft: string,
+    committed: string,
+    setSearchBody: (v: boolean) => void,
+    setCommitted: (v: string) => void,
+    setOffset: (v: number) => void,
+  ) => {
+    setSearchBody(next);
+    const nextKw = draft.trim();
+    if (nextKw !== committed) {
+      setCommitted(nextKw);
+      setOffset(0);
+    } else if (nextKw) {
+      setOffset(0);
+    }
+  };
+
   const artifactsProps: ArtifactsPanelProps = {
-    rootTaskId,
-    onRootTaskIdChange: setRootTaskId,
-    useAll,
-    onUseAllChange: changeUseAll,
+    rootTaskId: urlRootTaskId,
+    onClearRootTaskId: clearUrlRootTaskId,
+    keyword: artifactsKeyword,
+    keywordDraft: artifactsKeywordDraft,
+    onKeywordDraftChange: setArtifactsKeywordDraft,
+    onSearch: submitArtifactsSearch,
+    searchBody: artifactsSearchBody,
+    onSearchBodyChange: (value) =>
+      toggleSearchBody(
+        value,
+        artifactsKeywordDraft,
+        artifactsKeyword,
+        setArtifactsSearchBody,
+        setArtifactsKeyword,
+        setArtifactsOffset,
+      ),
+    createdFrom: artifactsDateFrom,
+    createdTo: artifactsDateTo,
+    onCreatedRangeChange: ({ from, to }) => {
+      setArtifactsDateFrom(from);
+      setArtifactsDateTo(to);
+      setArtifactsOffset(0);
+    },
+    artifactKind,
+    onArtifactKindChange: (value) => {
+      setArtifactKind(value);
+      setArtifactsOffset(0);
+    },
+    artifactKinds,
     fromProfile,
     onFromProfileChange: (value) => {
       setFromProfile(value);
@@ -193,7 +266,7 @@ export default function AIOutputsPage() {
     offset: artifactsOffset,
     onOffsetChange: setArtifactsOffset,
     refreshKey: artifactsRefreshKey,
-    onRefresh: refreshArtifacts,
+    onRefresh: bumpArtifactsRefresh,
   };
 
   const toolOutputsProps: ToolOutputsPanelProps = {
@@ -201,6 +274,23 @@ export default function AIOutputsPage() {
     keywordDraft,
     onKeywordDraftChange: setKeywordDraft,
     onSearch: submitToolOutputsSearch,
+    searchBody: outputsSearchBody,
+    onSearchBodyChange: (value) =>
+      toggleSearchBody(
+        value,
+        keywordDraft,
+        keyword,
+        setOutputsSearchBody,
+        setKeyword,
+        setOutputsOffset,
+      ),
+    createdFrom: outputsDateFrom,
+    createdTo: outputsDateTo,
+    onCreatedRangeChange: ({ from, to }) => {
+      setOutputsDateFrom(from);
+      setOutputsDateTo(to);
+      setOutputsOffset(0);
+    },
     toolName,
     onToolNameChange: (value) => {
       setToolName(value);
@@ -267,24 +357,31 @@ export default function AIOutputsPage() {
         </div>
       }
       toolbar={
-        <div className="flex w-full min-w-0 flex-wrap items-center justify-between gap-3">
-          <div className={cn(tabToolbarGroupWrapClass, 'shrink-0')}>
-            <TabButtonGroup
-              options={tabOptions}
-              value={tab}
-              onValueChange={changeTab}
-              className="shrink-0"
-            />
+        <div className="flex w-full min-w-0 flex-col gap-2.5">
+          <div className="flex w-full min-w-0 flex-wrap items-center justify-between gap-2">
+            <div className={cn(tabToolbarGroupWrapClass, 'shrink-0')}>
+              <TabButtonGroup
+                options={tabOptions}
+                value={tab}
+                onValueChange={changeTab}
+                className="shrink-0"
+              />
+            </div>
+            {tab === TAB_AUTONOMY && (
+              <div className="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-2">
+                <AutonomyFilters {...autonomyProps} />
+              </div>
+            )}
           </div>
-          <div className="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-2">
-            {tab === 'artifacts' ? (
-              <ArtifactsFilters {...artifactsProps} />
-            ) : tab === TAB_OUTPUTS ? (
-              <ToolOutputsFilters {...toolOutputsProps} />
-            ) : tab === TAB_AUTONOMY ? (
-              <AutonomyFilters {...autonomyProps} />
-            ) : null}
-          </div>
+          {tab !== TAB_RELATIONSHIP && tab !== TAB_AUTONOMY && (
+            <div className="w-full min-w-0">
+              {tab === 'artifacts' ? (
+                <ArtifactsFilters {...artifactsProps} />
+              ) : (
+                <ToolOutputsFilters {...toolOutputsProps} />
+              )}
+            </div>
+          )}
         </div>
       }
     >

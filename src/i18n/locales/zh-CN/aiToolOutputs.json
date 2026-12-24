@@ -3,7 +3,8 @@
   "description": "浏览 FileOS 存档（web 搜索等较长工具返回）。可筛选、搜索、预览与批量删除。",
   "toolbar": {
     "keyword": "搜索",
-    "keywordPlaceholder": "摘要 / id / 工具名 / session",
+    "keywordPlaceholder": "摘要 / ID / 工具名 / session",
+    "keywordBodyPlaceholder": "搜索摘要 / ID / 落盘正文全文…",
     "toolName": "工具",
     "toolAll": "全部工具",
     "search": "查询",
@@ -16,7 +17,7 @@
     "summary": "摘要",
     "owner": "所有者",
     "size": "大小",
-    "createdAt": "创建时间",
+    "createdAt": "生成时间",
     "actions": "操作",
     "noData": "暂无落盘记录"
   },

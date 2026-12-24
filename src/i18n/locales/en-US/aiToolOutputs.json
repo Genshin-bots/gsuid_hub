@@ -3,7 +3,8 @@
   "description": "Browse FileOS archives (long tool returns such as web search). Filter, search, preview, and bulk delete.",
   "toolbar": {
     "keyword": "Search",
-    "keywordPlaceholder": "summary / id / tool / session",
+    "keywordPlaceholder": "summary / ID / tool / session",
+    "keywordBodyPlaceholder": "Search summary / ID / full body…",
     "toolName": "Tool",
     "toolAll": "All tools",
     "search": "Apply",

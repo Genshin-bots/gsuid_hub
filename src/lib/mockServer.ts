@@ -122,6 +122,7 @@ import {
   generateBatchPushTargets,
   generateAllArtifacts,
   generateArtifactFromProfiles,
+  generateOutputsIndexStatus,
   generateAutonomyFeed,
   generateSystemCoreConfig,
   generateSystemCoreConfigOptions,
@@ -1811,6 +1812,16 @@ const routes: Route[] = [
     m: 'GET',
     re: /^\/api\/ai\/kanban\/tasks\/([^/]+)$/,
     h: ({ url }) => generateKanbanTaskDetail(),
+  },
+  {
+    m: 'GET',
+    re: /^\/api\/ai\/outputs\/index-status$/,
+    h: () => generateOutputsIndexStatus(),
+  },
+  {
+    m: 'POST',
+    re: /^\/api\/ai\/outputs\/index-reconcile$/,
+    h: () => generateOutputsIndexStatus(),
   },
   {
     m: 'GET',

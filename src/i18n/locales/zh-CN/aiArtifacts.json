@@ -2,10 +2,12 @@
   "title": "AI 产出物",
   "description": "Agent 任务产生的中间产物 / 最终成品的全局浏览。支持删除与延长 TTL。",
   "toolbar": {
-    "filterRoot": "按 root_task_id 过滤",
-    "filterRootAll": "全部",
+    "keywordPlaceholder": "搜索摘要 / ID / root_task_id / From",
+    "keywordBodyPlaceholder": "搜索摘要 / ID / 落盘正文全文…",
+    "filterKindAll": "全部类型",
     "filterFrom": "按 From 筛选",
     "filterFromAll": "全部 From",
+    "search": "查询",
     "includeExpired": "含已过期",
     "refresh": "刷新"
   },
@@ -15,6 +17,7 @@
     "task": "Task",
     "profile": "From",
     "size": "大小",
+    "createdAt": "生成时间",
     "expiresAt": "过期时间",
     "actions": "操作",
     "noData": "暂无数据"
@@ -29,6 +32,7 @@
     "imageTitle": "图片预览",
     "imageLoading": "图片加载中…",
     "payloadEmpty": "(该 artifact 没有 inline / on-disk payload)",
+    "payloadBinary": "二进制文件暂不支持文本预览，请点击右上角下载查看原文件。",
     "viewRaw": "原文",
     "viewRendered": "渲染",
     "summaryTitle": "摘要",
@@ -48,10 +52,9 @@
     "deletedFail": "删除失败",
     "extended": "TTL 已延长",
     "extendedFail": "延长失败",
-    "loadFail": "加载失败",
-    "filterNeeded": "请提供 root_task_id（仅展示该任务树下的产出物；查看全局请勾选「全部」）"
+    "loadFail": "加载失败"
   },
-  "modeAll": "global",
-  "modeRoot": "root_task_id = {root}",
+  "modeAll": "显示 {from}–{to} / 共 {total} 条",
+  "rootFilterClear": "清除 root_task_id 精确筛选",
   "confirmDelete": "确认删除 artifact {id}?"
 }

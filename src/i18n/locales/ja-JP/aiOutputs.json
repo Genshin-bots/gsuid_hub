@@ -1,4 +1,21 @@
 {
   "title": "成果物とツール落盤",
-  "description": "Agent の成果物・ツール落盤・各人格の最近の自主行動・関係温度を閲覧する。"
+  "description": "Agent の成果物・ツール落盤・各人格の最近の自主行動・関係温度を閲覧する。",
+  "dateRange": {
+    "placeholder": "作成日時",
+    "today": "今日",
+    "last7d": "過去 7 日",
+    "last30d": "過去 30 日",
+    "clear": "クリア"
+  },
+  "searchBody": "本文も検索",
+  "searchBodyHint": "落盤ファイルの本文も含めて全文検索（FTS5 索引）",
+  "searchBodyFallback": "全文索引が未準備のため概要・メタ情報のみ検索しました",
+  "indexBuilding": "全文索引を構築中 {indexed}/{total}",
+  "indexFailed": "全文索引の構築に失敗しました",
+  "indexRetry": "再試行",
+  "matchSnippetsTitle": "本文ヒット抜粋 ({count})",
+  "pagination": {
+    "jumpAria": "指定ページへ移動"
+  }
 }
