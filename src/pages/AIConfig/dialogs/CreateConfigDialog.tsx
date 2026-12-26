@@ -587,7 +587,7 @@ export function CreateConfigDialog(props: CreateConfigDialogProps) {
       }}
     >
       <DialogContent
-        className="w-[95vw] max-w-[95vw] max-h-[88dvh] lg:w-[75vw] lg:min-w-[min(94vw,1080px)] lg:max-w-[min(94vw,1800px)] lg:h-[75vh] lg:min-h-[min(86vh,680px)] flex flex-col gap-4 p-4 sm:p-6 glass-card"
+        className="w-[95vw] max-w-[95vw] h-[88dvh] max-h-[88dvh] lg:w-[75vw] lg:min-w-[min(94vw,1080px)] lg:max-w-[min(94vw,1800px)] lg:h-[75vh] lg:min-h-[min(86vh,680px)] flex flex-col gap-4 p-4 sm:p-6 overflow-hidden glass-card"
         onPointerDownOutside={(e) => {
           if (unlockConfirmOpen) e.preventDefault();
         }}
@@ -611,9 +611,9 @@ export function CreateConfigDialog(props: CreateConfigDialogProps) {
           </DialogDescription>
         </DialogHeader>
 
-        <div className="grid grid-cols-1 lg:grid-cols-[300px_minmax(0,1fr)] gap-4 flex-1 min-h-0 overflow-y-auto lg:overflow-hidden">
+        <div className="flex flex-col lg:grid lg:grid-cols-[300px_minmax(0,1fr)] gap-4 flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain lg:overflow-hidden">
           {/* 左侧：配置摘要、分区导航与操作 */}
-          <aside className="flex flex-col gap-3 shrink-0 lg:h-full lg:min-h-0">
+          <aside className="flex flex-col gap-3 shrink-0 min-w-0 lg:h-full lg:min-h-0">
             <div className="rounded-lg border border-border/50 bg-background/40 p-3.5 space-y-3">
               <div className="flex items-start gap-2.5 min-w-0">
                 {selectedPreset ? (
@@ -749,8 +749,8 @@ export function CreateConfigDialog(props: CreateConfigDialogProps) {
             </div>
           </aside>
 
-          {/* 右侧：与左侧等高的独立滚动列表 */}
-          <div className="min-w-0 flex flex-col lg:min-h-0 overflow-hidden rounded-lg border border-border/50 bg-background/30">
+          {/* 右侧：与左侧等高的独立滚动列表（移动端不压缩，随外层单列整页滚动） */}
+          <div className="shrink-0 lg:shrink min-w-0 flex flex-col lg:min-h-0 overflow-hidden rounded-lg border border-border/50 bg-background/30">
             {/* 右侧顶部标题栏（非 sticky，避免在弹窗内嵌套 backdrop-blur 影响输入框合成与 IME） */}
             <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 border-b border-border/50 bg-background/80">
               {effectiveSection === 'presets' && (
@@ -897,7 +897,7 @@ export function CreateConfigDialog(props: CreateConfigDialogProps) {
             )}
 
             {/* 右侧滚动内容区 */}
-            <div className="lg:flex-1 lg:min-h-0 lg:overflow-y-auto">
+            <div className="lg:flex-1 lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain">
               {/* 预设列表 */}
               {effectiveSection === 'presets' &&
                 (filteredPresets.length === 0 ? (

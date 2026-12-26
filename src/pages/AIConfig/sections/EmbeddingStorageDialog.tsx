@@ -350,8 +350,8 @@ export function EmbeddingStorageDialog({ open, onOpenChange, t }: EmbeddingStora
   return (
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="w-[95vw] max-w-[95vw] max-h-[88dvh] lg:w-[75vw] lg:min-w-[min(94vw,1080px)] lg:max-w-[min(94vw,1800px)] lg:h-[75vh] lg:min-h-[min(86vh,680px)] flex flex-col gap-4">
-          <DialogHeader className="pr-10">
+        <DialogContent className="w-[95vw] max-w-[95vw] h-[88dvh] max-h-[88dvh] lg:w-[75vw] lg:min-w-[min(94vw,1080px)] lg:max-w-[min(94vw,1800px)] lg:h-[75vh] lg:min-h-[min(86vh,680px)] flex flex-col gap-4 overflow-hidden">
+          <DialogHeader className="shrink-0 pr-10">
             <div className="flex items-start justify-between gap-3">
               <div className="space-y-1">
                 <DialogTitle className="flex items-center gap-2">
@@ -383,9 +383,9 @@ export function EmbeddingStorageDialog({ open, onOpenChange, t }: EmbeddingStora
               <span>...</span>
             </div>
           ) : report ? (
-            <div className="grid grid-cols-1 lg:grid-cols-[296px_minmax(0,1fr)] gap-4 flex-1 min-h-0">
+            <div className="flex flex-col lg:grid lg:grid-cols-[296px_minmax(0,1fr)] gap-4 flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain lg:overflow-hidden">
               {/* 左侧：状态摘要、视图切换与全局操作 */}
-              <aside className="flex flex-col gap-3 shrink-0 lg:h-full">
+              <aside className="flex flex-col gap-3 shrink-0 min-w-0 lg:h-full lg:min-h-0">
                 <div className="rounded-lg border border-border/50 bg-background/40 p-3.5 space-y-3">
                   <div className="space-y-1 min-w-0">
                     <p className="text-[11px] text-muted-foreground">
@@ -549,8 +549,8 @@ export function EmbeddingStorageDialog({ open, onOpenChange, t }: EmbeddingStora
                 </div>
               </aside>
 
-              {/* 右侧：对齐表格列表 */}
-              <div className="min-w-0 min-h-[300px] overflow-y-auto rounded-lg border border-border/50 bg-background/30">
+              {/* 右侧：对齐表格列表（移动端不压缩，随外层单列整页滚动） */}
+              <div className="shrink-0 lg:shrink min-w-0 lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain rounded-lg border border-border/50 bg-background/30">
                 {activeTab === 'entries' ? (
                   report.entries.length === 0 ? (
                     <p className="text-sm text-muted-foreground text-center py-14">
