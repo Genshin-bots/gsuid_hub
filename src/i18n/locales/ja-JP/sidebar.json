@@ -31,6 +31,7 @@
   "batchPush": "一括プッシュ",
   "brandSettings": "ブランド情報",
   "plugins": "プラグイン設定",
+  "pluginRuntime": "プロセス分離",
   "pluginStore": "プラグイン商城",
   "gitUpdate": "更新管理",
   "logsView": "ログ表示",

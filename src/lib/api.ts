@@ -361,6 +361,55 @@ export interface SvItem {
   commands?: SvCommand[];
 }
 
+export type RuntimeMode = 'in_process' | 'isolated';
+
+export type WorkerState =
+  | 'starting'
+  | 'running'
+  | 'restarting'
+  | 'draining'
+  | 'crashed'
+  | 'stopped';
+
+export interface IsolationDiagnostic {
+  code: string;
+  level: 'FORBIDDEN' | 'WARN';
+  reason: string;
+  location: string;
+}
+
+export interface WorkerStatusView {
+  state: WorkerState;
+  pid: number | null;
+  rss_mb: number;
+  uss_mb: number;
+  uptime_s: number;
+  restart_count: number;
+  last_error: string;
+  protocol_version: string;
+  max_memory_mb: number;
+  auto_restart: boolean;
+  concurrency: number;
+}
+
+export interface PluginRuntimeInfo {
+  runtime_mode: RuntimeMode;
+  active_runtime_mode: RuntimeMode;
+  can_isolate: boolean;
+  can_hot_switch_without_restart: boolean;
+  isolation_verdict: string;
+  isolation_lock_reason: string;
+  isolation_diagnostics: IsolationDiagnostic[];
+  worker_status: WorkerStatusView | null;
+}
+
+export interface RuntimeModeSwitchRequest {
+  runtime_mode: RuntimeMode;
+  max_memory_mb?: number;
+  auto_restart?: boolean;
+  concurrency?: number;
+}
+
 export interface Plugin {
   id: string;
   name: string;
@@ -384,6 +433,14 @@ export interface Plugin {
   service_config?: ServiceConfig;
   sv_list?: SvItem[];
   pages?: PluginPageMeta[];
+  runtime_mode?: RuntimeMode;
+  active_runtime_mode?: RuntimeMode;
+  can_isolate?: boolean;
+  can_hot_switch_without_restart?: boolean;
+  isolation_verdict?: string;
+  isolation_lock_reason?: string;
+  isolation_diagnostics?: IsolationDiagnostic[];
+  worker_status?: WorkerStatusView | null;
 }
 
 // Plugin config item type
@@ -1215,6 +1272,15 @@ export interface PluginListItem {
   provides?: string | null;
   missing_recommended_count?: number;
   unmet_required_count?: number;
+  memory_mb?: number | null;
+  runtime_mode?: RuntimeMode;
+  active_runtime_mode?: RuntimeMode;
+  can_isolate?: boolean;
+  can_hot_switch_without_restart?: boolean;
+  isolation_verdict?: string;
+  isolation_lock_reason?: string;
+  isolation_diagnostics?: IsolationDiagnostic[];
+  worker_status?: WorkerStatusView | null;
 }
 
 // ===================
@@ -1477,6 +1543,19 @@ export const pluginsApi = {
     api.get<PluginDependenciesSnapshot>(
       `/api/plugins/${encodeURIComponent(pluginName)}/dependencies?_t=${Date.now()}`,
     ),
+
+  setRuntimeMode: (pluginName: string, body: RuntimeModeSwitchRequest) =>
+    api.postRaw<
+      | PluginRuntimeInfo
+      | {
+          blocked?: boolean;
+          isolation_verdict?: string;
+          isolation_diagnostics?: IsolationDiagnostic[];
+        }
+    >(`/api/plugins/${encodeURIComponent(pluginName)}/runtime-mode`, body),
+
+  restartWorker: (pluginName: string) =>
+    api.postRaw<WorkerStatusView>(`/api/plugins/${encodeURIComponent(pluginName)}/worker/restart`),
 };
 
 /**

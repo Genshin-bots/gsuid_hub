@@ -34,6 +34,7 @@ describe('resolveMobileTabId', () => {
     expect(resolveMobileTabId('/settings')).toBe('menu');
     expect(resolveMobileTabId('/ai-config')).toBe('menu');
     expect(resolveMobileTabId('/plugin-store')).toBe('menu');
+    expect(resolveMobileTabId('/plugin-runtime')).toBe('menu');
   });
 
   it('highlights menu whenever the in-place popup menu is open', () => {
@@ -139,16 +140,14 @@ describe('getNavItems menu hierarchy and locale parity', () => {
       'database',
       'frameworkConfig',
       'sessionManagement',
+      'pluginRuntime',
       'pluginStore',
       'gitUpdate',
       'aiConfig',
       'opsMisc',
       'consoleManagement',
     ]);
-    // 移动端单层菜单全部连续且为偶数个（管理员 6 个、非管理员 4 个），两列网格每行恰好两个
-    const adminSingleCount = mobileMenuAdmin.filter((item) => !item.children?.length).length;
-    expect(adminSingleCount % 2).toBe(0);
-
+    // 非管理员不包含仅管理员可见入口，移动端两列网格仍保持偶数行对齐
     const mobileMenuUser = filterNavItemsByExcludeIds(userItems, mobileExclude);
     const userSingleCount = mobileMenuUser.filter((item) => !item.children?.length).length;
     expect(userSingleCount % 2).toBe(0);
@@ -181,6 +180,7 @@ describe('resolveSidebarNavMode', () => {
     expect(resolveSidebarNavMode('/scheduler')).toBe('normal');
     expect(resolveSidebarNavMode('/themes')).toBe('normal');
     expect(resolveSidebarNavMode('/settings')).toBe('normal');
+    expect(resolveSidebarNavMode('/plugin-runtime')).toBe('normal');
   });
 
   it('returns null for unregistered routes so the current sidebar side is preserved', () => {

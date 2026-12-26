@@ -22,6 +22,7 @@ const HomePage = lazy(() => import('@/pages/HomePage'));
 const Dashboard = lazy(() => import('@/pages/Dashboard'));
 const DatabasePage = lazy(() => import('@/pages/DatabasePage'));
 const PluginsPage = lazy(() => import('@/pages/PluginsPage'));
+const PluginRuntimePage = lazy(() => import('@/pages/PluginRuntimePage'));
 const PluginViewPage = lazy(() => import('@/pages/PluginViewPage'));
 const LogsPage = lazy(() => import('@/pages/LogsPage'));
 const ThemesPage = lazy(() => import('@/pages/ThemesPage'));
@@ -142,6 +143,14 @@ function AppRoutes() {
             }
           />
           <Route path="plugins" element={<PluginsPage />} />
+          <Route
+            path="plugin-runtime"
+            element={
+              <AdminRoute>
+                <PluginRuntimePage />
+              </AdminRoute>
+            }
+          />
           <Route path="plugin-view/:pluginId/:pageId?" element={<PluginViewPage />} />
           <Route path="logs" element={<LogsPage />} />
           {/* 命令追踪与 HTTP 追踪已并入 /logs，旧深链重定向过去 */}

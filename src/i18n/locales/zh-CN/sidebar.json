@@ -31,6 +31,7 @@
   "batchPush": "批量推送",
   "brandSettings": "品牌信息",
   "plugins": "插件配置",
+  "pluginRuntime": "进程隔离",
   "pluginStore": "插件商城",
   "gitUpdate": "更新管理",
   "logsView": "日志查看",

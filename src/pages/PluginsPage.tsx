@@ -1264,6 +1264,21 @@ export default function PluginsPage() {
                         {selectedCommit}
                       </Badge>
                     )}
+                    {selectedPlugin.active_runtime_mode === 'isolated' && (
+                      <button
+                        type="button"
+                        onClick={() => navigate('/plugin-runtime')}
+                        className="shrink-0"
+                        title={t('plugins.runtimePageTitle')}
+                      >
+                        <Badge
+                          variant="outline"
+                          className="cursor-pointer text-xs font-normal bg-sky-100 text-sky-800 border-sky-300 hover:bg-sky-200/80 dark:bg-sky-950 dark:text-sky-200 dark:border-sky-800"
+                        >
+                          {t('plugins.runtimeModeIsolated')}
+                        </Badge>
+                      </button>
+                    )}
                   </div>
                   <TruncatedText
                     text={selectedPlugin.description}

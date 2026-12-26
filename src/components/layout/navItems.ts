@@ -1,5 +1,6 @@
 import {
   BookOpen,
+  Boxes,
   Brain,
   Calendar,
   ClipboardList,
@@ -205,6 +206,13 @@ export function getNavItems(
       title: t('sidebar.plugins'),
       url: '/plugins',
       icon: Settings,
+      adminOnly: true,
+    },
+    {
+      id: 'pluginRuntime',
+      title: t('sidebar.pluginRuntime'),
+      url: '/plugin-runtime',
+      icon: Boxes,
       adminOnly: true,
     },
     { id: 'pluginStore', title: t('sidebar.pluginStore'), url: '/plugin-store', icon: Store },

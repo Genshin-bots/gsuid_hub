@@ -31,6 +31,7 @@
   "batchPush": "Batch Push",
   "brandSettings": "Brand",
   "plugins": "Plugin Settings",
+  "pluginRuntime": "Process Isolation",
   "pluginStore": "Plugin Store",
   "gitUpdate": "Update Management",
   "logsView": "Logs View",
