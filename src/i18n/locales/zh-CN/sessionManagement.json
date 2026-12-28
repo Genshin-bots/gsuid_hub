@@ -186,6 +186,7 @@
   "broadcastTag": "群播报",
   "broadcastTagWithSource": "群播报·{label}",
   "metaJoinGroup": "{name} 加入了群聊",
+  "metaJoinGroupBy": "{name} 被{operator}邀请加入了群聊",
   "metaExitGroup": "{name} 退出了群聊",
   "metaExitKicked": "{name} 被{operator}踢出了群聊",
   "metaExitKickedNoOperator": "{name} 被踢出了群聊",

@@ -862,8 +862,16 @@ export function formatMetaEventParts(
     ? { text: operatorName, copyId: operatorId }
     : { text: operatorName };
   switch (meta.event) {
-    case 'user_join_group':
+    case 'user_join_group': {
+      const isInvited = data.sub_type === 'invite' && Boolean(operatorId) && operatorId !== actorId;
+      if (isInvited) {
+        return renderMetaTemplate(t, 'sessionManagement.metaJoinGroupBy', {
+          name: namePart,
+          operator: operatorPart,
+        });
+      }
       return renderMetaTemplate(t, 'sessionManagement.metaJoinGroup', { name: namePart });
+    }
     case 'user_exit_group': {
       if (!isKickedMeta(data)) {
         return renderMetaTemplate(t, 'sessionManagement.metaExitGroup', { name: namePart });
