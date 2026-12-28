@@ -186,6 +186,7 @@
   "broadcastTag": "グループ配信",
   "broadcastTagWithSource": "グループ配信·{label}",
   "metaJoinGroup": "{name} がグループに参加しました",
+  "metaJoinGroupBy": "{name} が {operator} に招待されてグループに参加しました",
   "metaExitGroup": "{name} がグループから退出しました",
   "metaExitKicked": "{name} が {operator} に蹴られました",
   "metaExitKickedNoOperator": "{name} がグループから蹴られました",

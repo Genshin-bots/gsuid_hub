@@ -250,6 +250,7 @@ describe('virtual session bridge', () => {
         'sessionManagement.metaDurationMinute': '{n} 分钟',
         'sessionManagement.metaDurationSecond': '{n} 秒',
         'sessionManagement.metaJoinGroup': '{name} 加入了群聊',
+        'sessionManagement.metaJoinGroupBy': '{name} 被{operator}邀请加入了群聊',
         'sessionManagement.metaExitGroup': '{name} 退出了群聊',
         'sessionManagement.metaExitKicked': '{name} 被{operator}踢出了群聊',
         'sessionManagement.metaExitKickedNoOperator': '{name} 被踢出了群聊',
@@ -288,6 +289,47 @@ describe('virtual session bridge', () => {
         t,
       ),
     ).toBe('测试用户B 加入了群聊');
+    expect(
+      formatMetaEventText(
+        {
+          ...base,
+          meta_event: {
+            event: 'user_join_group',
+            data: { sub_type: 'invite', operator_id: '100000003', operator_name: '测试用户C' },
+          },
+        },
+        t,
+      ),
+    ).toBe('测试用户B 被测试用户C邀请加入了群聊');
+    expect(
+      formatMetaEventText(
+        {
+          ...base,
+          meta_event: {
+            event: 'user_join_group',
+            data: { sub_type: 'approve', operator_id: '100000003', operator_name: '测试用户C' },
+          },
+        },
+        t,
+      ),
+    ).toBe('测试用户B 加入了群聊');
+    expect(
+      formatMetaEventText(
+        {
+          ...base,
+          sender: {},
+          user_id: '100000002',
+          user_name: '测试用户B',
+          meta_event: {
+            event: 'user_join_group',
+            data: { sub_type: 'invite', operator_id: '100000007' },
+            bot_self_id: '900000001',
+          },
+        },
+        t,
+        (uid) => (uid === '100000007' ? '测试用户D' : undefined),
+      ),
+    ).toBe('测试用户B 被测试用户D邀请加入了群聊');
     expect(
       formatMetaEventText(
         {

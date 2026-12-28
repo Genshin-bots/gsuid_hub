@@ -186,6 +186,7 @@
   "broadcastTag": "Broadcast",
   "broadcastTagWithSource": "Broadcast · {label}",
   "metaJoinGroup": "{name} joined the group",
+  "metaJoinGroupBy": "{name} was invited to the group by {operator}",
   "metaExitGroup": "{name} left the group",
   "metaExitKicked": "{name} was kicked by {operator}",
   "metaExitKickedNoOperator": "{name} was kicked from the group",
