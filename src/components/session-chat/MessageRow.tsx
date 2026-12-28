@@ -236,8 +236,10 @@ export function MessageRow({
   const isBotSender = msg.role === 'assistant';
   const isSelf = invertPerspective ? msg.role === 'user' : msg.self || msg.role === 'assistant';
   const recallHandler = onRecall && msg.msg_id && !msg.recalled ? () => onRecall(msg) : undefined;
-  const banHandler = onBan && !isBotSender && msg.user_id ? () => onBan(msg) : undefined;
-  const kickHandler = onKick && !isBotSender && msg.user_id ? () => onKick(msg) : undefined;
+  const banHandler =
+    onBan && !isBotSender && !msg.self && msg.user_id ? () => onBan(msg) : undefined;
+  const kickHandler =
+    onKick && !isBotSender && !msg.self && msg.user_id ? () => onKick(msg) : undefined;
   // reply_id 渲染时丢掉
   const segments = (msg.segments ?? []).filter(
     (seg) => !(seg.type === 'unknown' && seg.kind === 'reply_id'),

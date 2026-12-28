@@ -1562,9 +1562,11 @@ export default function SessionManagementPage() {
   };
 
   const customBanSeconds = (): number => {
-    const value = Number.parseInt(banCustomValue, 10);
+    const trimmed = banCustomValue.trim();
+    if (!/^\d+$/.test(trimmed)) return Number.NaN;
+    const value = Number.parseInt(trimmed, 10);
     const unit = BAN_UNIT_SECONDS[banCustomUnit] ?? 60;
-    if (!Number.isFinite(value) || value <= 0) return Number.NaN;
+    if (!Number.isSafeInteger(value) || value <= 0) return Number.NaN;
     return Math.min(value * unit, MAX_BAN_SECONDS);
   };
 
@@ -2683,6 +2685,7 @@ export default function SessionManagementPage() {
                   <Input
                     type="number"
                     min={1}
+                    step={1}
                     value={banCustomValue}
                     onChange={(e) => setBanCustomValue(e.target.value)}
                     placeholder={t('sessionManagement.muteCustomPlaceholder')}
