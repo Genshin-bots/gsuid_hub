@@ -2,11 +2,11 @@
  * AI 产出物面板 —— 合并页的「产出物」页签（原 /ai-artifacts）
  *
  * 后端：artifacts_api.py（`/api/ai/artifacts*`）
- * 页面壳（标题 / 页签 / 常驻筛选行）由 AIOutputsPage 负责，本文件只出内容：
- * - ArtifactsFilters：受控筛选行，挂到合并页 PinnedPage 的 toolbar
+ * 页面壳（标题 / 页签 / 常驻筛选组）由 AIOutputsPage 负责，本文件只出内容：
+ * - ArtifactsFilters：受控筛选组，挂到合并页 PinnedPage 的 toolbar
  * - ArtifactsPanel：列表卡片 + 详情 Dialog
  *
- * 筛选状态提升到合并页（筛选行在常驻区），列表加载仍留在本组件内；
+ * 筛选状态提升到合并页（筛选组在常驻区），列表加载仍留在本组件内；
  * 回车 / 查询 / 刷新由合并页递增 refreshKey 触发，不跨组件传函数引用。
  */
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
@@ -29,7 +29,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
 import { InputWithDropdown } from '@/components/ui/input-with-dropdown';
 import { Label } from '@/components/ui/label';
 import { PluginIcon } from '@/components/ui/plugin-icon';
@@ -42,7 +41,6 @@ import {
 } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Switch } from '@/components/ui/switch';
-import { tabToolbarControlClass } from '@/components/ui/TabButtonGroup';
 import {
   Table,
   TableBody,
@@ -51,7 +49,6 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { TruncatedText } from '@/components/ui/truncated-text';
 import {
   aiArtifactsApi,
@@ -61,7 +58,7 @@ import {
   type AIOutputsIndexStatus,
 } from '@/lib/api';
 import { readmeSanitizeSchema } from '@/lib/githubAlerts';
-import { cn, copyTextToClipboard, formatBytes } from '@/lib/utils';
+import { copyTextToClipboard, formatBytes } from '@/lib/utils';
 import { sourceTriggerDisplay } from '@/pages/AIKanban/triggerMeta';
 import {
   ARTIFACT_KIND_ALL,
@@ -69,6 +66,7 @@ import {
   getArtifactDownloadFilename,
 } from './constants';
 import { DateRangePicker } from './DateRangePicker';
+import { OutputsFilterPopover, OutputsSearchPopover } from './OutputsToolbar';
 import {
   detailAsideClass,
   detailBodyClass,
@@ -96,6 +94,7 @@ export interface ArtifactsPanelProps {
   keywordDraft: string;
   onKeywordDraftChange: (value: string) => void;
   onSearch: () => void;
+  onClearSearch: () => void;
   /** true = 同步检索落盘正文全文（FTS5） */
   searchBody: boolean;
   onSearchBodyChange: (value: boolean) => void;
@@ -120,14 +119,16 @@ export interface ArtifactsPanelProps {
   onRefresh: () => void;
 }
 
-/** 常驻筛选行。所有控件高度统一为 tabToolbarControlClass（h-10）。 */
+/** 右侧筛选组：日期、搜索弹层与高级筛选弹层保持在页签同一行。 */
 export function ArtifactsFilters(props: ArtifactsPanelProps) {
   const { t } = useLanguage();
   const expiredSwitchId = useId();
   const {
+    keyword,
     keywordDraft,
     onKeywordDraftChange,
     onSearch,
+    onClearSearch,
     searchBody,
     onSearchBodyChange,
     createdFrom,
@@ -144,99 +145,82 @@ export function ArtifactsFilters(props: ArtifactsPanelProps) {
     onIncludeExpiredChange,
   } = props;
 
+  const activeCount =
+    Number(artifactKind !== ARTIFACT_KIND_ALL) +
+    Number(fromProfile.trim().length > 0) +
+    Number(includeExpired);
+  const resetFilters = () => {
+    if (artifactKind !== ARTIFACT_KIND_ALL) onArtifactKindChange(ARTIFACT_KIND_ALL);
+    if (fromProfile) onFromProfileChange('');
+    if (includeExpired) onIncludeExpiredChange(false);
+  };
+
   return (
-    <div className="grid w-full min-w-0 grid-cols-2 items-center gap-2 md:flex md:flex-wrap md:items-center">
-      <Input
-        className={cn(tabToolbarControlClass, 'col-span-2 min-w-0 md:min-w-[220px] md:flex-1')}
+    <div className="flex shrink-0 items-center gap-2">
+      <DateRangePicker from={createdFrom} to={createdTo} onChange={onCreatedRangeChange} />
+      <OutputsSearchPopover
+        keyword={keyword}
+        keywordDraft={keywordDraft}
+        onKeywordDraftChange={onKeywordDraftChange}
+        onSearch={onSearch}
+        onClear={onClearSearch}
+        searchBody={searchBody}
+        onSearchBodyChange={onSearchBodyChange}
         placeholder={
           searchBody
             ? t('aiArtifacts.toolbar.keywordBodyPlaceholder')
             : t('aiArtifacts.toolbar.keywordPlaceholder')
         }
-        value={keywordDraft}
-        onChange={(e) => onKeywordDraftChange(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter') onSearch();
-        }}
+        submitLabel={t('aiArtifacts.toolbar.search')}
       />
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <Button
-            type="button"
-            variant={searchBody ? 'default' : 'outline'}
-            className={cn(
-              tabToolbarControlClass,
-              'order-4 w-full gap-1.5 md:order-none md:w-auto md:shrink-0',
+      <OutputsFilterPopover activeCount={activeCount} onReset={resetFilters}>
+        <div className="space-y-2">
+          <Label>{t('aiArtifacts.table.kind')}</Label>
+          <Select value={artifactKind} onValueChange={onArtifactKindChange}>
+            <SelectTrigger className="h-9 w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={ARTIFACT_KIND_ALL}>
+                {t('aiArtifacts.toolbar.filterKindAll')}
+              </SelectItem>
+              {artifactKinds.map((kind) => (
+                <SelectItem key={kind} value={kind}>
+                  {kind}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="space-y-2">
+          <Label>{t('aiArtifacts.table.profile')}</Label>
+          <InputWithDropdown
+            value={fromProfile}
+            onChange={onFromProfileChange}
+            options={fromProfiles}
+            placeholder={t('aiArtifacts.toolbar.filterFromAll')}
+            inputPlaceholder={t('aiArtifacts.toolbar.filterFrom')}
+            renderOption={(raw) => (
+              <span className="flex min-w-0 items-center gap-2">
+                <PluginIcon pluginName={profileIconPlugins[raw] ?? ''} className="h-4 w-4" />
+                <TruncatedText text={raw} />
+              </span>
             )}
-            onClick={() => onSearchBodyChange(!searchBody)}
-          >
-            <FileText className="h-4 w-4 shrink-0" />
-            <span className="truncate">{t('aiOutputs.searchBody')}</span>
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent>{t('aiOutputs.searchBodyHint')}</TooltipContent>
-      </Tooltip>
-      <DateRangePicker
-        from={createdFrom}
-        to={createdTo}
-        onChange={onCreatedRangeChange}
-        className="order-1 min-w-0 w-full md:order-none md:w-[196px] md:flex-none"
-      />
-      <Select value={artifactKind} onValueChange={onArtifactKindChange}>
-        <SelectTrigger
-          className={cn(
-            tabToolbarControlClass,
-            'order-2 min-w-0 w-full md:order-none md:w-[136px] md:flex-none',
-          )}
-        >
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value={ARTIFACT_KIND_ALL}>
-            {t('aiArtifacts.toolbar.filterKindAll')}
-          </SelectItem>
-          {artifactKinds.map((kind) => (
-            <SelectItem key={kind} value={kind}>
-              {kind}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-      <InputWithDropdown
-        value={fromProfile}
-        onChange={onFromProfileChange}
-        options={fromProfiles}
-        placeholder={t('aiArtifacts.toolbar.filterFromAll')}
-        inputPlaceholder={t('aiArtifacts.toolbar.filterFrom')}
-        renderOption={(raw) => (
-          <span className="flex min-w-0 items-center gap-2">
-            <PluginIcon pluginName={profileIconPlugins[raw] ?? ''} className="h-4 w-4" />
-            <TruncatedText text={raw} />
-          </span>
-        )}
-        className={cn(
-          tabToolbarControlClass,
-          'order-3 min-w-0 w-full font-mono md:order-none md:w-[190px] md:flex-none',
-        )}
-        popoverWidth="w-[var(--radix-popover-trigger-width)] min-w-[220px] max-w-[calc(100vw-1.5rem)]"
-      />
-      <Button
-        type="button"
-        className={cn(tabToolbarControlClass, 'order-5 w-full md:order-none md:w-auto md:shrink-0')}
-        onClick={onSearch}
-      >
-        {t('aiArtifacts.toolbar.search')}
-      </Button>
-      <div className="order-6 flex h-10 items-center justify-center gap-2 md:order-none md:h-auto md:shrink-0 md:justify-start md:pl-1">
-        <Switch
-          id={expiredSwitchId}
-          checked={includeExpired}
-          onCheckedChange={onIncludeExpiredChange}
-        />
-        <Label htmlFor={expiredSwitchId} className="whitespace-nowrap cursor-pointer">
-          {t('aiArtifacts.toolbar.includeExpired')}
-        </Label>
-      </div>
+            className="h-9 w-full font-mono"
+            popoverWidth="w-[var(--radix-popover-trigger-width)] min-w-[220px] max-w-[calc(100vw-1.5rem)]"
+          />
+        </div>
+        <div className="flex items-center justify-between gap-3">
+          <Label htmlFor={expiredSwitchId} className="cursor-pointer">
+            {t('aiArtifacts.toolbar.includeExpired')}
+          </Label>
+          <Switch
+            id={expiredSwitchId}
+            checked={includeExpired}
+            onCheckedChange={onIncludeExpiredChange}
+          />
+        </div>
+      </OutputsFilterPopover>
     </div>
   );
 }

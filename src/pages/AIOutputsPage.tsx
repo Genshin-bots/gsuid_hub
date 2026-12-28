@@ -1,7 +1,7 @@
 /**
  * /ai-artifacts —— AI 产出物与工具落盘（合并页）
  *
- * 原 /ai-artifacts 与 /ai-tool-outputs 合并：页面壳（标题 / 页签 / 常驻筛选行）只有一份，
+ * 原 /ai-artifacts 与 /ai-tool-outputs 合并：页面壳（标题 / 页签 / 常驻筛选组）只有一份，
  * 数据面板按 TabButtonGroup 页签切换。产出物、工具落盘、自主行动后端不同，
  * 因此各留一块面板，不合成一张表。「关系温度」从 /ai-runtime（现 /ai-debug）挪入，
  * 作为最后一个页签——它属于 AI 运行产物（人格关系分），不是运维诊断。
@@ -21,7 +21,7 @@ import { cn } from '@/lib/utils';
 import {
   TabButtonGroup,
   type TabButtonOption,
-  tabToolbarGroupWrapClass,
+  tabToolbarGroupWrapShrinkClass,
 } from '@/components/ui/TabButtonGroup';
 import { aiArtifactsApi, aiToolOutputsApi, capabilityAgentsApi } from '@/lib/api';
 import { resolveKindIconPlugin } from '@/components/ai-history/taskFilter';
@@ -75,7 +75,7 @@ export default function AIOutputsPage() {
     [setSearchParams],
   );
 
-  // ── 产出物面板的筛选状态（筛选行在常驻区，故提升到这里） ──────────────
+  // ── 产出物面板的筛选状态（筛选组在常驻区，故提升到这里） ──────────────
   const [artifactsKeyword, setArtifactsKeyword] = useState('');
   const [artifactsKeywordDraft, setArtifactsKeywordDraft] = useState('');
   const [artifactsSearchBody, setArtifactsSearchBody] = useState(false);
@@ -111,6 +111,11 @@ export default function AIOutputsPage() {
     setArtifactsKeyword(artifactsKeywordDraft.trim());
     bumpArtifactsRefresh();
   }, [artifactsKeywordDraft, bumpArtifactsRefresh]);
+  const clearArtifactsSearch = useCallback(() => {
+    setArtifactsKeywordDraft('');
+    setArtifactsKeyword('');
+    setArtifactsOffset(0);
+  }, []);
 
   // ── 工具落盘面板的筛选状态 ───────────────────────────────────────────
   const [keyword, setKeyword] = useState('');
@@ -201,6 +206,11 @@ export default function AIOutputsPage() {
     setKeyword(keywordDraft.trim());
     bumpOutputsRefresh();
   }, [keywordDraft, bumpOutputsRefresh]);
+  const clearToolOutputsSearch = useCallback(() => {
+    setKeywordDraft('');
+    setKeyword('');
+    setOutputsOffset(0);
+  }, []);
 
   /** 切换「搜正文」时同步已输入但未按回车的草稿词，并在有词变化时回第一页。 */
   const toggleSearchBody = (
@@ -228,6 +238,7 @@ export default function AIOutputsPage() {
     keywordDraft: artifactsKeywordDraft,
     onKeywordDraftChange: setArtifactsKeywordDraft,
     onSearch: submitArtifactsSearch,
+    onClearSearch: clearArtifactsSearch,
     searchBody: artifactsSearchBody,
     onSearchBodyChange: (value) =>
       toggleSearchBody(
@@ -274,6 +285,7 @@ export default function AIOutputsPage() {
     keywordDraft,
     onKeywordDraftChange: setKeywordDraft,
     onSearch: submitToolOutputsSearch,
+    onClearSearch: clearToolOutputsSearch,
     searchBody: outputsSearchBody,
     onSearchBodyChange: (value) =>
       toggleSearchBody(
@@ -357,31 +369,30 @@ export default function AIOutputsPage() {
         </div>
       }
       toolbar={
-        <div className="flex w-full min-w-0 flex-col gap-2.5">
-          <div className="flex w-full min-w-0 flex-wrap items-center justify-between gap-2">
-            <div className={cn(tabToolbarGroupWrapClass, 'shrink-0')}>
-              <TabButtonGroup
-                options={tabOptions}
-                value={tab}
-                onValueChange={changeTab}
-                className="shrink-0"
-              />
-            </div>
-            {tab === TAB_AUTONOMY && (
-              <div className="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-2">
-                <AutonomyFilters {...autonomyProps} />
-              </div>
-            )}
-          </div>
-          {tab !== TAB_RELATIONSHIP && tab !== TAB_AUTONOMY && (
-            <div className="w-full min-w-0">
-              {tab === 'artifacts' ? (
-                <ArtifactsFilters {...artifactsProps} />
-              ) : (
-                <ToolOutputsFilters {...toolOutputsProps} />
-              )}
-            </div>
+        <div
+          className={cn(
+            'flex w-full min-w-0 items-center justify-between gap-2',
+            tab === TAB_AUTONOMY && 'max-md:flex-wrap',
           )}
+        >
+          <div className={cn(tabToolbarGroupWrapShrinkClass, 'flex-1')}>
+            <TabButtonGroup
+              options={tabOptions}
+              value={tab}
+              onValueChange={changeTab}
+              collapseOnMobile
+              className="md:flex-nowrap"
+            />
+          </div>
+          {tab === 'artifacts' ? (
+            <ArtifactsFilters {...artifactsProps} />
+          ) : tab === TAB_OUTPUTS ? (
+            <ToolOutputsFilters {...toolOutputsProps} />
+          ) : tab === TAB_AUTONOMY ? (
+            <div className="flex min-w-0 flex-1 items-center justify-end">
+              <AutonomyFilters {...autonomyProps} />
+            </div>
+          ) : null}
         </div>
       }
     >

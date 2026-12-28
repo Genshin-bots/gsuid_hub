@@ -4,15 +4,15 @@
  * 后端：tool_outputs_api.py（`/api/ai/tool-outputs*`）
  * 与产出物面板的 res_* 不同：本面板管 FileOS 工具全文落盘（to_ / sa_ 等）。
  *
- * 页面壳（标题 / 页签 / 常驻筛选行）由 AIOutputsPage 负责，本文件只出内容：
- * - ToolOutputsFilters：受控筛选行，挂到合并页 PinnedPage 的 toolbar
+ * 页面壳（标题 / 页签 / 常驻筛选组）由 AIOutputsPage 负责，本文件只出内容：
+ * - ToolOutputsFilters：受控筛选组，挂到合并页 PinnedPage 的 toolbar
  * - ToolOutputsPanel：列表卡片 + 详情 Dialog
  *
  * 筛选 / 翻页状态提升到合并页，列表加载留在本组件内；
  * 回车 / 查询 / 刷新由合并页递增 refreshKey 触发，不跨组件传函数引用。
  */
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
-import { Check, Copy, Download, Eye, FileText, RefreshCw, Trash2 } from 'lucide-react';
+import { Check, Copy, Download, Eye, RefreshCw, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { useLanguage } from '@/contexts/LanguageContext';
@@ -27,7 +27,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
   Select,
@@ -46,8 +45,6 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { tabToolbarControlClass } from '@/components/ui/TabButtonGroup';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { TruncatedText } from '@/components/ui/truncated-text';
 import {
   aiToolOutputsApi,
@@ -56,9 +53,10 @@ import {
   type AIToolOutputDetail,
   type AIToolOutputItem,
 } from '@/lib/api';
-import { cn, copyTextToClipboard, formatBytes } from '@/lib/utils';
+import { copyTextToClipboard, formatBytes } from '@/lib/utils';
 import { formatCompactTimestamp, TOOL_ALL } from './constants';
 import { DateRangePicker } from './DateRangePicker';
+import { OutputsFilterPopover, OutputsSearchPopover } from './OutputsToolbar';
 import {
   detailAsideClass,
   detailBodyClass,
@@ -84,6 +82,7 @@ export interface ToolOutputsPanelProps {
   keywordDraft: string;
   onKeywordDraftChange: (value: string) => void;
   onSearch: () => void;
+  onClearSearch: () => void;
   /** true = 同步检索落盘正文全文（FTS5） */
   searchBody: boolean;
   onSearchBodyChange: (value: boolean) => void;
@@ -101,14 +100,16 @@ export interface ToolOutputsPanelProps {
   onRefresh: () => void;
 }
 
-/** 常驻筛选行。控件高度对齐 TabButtonGroup 外壳（tabToolbarControlClass）。 */
+/** 右侧筛选组：日期、搜索弹层与高级筛选弹层保持在页签同一行。 */
 export function ToolOutputsFilters(props: ToolOutputsPanelProps) {
   const { t } = useLanguage();
   const expiredSwitchId = useId();
   const {
+    keyword,
     keywordDraft,
     onKeywordDraftChange,
     onSearch,
+    onClearSearch,
     searchBody,
     onSearchBodyChange,
     createdFrom,
@@ -121,82 +122,58 @@ export function ToolOutputsFilters(props: ToolOutputsPanelProps) {
     onIncludeExpiredChange,
   } = props;
 
+  const activeCount = Number(toolName !== TOOL_ALL) + Number(includeExpired);
+  const resetFilters = () => {
+    if (toolName !== TOOL_ALL) onToolNameChange(TOOL_ALL);
+    if (includeExpired) onIncludeExpiredChange(false);
+  };
+
   return (
-    <div className="grid w-full min-w-0 grid-cols-2 items-center gap-2 md:flex md:flex-wrap md:items-center">
-      <Input
-        className={cn(tabToolbarControlClass, 'col-span-2 min-w-0 md:min-w-[220px] md:flex-1')}
+    <div className="flex shrink-0 items-center gap-2">
+      <DateRangePicker from={createdFrom} to={createdTo} onChange={onCreatedRangeChange} />
+      <OutputsSearchPopover
+        keyword={keyword}
+        keywordDraft={keywordDraft}
+        onKeywordDraftChange={onKeywordDraftChange}
+        onSearch={onSearch}
+        onClear={onClearSearch}
+        searchBody={searchBody}
+        onSearchBodyChange={onSearchBodyChange}
         placeholder={
           searchBody
             ? t('aiToolOutputs.toolbar.keywordBodyPlaceholder')
             : t('aiToolOutputs.toolbar.keywordPlaceholder')
         }
-        value={keywordDraft}
-        onChange={(e) => onKeywordDraftChange(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter') onSearch();
-        }}
+        submitLabel={t('aiToolOutputs.toolbar.search')}
       />
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <Button
-            type="button"
-            variant={searchBody ? 'default' : 'outline'}
-            className={cn(
-              tabToolbarControlClass,
-              'order-3 w-full gap-1.5 md:order-none md:w-auto md:shrink-0',
-            )}
-            onClick={() => onSearchBodyChange(!searchBody)}
-          >
-            <FileText className="h-4 w-4 shrink-0" />
-            <span className="truncate">{t('aiOutputs.searchBody')}</span>
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent>{t('aiOutputs.searchBodyHint')}</TooltipContent>
-      </Tooltip>
-      <DateRangePicker
-        from={createdFrom}
-        to={createdTo}
-        onChange={onCreatedRangeChange}
-        className="order-1 min-w-0 w-full md:order-none md:w-[196px] md:flex-none"
-      />
-      <Select value={toolName} onValueChange={onToolNameChange}>
-        <SelectTrigger
-          className={cn(
-            tabToolbarControlClass,
-            'order-2 min-w-0 w-full md:order-none md:w-[170px] md:flex-none',
-          )}
-        >
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value={TOOL_ALL}>{t('aiToolOutputs.toolbar.toolAll')}</SelectItem>
-          {toolNames.map((n) => (
-            <SelectItem key={n} value={n}>
-              {n}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-      <Button
-        type="button"
-        className={cn(
-          tabToolbarControlClass,
-          'order-5 col-span-2 w-full md:order-none md:w-auto md:shrink-0',
-        )}
-        onClick={onSearch}
-      >
-        {t('aiToolOutputs.toolbar.search')}
-      </Button>
-      <div className="order-4 flex h-10 items-center justify-center gap-2 md:order-none md:h-auto md:shrink-0 md:justify-start md:pl-1">
-        <Switch
-          id={expiredSwitchId}
-          checked={includeExpired}
-          onCheckedChange={onIncludeExpiredChange}
-        />
-        <Label htmlFor={expiredSwitchId} className="whitespace-nowrap cursor-pointer">
-          {t('aiToolOutputs.toolbar.includeExpired')}
-        </Label>
-      </div>
+      <OutputsFilterPopover activeCount={activeCount} onReset={resetFilters}>
+        <div className="space-y-2">
+          <Label>{t('aiToolOutputs.toolbar.toolName')}</Label>
+          <Select value={toolName} onValueChange={onToolNameChange}>
+            <SelectTrigger className="h-9 w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={TOOL_ALL}>{t('aiToolOutputs.toolbar.toolAll')}</SelectItem>
+              {toolNames.map((name) => (
+                <SelectItem key={name} value={name}>
+                  {name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="flex items-center justify-between gap-3">
+          <Label htmlFor={expiredSwitchId} className="cursor-pointer">
+            {t('aiToolOutputs.toolbar.includeExpired')}
+          </Label>
+          <Switch
+            id={expiredSwitchId}
+            checked={includeExpired}
+            onCheckedChange={onIncludeExpiredChange}
+          />
+        </div>
+      </OutputsFilterPopover>
     </div>
   );
 }

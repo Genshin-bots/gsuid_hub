@@ -1,6 +1,6 @@
 /**
  * 自主行动页签。后端 autonomy_api.py 的 GET /api/autonomy/feed。
- * 筛选行挂在合并页 toolbar；列表和详情留在这里。
+ * 筛选组挂在合并页 toolbar；列表和详情留在这里。
  */
 import { useEffect, useRef, useState } from 'react';
 import { Compass, RefreshCw } from 'lucide-react';
@@ -143,9 +143,8 @@ export function AutonomyFilters(props: AutonomyPanelProps) {
   const known = personaName === AUTONOMY_PERSONA_ALL || personaNames.includes(personaName);
 
   return (
-    // 窄屏整行铺满：下拉 flex-1 吃掉剩余宽度，和「刷新」同排占满一行；
-    // ≥768 回到原样（下拉固定 200px，行右对齐）。
-    <div className="flex w-full min-w-0 flex-wrap items-center justify-start gap-2 md:w-auto md:min-w-auto md:justify-end">
+    // 下拉吃掉剩余宽度，窄屏也和「刷新」保持同排；放不下时由外层独占换行。
+    <div className="flex min-w-0 flex-1 items-center justify-end gap-2 md:flex-none">
       <Select value={personaName} onValueChange={onPersonaNameChange}>
         <SelectTrigger
           className={cn(tabToolbarControlClass, 'w-full min-w-0 flex-1 md:w-[200px] md:flex-none')}
