@@ -65,7 +65,7 @@ import { Composer, type MentionItem } from '@/components/session-chat/Composer';
 import { ConnectionBadge } from '@/components/session-chat/ConnectionBadge';
 import { SessionList, type ChatType } from '@/components/session-chat/SessionList';
 import { SessionAvatar } from '@/components/session-chat/SessionAvatar';
-import { MessageRow } from '@/components/session-chat/MessageRow';
+import { MessageRow, MetaGroupRow } from '@/components/session-chat/MessageRow';
 import { TargetInfoCard } from '@/components/session-chat/TargetInfoCard';
 import { CacheSettingsDialog } from '@/components/session-chat/CacheSettingsDialog';
 import {
@@ -148,6 +148,16 @@ const SESSION_PAGE_SIZE = 30;
 // 搜索要遍历全部会话才找得全，按大页补
 const SESSION_SEARCH_PAGE_SIZE = 200;
 const MESSAGE_PAGE_SIZE = 20;
+/** 连续退群 / 戳一戳相邻间隔在这个窗口内才归为一组（秒） */
+const META_GROUP_WINDOW_SECONDS = 3;
+/** 禁言上限 30 天（秒） */
+const MAX_BAN_SECONDS = 30 * 86400;
+const BAN_UNIT_SECONDS: Record<string, number> = {
+  second: 1,
+  minute: 60,
+  hour: 3600,
+  day: 86400,
+};
 // 离顶部这么近就预取更早的消息
 const LOAD_OLDER_THRESHOLD = 60;
 
@@ -245,6 +255,13 @@ export default function SessionManagementPage() {
 
   const [replyTo, setReplyTo] = useState<ChatMsg | null>(null);
   const [mention, setMention] = useState<MentionItem | null>(null);
+  const [banTarget, setBanTarget] = useState<ChatMsg | null>(null);
+  const [banDuration, setBanDuration] = useState('600');
+  const [banCustomValue, setBanCustomValue] = useState('');
+  const [banCustomUnit, setBanCustomUnit] = useState('minute');
+  const [banSending, setBanSending] = useState(false);
+  const [kickTarget, setKickTarget] = useState<ChatMsg | null>(null);
+  const [kickSending, setKickSending] = useState(false);
 
   const [wsState, setWsState] = useState<'connecting' | 'open' | 'closed'>('closed');
 
@@ -423,12 +440,101 @@ export default function SessionManagementPage() {
     });
   }, [displayedMessages]);
 
-  // 证据「替谁查」的 uid → 昵称映射：从已加载消息的 sender/user_name 里收集
+  /**
+   * 连续退群超过 5 条且相邻间隔在窗口内时折叠成摘要；戳一戳不折叠，
+   * 同一发起人 + 目标 + 动作合并成一条显示次数。其余消息逐条渲染。
+   */
+  const chatItems = useMemo(() => {
+    type ChatRenderItem =
+      | { kind: 'msg'; msg: ChatMsg; key: string; timestamp: number; times?: number }
+      | { kind: 'metaGroup'; msgs: ChatMsg[]; key: string; timestamp: number };
+    const items: ChatRenderItem[] = [];
+    let idx = 0;
+    while (idx < displayedMessages.length) {
+      const msg = displayedMessages[idx];
+      const event = msg.meta_event?.event;
+      // 连续戳一戳不折叠：同一发起人 + 目标 + 动作合并成一条显示次数，多人各显示各的
+      if (event === 'poke') {
+        const grouped = new Map<string, { msg: ChatMsg; count: number; index: number }>();
+        let next = idx;
+        let lastTs = msg.timestamp;
+        while (next < displayedMessages.length) {
+          const candidate = displayedMessages[next];
+          if (candidate.meta_event?.event !== 'poke') break;
+          if (next > idx && candidate.timestamp - lastTs > META_GROUP_WINDOW_SECONDS) break;
+          const data = candidate.meta_event.data ?? {};
+          const actorId = String(data.user_id ?? candidate.user_id ?? '');
+          const targetId = String(data.target_id ?? '');
+          const action = String(data.action ?? '');
+          const key = `${actorId}|${targetId}|${action}`;
+          const existing = grouped.get(key);
+          if (existing) existing.count += 1;
+          else grouped.set(key, { msg: candidate, count: 1, index: next });
+          lastTs = candidate.timestamp;
+          next += 1;
+        }
+        for (const { msg: first, count, index } of grouped.values()) {
+          items.push({
+            kind: 'msg',
+            msg: first,
+            key: messageKeys[index],
+            timestamp: first.timestamp,
+            times: count > 1 ? count : undefined,
+          });
+        }
+        idx = next;
+        continue;
+      }
+      // 批量踢出/退群连续超过 5 条才折叠成一条摘要
+      if (event === 'user_exit_group') {
+        const group: ChatMsg[] = [msg];
+        let next = idx + 1;
+        while (next < displayedMessages.length) {
+          const candidate = displayedMessages[next];
+          if (candidate.meta_event?.event !== event) break;
+          const prev = group[group.length - 1];
+          if (candidate.timestamp - prev.timestamp > META_GROUP_WINDOW_SECONDS) break;
+          group.push(candidate);
+          next += 1;
+        }
+        if (group.length > 5) {
+          items.push({
+            kind: 'metaGroup',
+            msgs: group,
+            key: `meta-group:${messageKeys[idx]}`,
+            timestamp: group[0].timestamp,
+          });
+          idx = next;
+          continue;
+        }
+        for (let i = idx; i < next; i += 1) {
+          items.push({
+            kind: 'msg',
+            msg: displayedMessages[i],
+            key: messageKeys[i],
+            timestamp: displayedMessages[i].timestamp,
+          });
+        }
+        idx = next;
+        continue;
+      }
+      items.push({ kind: 'msg', msg, key: messageKeys[idx], timestamp: msg.timestamp });
+      idx += 1;
+    }
+    return items;
+  }, [displayedMessages, messageKeys]);
+
+  // 证据「替谁查」与实时 meta 提示的 uid → 昵称映射：跳过无真实昵称的 system 行，免得覆盖先前的昵称
   const resolveMessageName = useCallback(
     (uid: string) => {
       for (let i = displayedMessages.length - 1; i >= 0; i -= 1) {
         const m = displayedMessages[i];
-        if (m.user_id === uid) return m.sender?.card || m.sender?.nickname || m.user_name || uid;
+        if (m.role === 'system' || m.user_id !== uid) continue;
+        const resolved =
+          m.sender?.card ||
+          m.sender?.nickname ||
+          (m.user_name && m.user_name !== uid ? m.user_name : '');
+        if (resolved) return resolved;
       }
       return undefined;
     },
@@ -1127,6 +1233,32 @@ export default function SessionManagementPage() {
           return;
         }
 
+        if (frame.type === 'message_patch') {
+          if (frame.session_id !== activeIdRef.current) return;
+          const patch = frame.message;
+          setMessages((prev) => {
+            let matchedByFp = false;
+            return prev.map((item) => {
+              const byId = Boolean(patch.msg_id) && item.msg_id === patch.msg_id;
+              const byFp =
+                !byId &&
+                !matchedByFp &&
+                !item.msg_id &&
+                patch.role !== undefined &&
+                item.role === patch.role &&
+                item.content === patch.content &&
+                item.timestamp === patch.timestamp;
+              if (!byId && !byFp) return item;
+              if (byFp) matchedByFp = true;
+              const next = { ...item };
+              if (patch.msg_id && !item.msg_id) next.msg_id = patch.msg_id;
+              if (patch.recalled) next.recalled = true;
+              return next;
+            });
+          });
+          return;
+        }
+
         if (frame.type === 'cleared' || frame.type === 'deleted') {
           if (frame.session_id === activeIdRef.current) {
             setMessages([]);
@@ -1404,6 +1536,83 @@ export default function SessionManagementPage() {
       setSendError(getApiErrorMessage(error, t('sessionManagement.sendFailed')));
     } finally {
       setSending(false);
+    }
+  };
+
+  const memberName = (msg: ChatMsg) =>
+    msg.sender?.card ||
+    msg.sender?.nickname ||
+    msg.user_name ||
+    msg.user_id ||
+    t('sessionManagement.unknown');
+
+  const handleRecallMessage = async (msg: ChatMsg) => {
+    if (!activeId || !msg.msg_id) return;
+    try {
+      const res = await sessionChatApi.recall(activeId, msg.msg_id);
+      if (res.confirmed) {
+        setMessages((prev) =>
+          prev.map((item) => (item.msg_id === msg.msg_id ? { ...item, recalled: true } : item)),
+        );
+        toast.success(t('sessionManagement.recallSent'));
+      } else toast.warning(t('sessionManagement.actionNoAck'));
+    } catch (error) {
+      toast.error(getApiErrorMessage(error, t('sessionManagement.recallFailed')));
+    }
+  };
+
+  const customBanSeconds = (): number => {
+    const trimmed = banCustomValue.trim();
+    if (!/^\d+$/.test(trimmed)) return Number.NaN;
+    const value = Number.parseInt(trimmed, 10);
+    const unit = BAN_UNIT_SECONDS[banCustomUnit] ?? 60;
+    if (!Number.isSafeInteger(value) || value <= 0) return Number.NaN;
+    return Math.min(value * unit, MAX_BAN_SECONDS);
+  };
+
+  const resolvedBanSeconds = (): number => {
+    if (banDuration === 'custom') return customBanSeconds();
+    const preset = Number.parseInt(banDuration, 10);
+    return Number.isFinite(preset) ? Math.min(Math.max(preset, 0), MAX_BAN_SECONDS) : 0;
+  };
+
+  const handleConfirmBan = async () => {
+    if (!activeId || !banTarget || banSending) return;
+    const duration = resolvedBanSeconds();
+    if (!Number.isFinite(duration)) {
+      toast.error(t('sessionManagement.muteCustomInvalid'));
+      return;
+    }
+    setBanSending(true);
+    try {
+      const res = await sessionChatApi.ban(activeId, banTarget.user_id, duration);
+      if (!res.confirmed) {
+        toast.warning(t('sessionManagement.actionNoAck'));
+      } else {
+        toast.success(
+          duration === 0 ? t('sessionManagement.unmuteSent') : t('sessionManagement.muteSent'),
+        );
+      }
+      setBanTarget(null);
+    } catch (error) {
+      toast.error(getApiErrorMessage(error, t('sessionManagement.muteFailed')));
+    } finally {
+      setBanSending(false);
+    }
+  };
+
+  const handleConfirmKick = async () => {
+    if (!activeId || !kickTarget || kickSending) return;
+    setKickSending(true);
+    try {
+      const res = await sessionChatApi.kick(activeId, kickTarget.user_id);
+      if (res.confirmed) toast.success(t('sessionManagement.kickSent'));
+      else toast.warning(t('sessionManagement.actionNoAck'));
+      setKickTarget(null);
+    } catch (error) {
+      toast.error(getApiErrorMessage(error, t('sessionManagement.kickFailed')));
+    } finally {
+      setKickSending(false);
     }
   };
 
@@ -2128,42 +2337,63 @@ export default function SessionManagementPage() {
                           : t('sessionManagement.noMoreMessages')}
                       </div>
                     )}
-                  {displayedMessages.map((msg, idx) => {
-                    const prev = idx > 0 ? displayedMessages[idx - 1] : undefined;
+                  {chatItems.map((item, idx) => {
+                    const prev = idx > 0 ? chatItems[idx - 1] : undefined;
                     return (
-                      <div key={messageKeys[idx]}>
-                        {needDayDivider(prev?.timestamp, msg.timestamp) && (
+                      <div key={item.key}>
+                        {needDayDivider(prev?.timestamp, item.timestamp) && (
                           <div className="my-3 flex justify-center">
                             <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] text-muted-foreground">
-                              {formatDay(msg.timestamp)}
+                              {formatDay(item.timestamp)}
                             </span>
                           </div>
                         )}
-                        <MessageRow
-                          msg={msg}
-                          sessionId={isVirtualActive ? undefined : activeId}
-                          resolveName={resolveMessageName}
-                          invertPerspective={isVirtualActive}
-                          onRetry={isVirtualActive ? handleVirtualRetry : undefined}
-                          onPlusOne={isVirtualActive ? handleVirtualPlusOne : undefined}
-                          onCopyToInput={handleCopyToInput}
-                          onButtonClick={isVirtualActive ? handleVirtualButtonClick : undefined}
-                          onReply={(target) => {
-                            if (!target.msg_id) {
-                              toast.info(t('sessionManagement.noMessageId'));
-                              return;
+                        {item.kind === 'metaGroup' ? (
+                          <MetaGroupRow msgs={item.msgs} resolveName={resolveMessageName} />
+                        ) : (
+                          <MessageRow
+                            msg={item.msg}
+                            metaTimes={item.times}
+                            sessionId={isVirtualActive ? undefined : activeId}
+                            resolveName={resolveMessageName}
+                            invertPerspective={isVirtualActive}
+                            onRetry={isVirtualActive ? handleVirtualRetry : undefined}
+                            onPlusOne={isVirtualActive ? handleVirtualPlusOne : undefined}
+                            onCopyToInput={handleCopyToInput}
+                            onButtonClick={isVirtualActive ? handleVirtualButtonClick : undefined}
+                            onReply={(target) => {
+                              if (!target.msg_id) {
+                                toast.info(t('sessionManagement.noMessageId'));
+                                return;
+                              }
+                              setReplyTo(target);
+                            }}
+                            onRepeat={isVirtualActive ? undefined : handleRepeatMessage}
+                            onRecall={isVirtualActive ? undefined : handleRecallMessage}
+                            onBan={
+                              !isVirtualActive && activeSession?.type === 'group'
+                                ? (target) => {
+                                    setBanDuration('600');
+                                    setBanCustomValue('');
+                                    setBanCustomUnit('minute');
+                                    setBanTarget(target);
+                                  }
+                                : undefined
                             }
-                            setReplyTo(target);
-                          }}
-                          onRepeat={isVirtualActive ? undefined : handleRepeatMessage}
-                          onAt={(target) =>
-                            setMention({
-                              userId: target.user_id,
-                              name:
-                                target.sender?.card || target.sender?.nickname || target.user_id,
-                            })
-                          }
-                        />
+                            onKick={
+                              !isVirtualActive && activeSession?.type === 'group'
+                                ? (target) => setKickTarget(target)
+                                : undefined
+                            }
+                            onAt={(target) =>
+                              setMention({
+                                userId: target.user_id,
+                                name:
+                                  target.sender?.card || target.sender?.nickname || target.user_id,
+                              })
+                            }
+                          />
+                        )}
                       </div>
                     );
                   })}
@@ -2416,6 +2646,118 @@ export default function SessionManagementPage() {
           <AlertDialogFooter>
             <AlertDialogAction onClick={() => setSendError(null)}>
               {t('sessionManagement.close')}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <Dialog
+        open={banTarget !== null}
+        onOpenChange={(open) => !open && !banSending && setBanTarget(null)}
+      >
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle>
+              {t('sessionManagement.muteDialogTitle', {
+                name: banTarget ? memberName(banTarget) : '',
+              })}
+            </DialogTitle>
+            <DialogDescription>{t('sessionManagement.muteDialogDesc')}</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2 py-2">
+            <Label>{t('sessionManagement.muteDurationLabel')}</Label>
+            <Select value={banDuration} onValueChange={setBanDuration}>
+              <SelectTrigger className="h-9">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="600">{t('sessionManagement.muteDuration10m')}</SelectItem>
+                <SelectItem value="3600">{t('sessionManagement.muteDuration1h')}</SelectItem>
+                <SelectItem value="86400">{t('sessionManagement.muteDuration1d')}</SelectItem>
+                <SelectItem value="2592000">{t('sessionManagement.muteDuration30d')}</SelectItem>
+                <SelectItem value="custom">{t('sessionManagement.muteDurationCustom')}</SelectItem>
+                <SelectItem value="0">{t('sessionManagement.moderationUnmute')}</SelectItem>
+              </SelectContent>
+            </Select>
+            {banDuration === 'custom' && (
+              <>
+                <div className="flex items-center gap-2">
+                  <Input
+                    type="number"
+                    min={1}
+                    step={1}
+                    value={banCustomValue}
+                    onChange={(e) => setBanCustomValue(e.target.value)}
+                    placeholder={t('sessionManagement.muteCustomPlaceholder')}
+                    className="h-9"
+                  />
+                  <Select value={banCustomUnit} onValueChange={setBanCustomUnit}>
+                    <SelectTrigger className="h-9 w-24">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="second">
+                        {t('sessionManagement.muteUnitSecond')}
+                      </SelectItem>
+                      <SelectItem value="minute">
+                        {t('sessionManagement.muteUnitMinute')}
+                      </SelectItem>
+                      <SelectItem value="hour">{t('sessionManagement.muteUnitHour')}</SelectItem>
+                      <SelectItem value="day">{t('sessionManagement.muteUnitDay')}</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <p className="text-[11px] text-muted-foreground">
+                  {t('sessionManagement.muteMaxHint')}
+                </p>
+              </>
+            )}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" disabled={banSending} onClick={() => setBanTarget(null)}>
+              {t('sessionManagement.cancel')}
+            </Button>
+            <Button
+              disabled={
+                banSending || (banDuration === 'custom' && !Number.isFinite(customBanSeconds()))
+              }
+              onClick={() => void handleConfirmBan()}
+            >
+              {t('sessionManagement.actionConfirm')}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <AlertDialog
+        open={kickTarget !== null}
+        onOpenChange={(open) => !open && !kickSending && setKickTarget(null)}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {t('sessionManagement.kickConfirmTitle', {
+                name: kickTarget ? memberName(kickTarget) : '',
+              })}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {t('sessionManagement.kickConfirmDesc', {
+                name: kickTarget ? memberName(kickTarget) : '',
+              })}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={kickSending}>
+              {t('sessionManagement.cancel')}
+            </AlertDialogCancel>
+            <AlertDialogAction
+              disabled={kickSending}
+              onClick={(event) => {
+                event.preventDefault();
+                void handleConfirmKick();
+              }}
+            >
+              {t('sessionManagement.moderationKick')}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

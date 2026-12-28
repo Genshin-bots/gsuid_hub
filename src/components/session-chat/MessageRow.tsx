@@ -8,8 +8,10 @@ import { useState } from 'react';
 import {
   AlertCircle,
   AtSign,
+  Ban,
   Bot,
   ChevronDown,
+  ChevronUp,
   ClipboardPaste,
   Code2,
   Copy,
@@ -18,7 +20,9 @@ import {
   Quote,
   Repeat,
   RotateCcw,
+  Undo2,
   User,
+  UserMinus,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useLanguage } from '@/contexts/LanguageContext';
@@ -45,10 +49,13 @@ import {
   ROLE_KEY,
   assetUrl,
   formatClock,
+  formatMetaEventParts,
+  formatMetaGroupText,
   messageToText,
   type BtnItem,
   type ChatMsg,
   type EvidenceObservation,
+  type MetaTextPart,
   type MsgSender,
 } from '@/lib/sessionChat';
 import { SegmentView } from './SegmentView';
@@ -77,8 +84,16 @@ interface MessageRowProps {
   onButtonClick?: (btn: BtnItem) => void;
   /** 真实会话 ID：出站消息展开「依据」时按它拉取证据观测 */
   sessionId?: string;
+  /** 连续戳一戳同一人同一目标合并后的次数（>1 时显示「戳了 N 次」） */
+  metaTimes?: number;
   /** uid → 显示名（证据行「替谁查」用） */
   resolveName?: (uid: string) => string | undefined;
+  /** 右键「撤回」：撤回这条消息 */
+  onRecall?: (msg: ChatMsg) => void;
+  /** 右键「禁言」：打开禁言时长弹窗 */
+  onBan?: (msg: ChatMsg) => void;
+  /** 右键「踢出」：把发送者踢出群聊 */
+  onKick?: (msg: ChatMsg) => void;
 }
 
 /** 头像 / 昵称取值的兜底链：群名片 → 昵称 → id */
@@ -184,6 +199,17 @@ function EvidenceDetails({
   );
 }
 
+/** meta 提示条里点击昵称：复制对应的原始 ID。 */
+async function copyMetaId(id: string, t: (key: string) => string) {
+  if (!id) return;
+  try {
+    await copyTextToClipboard(id);
+    toast.success(t('sessionManagement.copied'));
+  } catch {
+    toast.error(t('sessionManagement.copyFailed'));
+  }
+}
+
 export function MessageRow({
   msg,
   onReply,
@@ -196,6 +222,10 @@ export function MessageRow({
   onButtonClick,
   sessionId,
   resolveName,
+  metaTimes,
+  onRecall,
+  onBan,
+  onKick,
 }: MessageRowProps) {
   const { t } = useLanguage();
   const [avatarFailed, setAvatarFailed] = useState(false);
@@ -205,6 +235,11 @@ export function MessageRow({
   const identity = identityOf(msg, t);
   const isBotSender = msg.role === 'assistant';
   const isSelf = invertPerspective ? msg.role === 'user' : msg.self || msg.role === 'assistant';
+  const recallHandler = onRecall && msg.msg_id && !msg.recalled ? () => onRecall(msg) : undefined;
+  const banHandler =
+    onBan && !isBotSender && !msg.self && msg.user_id ? () => onBan(msg) : undefined;
+  const kickHandler =
+    onKick && !isBotSender && !msg.self && msg.user_id ? () => onKick(msg) : undefined;
   // reply_id 渲染时丢掉
   const segments = (msg.segments ?? []).filter(
     (seg) => !(seg.type === 'unknown' && seg.kind === 'reply_id'),
@@ -227,7 +262,18 @@ export function MessageRow({
     }
   };
 
-  if (msg.isSystem) {
+  if (msg.meta_event) {
+    return (
+      <div className="my-2 flex justify-center">
+        <MetaPartsLine
+          parts={formatMetaEventParts(msg, t, resolveName, metaTimes)}
+          onCopy={(id) => void copyMetaId(id, t)}
+        />
+      </div>
+    );
+  }
+
+  if (msg.isSystem || msg.is_system || msg.role === 'system') {
     return (
       <div className="my-2 flex justify-center">
         <div className="max-w-[85%] rounded-full border border-border/50 bg-muted/60 px-3 py-1 text-center text-xs text-muted-foreground">
@@ -459,6 +505,25 @@ export function MessageRow({
                 {t('liveChat.retrySend')}
               </ContextMenuItem>
             )}
+            {(recallHandler || banHandler || kickHandler) && <ContextMenuSeparator />}
+            {recallHandler && (
+              <ContextMenuItem onSelect={recallHandler}>
+                <Undo2 className="mr-2 h-3.5 w-3.5" />
+                {t('sessionManagement.moderationRecall')}
+              </ContextMenuItem>
+            )}
+            {banHandler && (
+              <ContextMenuItem onSelect={banHandler}>
+                <Ban className="mr-2 h-3.5 w-3.5" />
+                {t('sessionManagement.moderationMute')}
+              </ContextMenuItem>
+            )}
+            {kickHandler && (
+              <ContextMenuItem onSelect={kickHandler}>
+                <UserMinus className="mr-2 h-3.5 w-3.5" />
+                {t('sessionManagement.moderationKick')}
+              </ContextMenuItem>
+            )}
             <ContextMenuItem onSelect={() => setRawOpen(true)}>
               <Code2 className="mr-2 h-3.5 w-3.5" />
               {t('sessionManagement.viewRaw')}
@@ -565,6 +630,88 @@ export function MessageRow({
           </pre>
         </DialogContent>
       </Dialog>
+    </div>
+  );
+}
+
+interface MetaGroupRowProps {
+  msgs: ChatMsg[];
+  resolveName?: (uid: string) => string | undefined;
+}
+
+/** meta 提示条：昵称片段可点击复制原始 ID。 */
+function MetaPartsLine({
+  parts,
+  onCopy,
+  className,
+}: {
+  parts: MetaTextPart[];
+  onCopy: (id: string) => void;
+  className?: string;
+}) {
+  let offset = 0;
+  return (
+    <span
+      className={cn(
+        'max-w-[85%] rounded-full bg-muted px-2.5 py-0.5 text-center text-[11px] text-muted-foreground',
+        className,
+      )}
+    >
+      {parts.map((part) => {
+        const key = `${offset}-${part.text}`;
+        offset += part.text.length;
+        const copyId = part.copyId;
+        return copyId ? (
+          <button
+            key={key}
+            type="button"
+            onClick={() => onCopy(copyId)}
+            className="cursor-pointer rounded-sm transition-colors hover:text-foreground"
+          >
+            {part.text}
+          </button>
+        ) : (
+          <span key={key}>{part.text}</span>
+        );
+      })}
+    </span>
+  );
+}
+
+/** 批量退群折叠：摘要可展开逐条查看。 */
+export function MetaGroupRow({ msgs, resolveName }: MetaGroupRowProps) {
+  const { t } = useLanguage();
+  const [open, setOpen] = useState(false);
+  const summary = formatMetaGroupText(msgs, t, resolveName);
+  return (
+    <div className="my-2 flex flex-col items-center gap-1">
+      <button
+        type="button"
+        onClick={() => setOpen((value) => !value)}
+        className="inline-flex max-w-[85%] cursor-pointer items-center gap-1 rounded-full border border-border/70 bg-muted px-2.5 py-0.5 text-[11px] text-muted-foreground transition-colors hover:text-foreground"
+      >
+        <span className="truncate">{summary}</span>
+        {open ? (
+          <ChevronUp className="h-3 w-3 shrink-0" />
+        ) : (
+          <ChevronDown className="h-3 w-3 shrink-0" />
+        )}
+      </button>
+      {open && (
+        <div className="mt-1 flex w-full max-w-[85%] flex-col items-center gap-1 rounded-xl border border-dashed border-border/60 bg-muted/20 px-2 py-2">
+          {msgs.map((msg, idx) => (
+            <MetaPartsLine
+              key={
+                msg.key ||
+                `${msg.timestamp}-${msg.user_id}-${String(msg.meta_event?.data?.message_id ?? '')}-${idx}`
+              }
+              parts={formatMetaEventParts(msg, t, resolveName)}
+              onCopy={(id) => void copyMetaId(id, t)}
+              className="bg-transparent"
+            />
+          ))}
+        </div>
+      )}
     </div>
   );
 }

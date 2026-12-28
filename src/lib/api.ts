@@ -5483,6 +5483,27 @@ export const sessionChatApi = {
       payload,
     ),
 
+  /** 群成员禁言；duration 单位秒，0 表示解除禁言；confirmed=false 表示未收到平台回执 */
+  ban: (sessionId: string, userId: string, duration: number) =>
+    api.post<{ user_id: string; duration: number; confirmed: boolean }>(
+      `/api/history/chat/${encodeURIComponent(sessionId)}/ban`,
+      { user_id: userId, duration },
+    ),
+
+  /** 踢出群成员 */
+  kick: (sessionId: string, userId: string) =>
+    api.post<{ user_id: string; confirmed: boolean }>(
+      `/api/history/chat/${encodeURIComponent(sessionId)}/kick`,
+      { user_id: userId },
+    ),
+
+  /** 撤回消息（平台消息 ID） */
+  recall: (sessionId: string, msgId: string) =>
+    api.post<{ msg_id: string; confirmed: boolean }>(
+      `/api/history/chat/${encodeURIComponent(sessionId)}/recall`,
+      { msg_id: msgId },
+    ),
+
   updatePrefs: (
     sessionId: string,
     prefs: { pinned?: boolean; note?: string; blacklisted?: boolean },

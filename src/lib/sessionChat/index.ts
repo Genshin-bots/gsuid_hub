@@ -37,6 +37,7 @@ type SegType =
   | 'markdown'
   | 'button'
   | 'ark'
+  | 'meta'
   | 'unknown';
 
 export interface BtnItem {
@@ -88,6 +89,10 @@ export interface MsgSeg {
   templateId?: number;
   kv?: Array<{ key: string; value: string }>;
   kind?: string;
+  event?: string;
+  data?: Record<string, unknown>;
+  user_name?: string;
+  bot_self_id?: string;
 }
 
 export interface MsgSender {
@@ -130,9 +135,16 @@ export interface EvidenceObservation {
   handle: string;
 }
 
+export interface ChatMetaEvent {
+  event: string;
+  data?: Record<string, unknown>;
+  user_name?: string;
+  bot_self_id?: string;
+}
+
 export interface ChatMsg {
   key?: string;
-  role: 'user' | 'assistant';
+  role: 'user' | 'assistant' | 'system';
   self: boolean;
   user_id: string;
   user_name?: string | null;
@@ -158,6 +170,10 @@ export interface ChatMsg {
   recalled?: boolean;
   /** 是否为系统提示消息（如禁言控制、元事件） */
   isSystem?: boolean;
+  /** 后端 system 角色标记（真实会话的 meta 事件） */
+  is_system?: boolean;
+  /** 进退群 / 戳一戳等 meta 事件结构 */
+  meta_event?: ChatMetaEvent | null;
   /** 虚拟会话原始早柚协议段（用于重试 / +1 / 复制） */
   rawSegments?: MessageSegment[];
 }
@@ -686,11 +702,286 @@ export function messageToText(msg: ChatMsg): string {
       case 'forward':
         out += '[合并转发] ';
         break;
+      case 'meta':
+        out += `${seg.text ?? ''} `;
+        break;
       default:
         break;
     }
   }
   return out.trim();
+}
+
+function banDurationSeconds(raw: unknown): number {
+  if (typeof raw === 'number' && Number.isFinite(raw)) return Math.floor(raw);
+  if (typeof raw === 'string' && /^-?\d+$/.test(raw.trim())) {
+    return Number.parseInt(raw.trim(), 10);
+  }
+  return 0;
+}
+
+function formatBanDuration(
+  raw: unknown,
+  t: (key: string, params?: Record<string, string | number>) => string,
+): string {
+  const seconds = banDurationSeconds(raw);
+  if (seconds <= 0) return '';
+  if (seconds % 86400 === 0) return t('sessionManagement.metaDurationDay', { n: seconds / 86400 });
+  if (seconds % 3600 === 0) return t('sessionManagement.metaDurationHour', { n: seconds / 3600 });
+  if (seconds % 60 === 0) return t('sessionManagement.metaDurationMinute', { n: seconds / 60 });
+  return t('sessionManagement.metaDurationSecond', { n: seconds });
+}
+
+/** meta 文案片段：`copyId` 非空表示这段是昵称，点击复制对应原始 ID。 */
+export interface MetaTextPart {
+  text: string;
+  copyId?: string;
+}
+
+type MetaParamValue = string | number | MetaTextPart;
+
+function pushPlainPart(parts: MetaTextPart[], text: string) {
+  if (!text) return;
+  const last = parts[parts.length - 1];
+  if (last && !last.copyId) last.text += text;
+  else parts.push({ text });
+}
+
+/** 按 `{key}` 占位符直接把 i18n 模板拆成结构化片段，避免私有区分隔符碰撞。 */
+function renderMetaTemplate(
+  t: (key: string, params?: Record<string, string | number>) => string,
+  key: string,
+  params: Record<string, MetaParamValue>,
+): MetaTextPart[] {
+  const template = t(key);
+  const parts: MetaTextPart[] = [];
+  const pattern = /\{(\w+)\}/g;
+  let lastIndex = 0;
+  let match = pattern.exec(template);
+  while (match !== null) {
+    if (match.index > lastIndex) {
+      pushPlainPart(parts, template.slice(lastIndex, match.index));
+    }
+    const paramName = match[1];
+    if (paramName in params) {
+      const value = params[paramName];
+      if (typeof value === 'object') {
+        if (value.copyId) parts.push({ text: value.text, copyId: value.copyId });
+        else pushPlainPart(parts, value.text);
+      } else {
+        pushPlainPart(parts, String(value));
+      }
+    } else {
+      pushPlainPart(parts, match[0]);
+    }
+    lastIndex = match.index + match[0].length;
+    match = pattern.exec(template);
+  }
+  if (lastIndex < template.length) {
+    pushPlainPart(parts, template.slice(lastIndex));
+  }
+  return parts;
+}
+
+/** 取 meta 事件发起者的显示名与可复制 ID；批量摘要也复用这套取名规则。 */
+function metaActor(
+  msg: ChatMsg,
+  t: (key: string, params?: Record<string, string | number>) => string,
+  resolveName?: (uid: string) => string | undefined,
+): {
+  data: Record<string, unknown>;
+  name: string;
+  actorId: string;
+  copyId: string;
+  botSelfId: string;
+  namePart: MetaTextPart;
+} {
+  const meta = msg.meta_event;
+  const sender = msg.sender ?? {};
+  const data = meta?.data ?? {};
+  const uid = msg.user_id ?? '';
+  const rawActorId = data.user_id;
+  const actorId =
+    typeof rawActorId === 'string' || typeof rawActorId === 'number' ? String(rawActorId) : uid;
+  const botSelfId = meta?.bot_self_id ?? '';
+  const isSelfActor = Boolean(actorId && botSelfId && actorId === botSelfId);
+  const metaName = meta?.user_name && meta.user_name !== actorId ? meta.user_name : '';
+  const msgName = msg.user_name && msg.user_name !== actorId ? msg.user_name : '';
+  const name = isSelfActor
+    ? t('sessionManagement.metaYou')
+    : sender.card ||
+      sender.nickname ||
+      metaName ||
+      msgName ||
+      (actorId ? resolveName?.(actorId) : undefined) ||
+      msg.user_name ||
+      meta?.user_name ||
+      actorId ||
+      t('sessionManagement.unknown');
+  const copyId = actorId || (isSelfActor ? botSelfId : '');
+  return {
+    data,
+    name,
+    actorId,
+    copyId,
+    botSelfId,
+    namePart: copyId ? { text: name, copyId } : { text: name },
+  };
+}
+
+function isKickedMeta(data: Record<string, unknown>): boolean {
+  const rawKick = data.kick;
+  const subType = typeof data.sub_type === 'string' ? data.sub_type : '';
+  return rawKick === true || rawKick === 'true' || subType === 'kick' || subType === 'kick_me';
+}
+
+/** meta 事件按当前界面语言拆成片段，昵称片段带 `copyId` 供点击复制。 */
+export function formatMetaEventParts(
+  msg: ChatMsg,
+  t: (key: string, params?: Record<string, string | number>) => string,
+  resolveName?: (uid: string) => string | undefined,
+  times = 1,
+): MetaTextPart[] {
+  const meta = msg.meta_event;
+  if (!meta) return [{ text: msg.content || messageToText(msg) }];
+  const { data, actorId, botSelfId, namePart } = metaActor(msg, t, resolveName);
+  const rawTarget = data.target_id;
+  const targetId =
+    typeof rawTarget === 'string' || typeof rawTarget === 'number' ? String(rawTarget) : '';
+  const dbTargetName = typeof data.target_name === 'string' ? data.target_name : '';
+  const rawOperator = data.operator_id;
+  const operatorId =
+    typeof rawOperator === 'string' || typeof rawOperator === 'number' ? String(rawOperator) : '';
+  const dbOperatorName = typeof data.operator_name === 'string' ? data.operator_name : '';
+  const operatorName = operatorId
+    ? operatorId === botSelfId
+      ? t('sessionManagement.metaYou')
+      : dbOperatorName || resolveName?.(operatorId) || operatorId
+    : '';
+  const operatorPart: MetaTextPart = operatorId
+    ? { text: operatorName, copyId: operatorId }
+    : { text: operatorName };
+  switch (meta.event) {
+    case 'user_join_group':
+      return renderMetaTemplate(t, 'sessionManagement.metaJoinGroup', { name: namePart });
+    case 'user_exit_group': {
+      if (!isKickedMeta(data)) {
+        return renderMetaTemplate(t, 'sessionManagement.metaExitGroup', { name: namePart });
+      }
+      return operatorName
+        ? renderMetaTemplate(t, 'sessionManagement.metaExitKicked', {
+            name: namePart,
+            operator: operatorPart,
+          })
+        : renderMetaTemplate(t, 'sessionManagement.metaExitKickedNoOperator', { name: namePart });
+    }
+    case 'group_ban': {
+      const hasDuration = data.duration !== undefined && data.duration !== null;
+      if (hasDuration && banDurationSeconds(data.duration) <= 0) {
+        return operatorName
+          ? renderMetaTemplate(t, 'sessionManagement.metaUnbanBy', {
+              name: namePart,
+              operator: operatorPart,
+            })
+          : renderMetaTemplate(t, 'sessionManagement.metaUnban', { name: namePart });
+      }
+      const duration = formatBanDuration(data.duration, t);
+      if (operatorName) {
+        return duration
+          ? renderMetaTemplate(t, 'sessionManagement.metaBanBy', {
+              name: namePart,
+              operator: operatorPart,
+              duration,
+            })
+          : renderMetaTemplate(t, 'sessionManagement.metaBanByNoDuration', {
+              name: namePart,
+              operator: operatorPart,
+            });
+      }
+      return duration
+        ? renderMetaTemplate(t, 'sessionManagement.metaBan', { name: namePart, duration })
+        : renderMetaTemplate(t, 'sessionManagement.metaBanNoDuration', { name: namePart });
+    }
+    case 'group_recall': {
+      if (!operatorId || operatorId === actorId) {
+        return renderMetaTemplate(t, 'sessionManagement.metaRecallSelf', { name: namePart });
+      }
+      return renderMetaTemplate(t, 'sessionManagement.metaRecallBy', {
+        name: namePart,
+        operator: operatorPart,
+      });
+    }
+    case 'poke': {
+      const rawIsYou = data.is_you;
+      const isYou = rawIsYou === true || rawIsYou === 'true';
+      if (isYou || (targetId && botSelfId && targetId === botSelfId)) {
+        const copyTargetId = targetId || botSelfId;
+        const targetPart: MetaTextPart = copyTargetId
+          ? { text: t('sessionManagement.metaYou'), copyId: copyTargetId }
+          : { text: t('sessionManagement.metaYou') };
+        return times > 1
+          ? renderMetaTemplate(t, 'sessionManagement.metaPokeYouTimes', {
+              name: namePart,
+              target: targetPart,
+              count: times,
+            })
+          : renderMetaTemplate(t, 'sessionManagement.metaPokeYou', {
+              name: namePart,
+              target: targetPart,
+            });
+      }
+      const target = targetId ? dbTargetName || resolveName?.(targetId) || targetId : '';
+      if (target) {
+        const targetPart: MetaTextPart = { text: target, copyId: targetId };
+        return times > 1
+          ? renderMetaTemplate(t, 'sessionManagement.metaPokeTargetTimes', {
+              name: namePart,
+              target: targetPart,
+              count: times,
+            })
+          : renderMetaTemplate(t, 'sessionManagement.metaPokeTarget', {
+              name: namePart,
+              target: targetPart,
+            });
+      }
+      return times > 1
+        ? renderMetaTemplate(t, 'sessionManagement.metaPokeTimes', {
+            name: namePart,
+            count: times,
+          })
+        : renderMetaTemplate(t, 'sessionManagement.metaPoke', { name: namePart });
+    }
+    default:
+      return renderMetaTemplate(t, 'sessionManagement.metaEventOther', { event: meta.event });
+  }
+}
+
+/** meta 事件按当前界面语言拼成一行系统提示文案（纯文本，不含可点击标记）。 */
+export function formatMetaEventText(
+  msg: ChatMsg,
+  t: (key: string, params?: Record<string, string | number>) => string,
+  resolveName?: (uid: string) => string | undefined,
+  times = 1,
+): string {
+  return formatMetaEventParts(msg, t, resolveName, times)
+    .map((part) => part.text)
+    .join('');
+}
+
+/** 批量退群摘要（连续退群超过阈值折叠成一行时显示）。 */
+export function formatMetaGroupText(
+  msgs: ChatMsg[],
+  t: (key: string, params?: Record<string, string | number>) => string,
+  resolveName?: (uid: string) => string | undefined,
+): string {
+  const first = msgs[0];
+  if (!first) return '';
+  const { name } = metaActor(first, t, resolveName);
+  const count = msgs.length;
+  const allKicked = msgs.every((item) => isKickedMeta(item.meta_event?.data ?? {}));
+  return allKicked
+    ? t('sessionManagement.metaExitGroupBatchKicked', { name, count })
+    : t('sessionManagement.metaExitGroupBatch', { name, count });
 }
 
 /** 消息是否含服务端可复读内容（文字 / markdown / 有地址的图片）。 */
@@ -716,6 +1007,17 @@ export function assetUrl(url?: string): string {
 
 export type WsFrame =
   | { type: 'message'; session_id: string; message: ChatMsg }
+  | {
+      type: 'message_patch';
+      session_id: string;
+      message: {
+        role?: string;
+        content?: string;
+        timestamp?: number;
+        msg_id?: string;
+        recalled?: boolean;
+      };
+    }
   | { type: 'cleared'; session_id: string }
   | { type: 'deleted'; session_id: string }
   | { type: 'ping' };
