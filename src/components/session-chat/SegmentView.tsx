@@ -10,11 +10,10 @@ import { useLanguage } from '@/contexts/LanguageContext';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { cn } from '@/lib/utils';
 import {
-  INLINE_CMD_PREFIX,
   assetUrl,
   markdownToHtml,
-  type BtnItem,
-  type MsgSeg,
+  type BtnItem, 
+  type MsgSeg
 } from '@/lib/sessionChat';
 
 /** 缩略宽度 */
@@ -350,15 +349,14 @@ function MarkdownSeg({
         className="seg-md text-sm leading-relaxed"
         onClick={(event) => {
           const anchor = (event.target as HTMLElement).closest('a');
-          const href = anchor?.getAttribute('href') ?? '';
-          if (!href.startsWith(INLINE_CMD_PREFIX)) return;
+          const command = anchor?.getAttribute('data-inlinecmd') ?? '';
+          if (!anchor || !command) return;
           event.preventDefault();
-          const command = decodeURIComponent(href.slice(INLINE_CMD_PREFIX.length));
           if (onButtonClick) {
             onButtonClick({ text: command, data: command, action: 1 });
             return;
           }
-          setRaw({ command, href });
+          setRaw({ command, href: anchor.getAttribute('data-inlinecmd-url') ?? '' });
         }}
         dangerouslySetInnerHTML={{ __html: html }}
       />

@@ -37,6 +37,7 @@ type SegType =
   | 'markdown'
   | 'button'
   | 'ark'
+  | 'meta'
   | 'unknown';
 
 export interface BtnItem {
@@ -88,6 +89,10 @@ export interface MsgSeg {
   templateId?: number;
   kv?: Array<{ key: string; value: string }>;
   kind?: string;
+  event?: string;
+  data?: Record<string, unknown>;
+  user_name?: string;
+  bot_self_id?: string;
 }
 
 export interface MsgSender {
@@ -130,9 +135,16 @@ export interface EvidenceObservation {
   handle: string;
 }
 
+export interface ChatMetaEvent {
+  event: string;
+  data?: Record<string, unknown>;
+  user_name?: string;
+  bot_self_id?: string;
+}
+
 export interface ChatMsg {
   key?: string;
-  role: 'user' | 'assistant';
+  role: 'user' | 'assistant' | 'system';
   self: boolean;
   user_id: string;
   user_name?: string | null;
@@ -158,6 +170,10 @@ export interface ChatMsg {
   recalled?: boolean;
   /** 是否为系统提示消息（如禁言控制、元事件） */
   isSystem?: boolean;
+  /** 后端 system 角色标记（真实会话的 meta 事件） */
+  is_system?: boolean;
+  /** 进退群 / 戳一戳等 meta 事件结构 */
+  meta_event?: ChatMetaEvent | null;
   /** 虚拟会话原始早柚协议段（用于重试 / +1 / 复制） */
   rawSegments?: MessageSegment[];
 }
@@ -533,7 +549,7 @@ function purifier() {
 }
 
 /** 内联指令按钮在锚点里的前缀，点击由 SegmentView 事件委托接管 */
-export const INLINE_CMD_PREFIX = '#inlinecmd:';
+const INLINE_CMD_PREFIX = '#inlinecmd:';
 
 /**
  * QQ 的 `[文字](mqqapi://aio/inlinecmd?command=xxx)` 是「点了就发这句话」的按钮。
@@ -543,25 +559,32 @@ function rewriteInlineCmd(content: string): string {
   return content.replace(
     /\[([^\]\n]+)\]\(mqqapi:\/\/aio\/inlinecmd\?([^)\n]+)\)/g,
     (_all, text: string, query: string) => {
-      let command = '';
-      try {
-        command = new URLSearchParams(query).get('command') ?? '';
-      } catch {
-        command = '';
-      }
-      return command ? `[${text}](${INLINE_CMD_PREFIX}${encodeURIComponent(command)})` : text;
+      const command = new URLSearchParams(query).get('command') ?? '';
+      if (!command) return text;
+      const rawUrl = `mqqapi://aio/inlinecmd?${query}`;
+      return `[${text}](${INLINE_CMD_PREFIX}${encodeURIComponent(rawUrl)})`;
     },
   );
+}
+
+/** 当前 hash 路由；内联指令锚点落在它下面，避免 `#inlinecmd:` 顶掉路由。 */
+function currentRouteHash(): string {
+  if (typeof window === 'undefined') return '#/';
+  const hash = window.location.hash;
+  const idx = hash.indexOf(INLINE_CMD_PREFIX);
+  const clean = idx >= 0 ? hash.slice(0, idx) : hash;
+  return clean.startsWith('#/') ? clean : '#/';
 }
 
 /**
  * 渲染后的收尾：
  * 1. `![图片 #36px #36px](src)` 的 alt 里带着插件的尺寸约定，落到 style 上才生效；
- * 2. 整段只有一个或多个内联指令链接时，排成一行等宽大按钮。
+ * 2. 内联指令锚点改走 data 属性并留在当前路由下，。
  */
 function layoutInline(html: string): string {
   const holder = document.createElement('div');
   holder.innerHTML = html;
+  const routeHash = currentRouteHash();
 
   holder.querySelectorAll('img').forEach((img) => {
     const alt = img.getAttribute('alt') ?? '';
@@ -578,52 +601,29 @@ function layoutInline(html: string): string {
 
   holder.querySelectorAll<HTMLAnchorElement>('a[href]').forEach((a) => {
     const href = a.getAttribute('href') ?? '';
-    if (href.startsWith(INLINE_CMD_PREFIX)) return;
-    if (/^https?:/i.test(href)) a.setAttribute('rel', 'noopener noreferrer');
-  });
-
-  holder.querySelectorAll('p').forEach((p) => {
-    const anchors = Array.from(
-      p.querySelectorAll<HTMLAnchorElement>(`a[href^="${INLINE_CMD_PREFIX}"]`),
-    );
-    if (!anchors.length) return;
-    // 段落里除了这些链接没有别的文字，才算纯按钮行；混着正文就保持内联小标签
-    const bare = (p.textContent ?? '').replace(/\s+/g, '');
-    const labels = anchors.map((a) => (a.textContent ?? '').replace(/\s+/g, '')).join('');
-    if (!labels || bare !== labels) return;
-
-    // 按原 markdown 的换行分组
-    const groups: HTMLAnchorElement[][] = [];
-    let current: HTMLAnchorElement[] = [];
-    for (const node of Array.from(p.childNodes)) {
-      if (node.nodeName === 'BR') {
-        if (current.length) groups.push(current);
-        current = [];
-      } else if (node.nodeName === 'A') {
-        current.push(node as HTMLAnchorElement);
+    if (href.startsWith(INLINE_CMD_PREFIX)) {
+      let payload = href.slice(INLINE_CMD_PREFIX.length);
+      try {
+        payload = decodeURIComponent(payload);
+      } catch {
+        // 非法编码保持原文
       }
-    }
-    if (current.length) groups.push(current);
-
-    if (groups.length <= 1) {
-      p.classList.add('seg-btn-row');
-      anchors.forEach((a) => {
-        a.classList.add('seg-btn', 'seg-btn--primary');
-      });
+      const rawUrl = payload.startsWith('mqqapi://')
+        ? payload
+        : `mqqapi://aio/inlinecmd?command=${encodeURIComponent(payload)}`;
+      const query = rawUrl.includes('?') ? rawUrl.slice(rawUrl.indexOf('?') + 1) : '';
+      const command = new URLSearchParams(query).get('command') ?? '';
+      if (!command) {
+        a.replaceWith(document.createTextNode(a.textContent ?? ''));
+        return;
+      }
+      // 命令与原始链接放 data 属性；锚点留在当前路由下并带上可读命令
+      a.setAttribute('data-inlinecmd', command);
+      a.setAttribute('data-inlinecmd-url', rawUrl);
+      a.setAttribute('href', `${routeHash}#inlinecmd:${command}`);
       return;
     }
-
-    const frag = document.createDocumentFragment();
-    for (const group of groups) {
-      const row = document.createElement('div');
-      row.className = 'seg-btn-row';
-      group.forEach((a) => {
-        a.classList.add('seg-btn', 'seg-btn--primary');
-        row.appendChild(a);
-      });
-      frag.appendChild(row);
-    }
-    p.replaceWith(frag);
+    if (/^https?:/i.test(href)) a.setAttribute('rel', 'noopener noreferrer');
   });
 
   return holder.innerHTML;
@@ -686,11 +686,248 @@ export function messageToText(msg: ChatMsg): string {
       case 'forward':
         out += '[合并转发] ';
         break;
+      case 'meta':
+        out += `${seg.text ?? ''} `;
+        break;
       default:
         break;
     }
   }
   return out.trim();
+}
+
+function banDurationSeconds(raw: unknown): number {
+  if (typeof raw === 'number' && Number.isFinite(raw)) return Math.floor(raw);
+  if (typeof raw === 'string' && /^-?\d+$/.test(raw.trim())) {
+    return Number.parseInt(raw.trim(), 10);
+  }
+  return 0;
+}
+
+function formatBanDuration(
+  raw: unknown,
+  t: (key: string, params?: Record<string, string | number>) => string,
+): string {
+  const seconds = banDurationSeconds(raw);
+  if (seconds <= 0) return '';
+  if (seconds % 86400 === 0) return t('sessionManagement.metaDurationDay', { n: seconds / 86400 });
+  if (seconds % 3600 === 0) return t('sessionManagement.metaDurationHour', { n: seconds / 3600 });
+  if (seconds % 60 === 0) return t('sessionManagement.metaDurationMinute', { n: seconds / 60 });
+  return t('sessionManagement.metaDurationSecond', { n: seconds });
+}
+
+/** meta 文案片段：`copyId` 非空表示这段是昵称，点击复制对应原始 ID。 */
+export interface MetaTextPart {
+  text: string;
+  copyId?: string;
+}
+
+const META_COPY_OPEN = '\uE000';
+const META_COPY_SEP = '\uE001';
+const META_COPY_CLOSE = '\uE002';
+
+/** 用私有区字符给昵称打上原始 ID 标记，渲染前再拆成可点击片段。 */
+function markMetaId(id: string, text: string): string {
+  if (!id) return text;
+  return `${META_COPY_OPEN}${id}${META_COPY_SEP}${text}${META_COPY_CLOSE}`;
+}
+
+/** 把带 ID 标记的文案拆成普通文本与可复制昵称片段。 */
+export function splitMetaEventParts(marked: string): MetaTextPart[] {
+  const parts: MetaTextPart[] = [];
+  let rest = marked;
+  while (rest) {
+    const open = rest.indexOf(META_COPY_OPEN);
+    if (open < 0) {
+      parts.push({ text: rest });
+      break;
+    }
+    if (open > 0) parts.push({ text: rest.slice(0, open) });
+    const close = rest.indexOf(META_COPY_CLOSE, open + 1);
+    if (close < 0) {
+      parts.push({ text: rest.slice(open) });
+      break;
+    }
+    const inner = rest.slice(open + 1, close);
+    const sep = inner.indexOf(META_COPY_SEP);
+    if (sep < 0) {
+      parts.push({ text: inner });
+    } else {
+      parts.push({ text: inner.slice(sep + 1), copyId: inner.slice(0, sep) });
+    }
+    rest = rest.slice(close + 1);
+  }
+  return parts;
+}
+
+/** 取 meta 事件发起者的显示名与可复制 ID；批量摘要也复用这套取名规则。 */
+function metaActor(
+  msg: ChatMsg,
+  t: (key: string, params?: Record<string, string | number>) => string,
+): {
+  data: Record<string, unknown>;
+  name: string;
+  actorId: string;
+  copyId: string;
+  botSelfId: string;
+  nameParam: string;
+} {
+  const meta = msg.meta_event;
+  const sender = msg.sender ?? {};
+  const uid = msg.user_id ?? '';
+  const botSelfId = meta?.bot_self_id ?? '';
+  const isSelfActor = Boolean(uid && botSelfId && uid === botSelfId);
+  const metaName = meta?.user_name && meta.user_name !== uid ? meta.user_name : '';
+  const name = isSelfActor
+    ? t('sessionManagement.metaYou')
+    : sender.card ||
+      sender.nickname ||
+      metaName ||
+      msg.user_name ||
+      meta?.user_name ||
+      uid ||
+      t('sessionManagement.unknown');
+  const data = meta?.data ?? {};
+  const rawActorId = data.user_id;
+  const actorId =
+    typeof rawActorId === 'string' || typeof rawActorId === 'number' ? String(rawActorId) : uid;
+  const copyId = actorId || (isSelfActor ? botSelfId : '');
+  return { data, name, actorId, copyId, botSelfId, nameParam: markMetaId(copyId, name) };
+}
+
+function isKickedMeta(data: Record<string, unknown>): boolean {
+  const rawKick = data.kick;
+  const subType = typeof data.sub_type === 'string' ? data.sub_type : '';
+  return rawKick === true || rawKick === 'true' || subType === 'kick' || subType === 'kick_me';
+}
+
+/** meta 事件按当前界面语言拼成带可复制昵称标记的文案。 */
+function buildMarkedMetaText(
+  msg: ChatMsg,
+  t: (key: string, params?: Record<string, string | number>) => string,
+  resolveName?: (uid: string) => string | undefined,
+  times = 1,
+): string {
+  const meta = msg.meta_event;
+  if (!meta) return msg.content || messageToText(msg);
+  const { data, actorId, botSelfId, nameParam } = metaActor(msg, t);
+  const rawTarget = data.target_id;
+  const targetId =
+    typeof rawTarget === 'string' || typeof rawTarget === 'number' ? String(rawTarget) : '';
+  const dbTargetName = typeof data.target_name === 'string' ? data.target_name : '';
+  const rawOperator = data.operator_id;
+  const operatorId =
+    typeof rawOperator === 'string' || typeof rawOperator === 'number' ? String(rawOperator) : '';
+  const dbOperatorName = typeof data.operator_name === 'string' ? data.operator_name : '';
+  const operatorName = operatorId
+    ? operatorId === botSelfId
+      ? t('sessionManagement.metaYou')
+      : dbOperatorName || resolveName?.(operatorId) || operatorId
+    : '';
+  const operatorParam = markMetaId(operatorId, operatorName);
+  switch (meta.event) {
+    case 'user_join_group':
+      return t('sessionManagement.metaJoinGroup', { name: nameParam });
+    case 'user_exit_group': {
+      if (!isKickedMeta(data)) return t('sessionManagement.metaExitGroup', { name: nameParam });
+      return operatorName
+        ? t('sessionManagement.metaExitKicked', { name: nameParam, operator: operatorParam })
+        : t('sessionManagement.metaExitKickedNoOperator', { name: nameParam });
+    }
+    case 'group_ban': {
+      const hasDuration = data.duration !== undefined && data.duration !== null;
+      if (hasDuration && banDurationSeconds(data.duration) <= 0) {
+        return operatorName
+          ? t('sessionManagement.metaUnbanBy', { name: nameParam, operator: operatorParam })
+          : t('sessionManagement.metaUnban', { name: nameParam });
+      }
+      const duration = formatBanDuration(data.duration, t);
+      if (operatorName) {
+        return duration
+          ? t('sessionManagement.metaBanBy', {
+              name: nameParam,
+              operator: operatorParam,
+              duration,
+            })
+          : t('sessionManagement.metaBanByNoDuration', {
+              name: nameParam,
+              operator: operatorParam,
+            });
+      }
+      return duration
+        ? t('sessionManagement.metaBan', { name: nameParam, duration })
+        : t('sessionManagement.metaBanNoDuration', { name: nameParam });
+    }
+    case 'group_recall': {
+      if (!operatorId || operatorId === actorId) {
+        return t('sessionManagement.metaRecallSelf', { name: nameParam });
+      }
+      return t('sessionManagement.metaRecallBy', { name: nameParam, operator: operatorParam });
+    }
+    case 'poke': {
+      const rawIsYou = data.is_you;
+      const isYou = rawIsYou === true || rawIsYou === 'true';
+      if (isYou || (targetId && botSelfId && targetId === botSelfId)) {
+        const target = markMetaId(targetId || botSelfId, t('sessionManagement.metaYou'));
+        return times > 1
+          ? t('sessionManagement.metaPokeYouTimes', { name: nameParam, target, count: times })
+          : t('sessionManagement.metaPokeYou', { name: nameParam, target });
+      }
+      const target = targetId ? dbTargetName || resolveName?.(targetId) || targetId : '';
+      if (target) {
+        const targetParam = markMetaId(targetId, target);
+        return times > 1
+          ? t('sessionManagement.metaPokeTargetTimes', {
+              name: nameParam,
+              target: targetParam,
+              count: times,
+            })
+          : t('sessionManagement.metaPokeTarget', { name: nameParam, target: targetParam });
+      }
+      return times > 1
+        ? t('sessionManagement.metaPokeTimes', { name: nameParam, count: times })
+        : t('sessionManagement.metaPoke', { name: nameParam });
+    }
+    default:
+      return t('sessionManagement.metaEventOther', { event: meta.event });
+  }
+}
+
+/** meta 事件按当前界面语言拆成片段，昵称片段带 `copyId` 供点击复制。 */
+export function formatMetaEventParts(
+  msg: ChatMsg,
+  t: (key: string, params?: Record<string, string | number>) => string,
+  resolveName?: (uid: string) => string | undefined,
+  times = 1,
+): MetaTextPart[] {
+  return splitMetaEventParts(buildMarkedMetaText(msg, t, resolveName, times));
+}
+
+/** meta 事件按当前界面语言拼成一行系统提示文案（纯文本，不含可点击标记）。 */
+export function formatMetaEventText(
+  msg: ChatMsg,
+  t: (key: string, params?: Record<string, string | number>) => string,
+  resolveName?: (uid: string) => string | undefined,
+  times = 1,
+): string {
+  return formatMetaEventParts(msg, t, resolveName, times)
+    .map((part) => part.text)
+    .join('');
+}
+
+/** 批量退群摘要（连续退群超过阈值折叠成一行时显示）。 */
+export function formatMetaGroupText(
+  msgs: ChatMsg[],
+  t: (key: string, params?: Record<string, string | number>) => string,
+): string {
+  const first = msgs[0];
+  if (!first) return '';
+  const { name } = metaActor(first, t);
+  const count = msgs.length;
+  const allKicked = msgs.every((item) => isKickedMeta(item.meta_event?.data ?? {}));
+  return allKicked
+    ? t('sessionManagement.metaExitGroupBatchKicked', { name, count })
+    : t('sessionManagement.metaExitGroupBatch', { name, count });
 }
 
 /** 消息是否含服务端可复读内容（文字 / markdown / 有地址的图片）。 */
@@ -716,6 +953,17 @@ export function assetUrl(url?: string): string {
 
 export type WsFrame =
   | { type: 'message'; session_id: string; message: ChatMsg }
+  | {
+      type: 'message_patch';
+      session_id: string;
+      message: {
+        role?: string;
+        content?: string;
+        timestamp?: number;
+        msg_id?: string;
+        recalled?: boolean;
+      };
+    }
   | { type: 'cleared'; session_id: string }
   | { type: 'deleted'; session_id: string }
   | { type: 'ping' };

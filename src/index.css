@@ -5928,13 +5928,12 @@ html[data-style="liquid"]
   text-underline-offset: 2px;
 }
 /* 内联指令链接 */
-.seg-md a[href^="#inlinecmd:"]:not(.seg-btn) {
-  color: inherit;
+.seg-md a[data-inlinecmd] {
+  color: hsl(var(--primary));
   text-decoration: none;
   cursor: pointer;
 }
-.seg-md a[href^="#inlinecmd:"]:not(.seg-btn):hover {
-  color: hsl(var(--primary));
+.seg-md a[data-inlinecmd]:hover {
   text-decoration: underline;
   text-underline-offset: 2px;
 }
