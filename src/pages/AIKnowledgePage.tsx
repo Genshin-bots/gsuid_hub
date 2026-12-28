@@ -1092,6 +1092,13 @@ export default function AIKnowledgePage() {
               </TooltipTrigger>
               <TooltipContent>{t('aiKnowledge.searchPlaceholder')}</TooltipContent>
             </Tooltip>
+            <Button
+              onClick={handleOpenAddDialog}
+              size="icon"
+              className={cn(tabToolbarIconButtonClass, 'shrink-0')}
+            >
+              <Plus className="h-4 w-4" />
+            </Button>
             <DropdownMenu>
               <Tooltip openOnClick={false}>
                 <TooltipTrigger asChild>
@@ -1165,13 +1172,6 @@ export default function AIKnowledgePage() {
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
-            <Button
-              onClick={handleOpenAddDialog}
-              size="icon"
-              className={cn(tabToolbarIconButtonClass, 'shrink-0')}
-            >
-              <Plus className="h-4 w-4" />
-            </Button>
           </div>
         </div>
       }

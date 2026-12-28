@@ -204,36 +204,45 @@ function formatSourceLabel(
 // Sub-components
 // ============================================================================
 
-function StatCard({
-  icon,
-  iconBgClass,
-  iconClass,
-  label,
-  value,
-}: {
-  icon: React.ReactNode;
-  iconBgClass: string;
-  iconClass: string;
-  label: string;
-  value: number | string;
-}) {
+function MemeStatsLine({ stats }: { stats: MemeStatsData }) {
+  const { t } = useLanguage();
+  const items = [
+    { key: 'total', value: stats.total, className: 'text-foreground' },
+    {
+      key: 'totalUsage',
+      value: stats.total_usage,
+      className: 'text-violet-600 dark:text-violet-400',
+    },
+    {
+      key: 'enabled',
+      value: stats.enabled_count ?? stats.total,
+      className: 'text-emerald-600 dark:text-emerald-400',
+    },
+    {
+      key: 'incomplete',
+      value: stats.incomplete_count ?? stats.status_counts.pending ?? 0,
+      className: 'text-amber-600 dark:text-amber-400',
+    },
+    {
+      key: 'tagged',
+      value: (stats.status_counts.tagged || 0) + (stats.status_counts.manual || 0),
+      className: 'text-blue-600 dark:text-blue-400',
+    },
+    {
+      key: 'rejected',
+      value: stats.status_counts.rejected || 0,
+      className: 'text-red-600 dark:text-red-400',
+    },
+  ];
   return (
-    <Card className={cn('transition-all duration-300 hover:shadow-md', 'glass-card')}>
-      <CardContent className="p-4 flex items-center gap-3">
-        <div
-          className={cn(
-            'w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0',
-            iconBgClass,
-          )}
-        >
-          <div className={cn('w-5 h-5', iconClass)}>{icon}</div>
-        </div>
-        <div className="min-w-0">
-          <p className="text-xs text-muted-foreground truncate">{label}</p>
-          <p className="text-lg font-bold">{value}</p>
-        </div>
-      </CardContent>
-    </Card>
+    <div className="flex min-w-0 flex-wrap items-baseline gap-x-5 gap-y-1 px-1 text-sm leading-5">
+      {items.map(({ key, value, className }) => (
+        <span key={key} className="whitespace-nowrap text-muted-foreground">
+          {t(`aiMeme.stats.${key}`)}
+          <span className={cn('ml-1.5 font-semibold tabular-nums', className)}>{value}</span>
+        </span>
+      ))}
+    </div>
   );
 }
 
@@ -2462,64 +2471,10 @@ export default function AIMemePage() {
         </Card>
       )}
 
-      {(isLoadingStats || stats) && (
-        <div className={cn('grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6', pageGapClass)}>
-          {isLoadingStats ? (
-            Array.from({ length: 6 }).map((_, i) => (
-              <Card key={i} className={cn('glass-card')}>
-                <CardContent className="p-4">
-                  <Skeleton className="h-4 w-16 mb-2" />
-                  <Skeleton className="h-7 w-12" />
-                </CardContent>
-              </Card>
-            ))
-          ) : stats ? (
-            <>
-              <StatCard
-                icon={<Layers />}
-                iconBgClass="bg-primary/10"
-                iconClass="text-primary"
-                label={t('aiMeme.stats.total')}
-                value={stats.total}
-              />
-              <StatCard
-                icon={<Zap />}
-                iconBgClass="bg-amber-500/10"
-                iconClass="text-amber-500"
-                label={t('aiMeme.stats.totalUsage')}
-                value={stats.total_usage}
-              />
-              <StatCard
-                icon={<CheckCircle2 />}
-                iconBgClass="bg-emerald-500/10"
-                iconClass="text-emerald-500"
-                label={t('aiMeme.stats.enabled')}
-                value={stats.enabled_count ?? stats.total}
-              />
-              <StatCard
-                icon={<Clock />}
-                iconBgClass="bg-yellow-500/10"
-                iconClass="text-yellow-500"
-                label={t('aiMeme.stats.incomplete')}
-                value={stats.incomplete_count ?? stats.status_counts.pending ?? 0}
-              />
-              <StatCard
-                icon={<Sparkles />}
-                iconBgClass="bg-blue-500/10"
-                iconClass="text-blue-500"
-                label={t('aiMeme.stats.tagged')}
-                value={(stats.status_counts.tagged || 0) + (stats.status_counts.manual || 0)}
-              />
-              <StatCard
-                icon={<AlertCircle />}
-                iconBgClass="bg-red-500/10"
-                iconClass="text-red-500"
-                label={t('aiMeme.stats.rejected')}
-                value={stats.status_counts.rejected || 0}
-              />
-            </>
-          ) : null}
-        </div>
+      {stats ? (
+        <MemeStatsLine stats={stats} />
+      ) : (
+        isLoadingStats && <Skeleton className="mx-1 h-5 w-72 max-w-full" />
       )}
 
       {/* Meme Grid */}
