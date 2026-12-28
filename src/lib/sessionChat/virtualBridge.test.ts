@@ -608,5 +608,57 @@ describe('virtual session bridge', () => {
       { text: '数据库目标', copyId: '100000003' },
       { text: '禁言 10 分钟' },
     ]);
+    // 实时 WS 推送 meta 事件未带数据库昵称时，actor 与批量摘要也能通过 resolveName 补齐
+    expect(
+      formatMetaEventText(
+        {
+          ...base,
+          sender: {},
+          user_id: '100000008',
+          user_name: '100000008',
+          meta_event: {
+            event: 'user_join_group',
+            data: { user_id: '100000008' },
+            user_name: '100000008',
+          },
+        },
+        t,
+        (uid) => (uid === '100000008' ? '实时解析昵称' : undefined),
+      ),
+    ).toBe('实时解析昵称 加入了群聊');
+    expect(
+      formatMetaGroupText(
+        [
+          {
+            ...base,
+            sender: {},
+            user_id: '100000008',
+            user_name: '100000008',
+            meta_event: { event: 'user_exit_group', data: { user_id: '100000008' } },
+          },
+          {
+            ...base,
+            sender: {},
+            user_id: '100000009',
+            user_name: '100000009',
+            meta_event: { event: 'user_exit_group', data: { user_id: '100000009' } },
+          },
+        ],
+        t,
+        (uid) => (uid === '100000008' ? '实时解析昵称' : undefined),
+      ),
+    ).toBe('实时解析昵称 等 2 人退出了群聊');
+    // 昵称中含 Unicode 私有区字符时不误拆片段
+    expect(
+      formatMetaEventParts(
+        {
+          ...base,
+          sender: { nickname: '测试\uE000昵称\uE001A' },
+          user_id: '100000010',
+          meta_event: { event: 'user_join_group', data: { user_id: '100000010' } },
+        },
+        t,
+      ),
+    ).toEqual([{ text: '测试\uE000昵称\uE001A', copyId: '100000010' }, { text: ' 加入了群聊' }]);
   });
 });

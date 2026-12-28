@@ -680,7 +680,7 @@ function MetaPartsLine({
 export function MetaGroupRow({ msgs, resolveName }: MetaGroupRowProps) {
   const { t } = useLanguage();
   const [open, setOpen] = useState(false);
-  const summary = formatMetaGroupText(msgs, t);
+  const summary = formatMetaGroupText(msgs, t, resolveName);
   return (
     <div className="my-2 flex flex-col items-center gap-1">
       <button
@@ -697,11 +697,11 @@ export function MetaGroupRow({ msgs, resolveName }: MetaGroupRowProps) {
       </button>
       {open && (
         <div className="mt-1 flex w-full max-w-[85%] flex-col items-center gap-1 rounded-xl border border-dashed border-border/60 bg-muted/20 px-2 py-2">
-          {msgs.map((msg) => (
+          {msgs.map((msg, idx) => (
             <MetaPartsLine
               key={
                 msg.key ||
-                `${msg.timestamp}-${msg.user_id}-${String(msg.meta_event?.data?.message_id ?? '')}`
+                `${msg.timestamp}-${msg.user_id}-${String(msg.meta_event?.data?.message_id ?? '')}-${idx}`
               }
               parts={formatMetaEventParts(msg, t, resolveName)}
               onCopy={(id) => void copyMetaId(id, t)}

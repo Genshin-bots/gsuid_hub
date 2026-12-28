@@ -261,6 +261,7 @@ export default function SessionManagementPage() {
   const [banCustomUnit, setBanCustomUnit] = useState('minute');
   const [banSending, setBanSending] = useState(false);
   const [kickTarget, setKickTarget] = useState<ChatMsg | null>(null);
+  const [kickSending, setKickSending] = useState(false);
 
   const [wsState, setWsState] = useState<'connecting' | 'open' | 'closed'>('closed');
 
@@ -523,12 +524,17 @@ export default function SessionManagementPage() {
     return items;
   }, [displayedMessages, messageKeys]);
 
-  // 证据「替谁查」的 uid → 昵称映射：从已加载消息的 sender/user_name 里收集
+  // 证据「替谁查」与实时 meta 提示的 uid → 昵称映射：跳过无真实昵称的 system 行，免得覆盖先前的昵称
   const resolveMessageName = useCallback(
     (uid: string) => {
       for (let i = displayedMessages.length - 1; i >= 0; i -= 1) {
         const m = displayedMessages[i];
-        if (m.user_id === uid) return m.sender?.card || m.sender?.nickname || m.user_name || uid;
+        if (m.role === 'system' || m.user_id !== uid) continue;
+        const resolved =
+          m.sender?.card ||
+          m.sender?.nickname ||
+          (m.user_name && m.user_name !== uid ? m.user_name : '');
+        if (resolved) return resolved;
       }
       return undefined;
     },
@@ -1230,22 +1236,26 @@ export default function SessionManagementPage() {
         if (frame.type === 'message_patch') {
           if (frame.session_id !== activeIdRef.current) return;
           const patch = frame.message;
-          setMessages((prev) =>
-            prev.map((item) => {
+          setMessages((prev) => {
+            let matchedByFp = false;
+            return prev.map((item) => {
               const byId = Boolean(patch.msg_id) && item.msg_id === patch.msg_id;
               const byFp =
+                !byId &&
+                !matchedByFp &&
                 !item.msg_id &&
                 patch.role !== undefined &&
                 item.role === patch.role &&
                 item.content === patch.content &&
                 item.timestamp === patch.timestamp;
               if (!byId && !byFp) return item;
+              if (byFp) matchedByFp = true;
               const next = { ...item };
               if (patch.msg_id && !item.msg_id) next.msg_id = patch.msg_id;
               if (patch.recalled) next.recalled = true;
               return next;
-            }),
-          );
+            });
+          });
           return;
         }
 
@@ -1590,15 +1600,17 @@ export default function SessionManagementPage() {
   };
 
   const handleConfirmKick = async () => {
-    if (!activeId || !kickTarget) return;
-    const target = kickTarget;
-    setKickTarget(null);
+    if (!activeId || !kickTarget || kickSending) return;
+    setKickSending(true);
     try {
-      const res = await sessionChatApi.kick(activeId, target.user_id);
+      const res = await sessionChatApi.kick(activeId, kickTarget.user_id);
       if (res.confirmed) toast.success(t('sessionManagement.kickSent'));
       else toast.warning(t('sessionManagement.actionNoAck'));
+      setKickTarget(null);
     } catch (error) {
       toast.error(getApiErrorMessage(error, t('sessionManagement.kickFailed')));
+    } finally {
+      setKickSending(false);
     }
   };
 
@@ -2637,7 +2649,10 @@ export default function SessionManagementPage() {
         </AlertDialogContent>
       </AlertDialog>
 
-      <Dialog open={banTarget !== null} onOpenChange={(open) => !open && setBanTarget(null)}>
+      <Dialog
+        open={banTarget !== null}
+        onOpenChange={(open) => !open && !banSending && setBanTarget(null)}
+      >
         <DialogContent className="sm:max-w-sm">
           <DialogHeader>
             <DialogTitle>
@@ -2696,7 +2711,7 @@ export default function SessionManagementPage() {
             )}
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setBanTarget(null)}>
+            <Button variant="outline" disabled={banSending} onClick={() => setBanTarget(null)}>
               {t('sessionManagement.cancel')}
             </Button>
             <Button
@@ -2711,7 +2726,10 @@ export default function SessionManagementPage() {
         </DialogContent>
       </Dialog>
 
-      <AlertDialog open={kickTarget !== null} onOpenChange={(open) => !open && setKickTarget(null)}>
+      <AlertDialog
+        open={kickTarget !== null}
+        onOpenChange={(open) => !open && !kickSending && setKickTarget(null)}
+      >
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>
@@ -2726,8 +2744,16 @@ export default function SessionManagementPage() {
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>{t('sessionManagement.cancel')}</AlertDialogCancel>
-            <AlertDialogAction onClick={() => void handleConfirmKick()}>
+            <AlertDialogCancel disabled={kickSending}>
+              {t('sessionManagement.cancel')}
+            </AlertDialogCancel>
+            <AlertDialogAction
+              disabled={kickSending}
+              onClick={(event) => {
+                event.preventDefault();
+                void handleConfirmKick();
+              }}
+            >
               {t('sessionManagement.moderationKick')}
             </AlertDialogAction>
           </AlertDialogFooter>

@@ -549,7 +549,7 @@ function purifier() {
 }
 
 /** 内联指令按钮在锚点里的前缀，点击由 SegmentView 事件委托接管 */
-const INLINE_CMD_PREFIX = '#inlinecmd:';
+export const INLINE_CMD_PREFIX = '#inlinecmd:';
 
 /**
  * QQ 的 `[文字](mqqapi://aio/inlinecmd?command=xxx)` 是「点了就发这句话」的按钮。
@@ -559,32 +559,25 @@ function rewriteInlineCmd(content: string): string {
   return content.replace(
     /\[([^\]\n]+)\]\(mqqapi:\/\/aio\/inlinecmd\?([^)\n]+)\)/g,
     (_all, text: string, query: string) => {
-      const command = new URLSearchParams(query).get('command') ?? '';
-      if (!command) return text;
-      const rawUrl = `mqqapi://aio/inlinecmd?${query}`;
-      return `[${text}](${INLINE_CMD_PREFIX}${encodeURIComponent(rawUrl)})`;
+      let command = '';
+      try {
+        command = new URLSearchParams(query).get('command') ?? '';
+      } catch {
+        command = '';
+      }
+      return command ? `[${text}](${INLINE_CMD_PREFIX}${encodeURIComponent(command)})` : text;
     },
   );
-}
-
-/** 当前 hash 路由；内联指令锚点落在它下面，避免 `#inlinecmd:` 顶掉路由。 */
-function currentRouteHash(): string {
-  if (typeof window === 'undefined') return '#/';
-  const hash = window.location.hash;
-  const idx = hash.indexOf(INLINE_CMD_PREFIX);
-  const clean = idx >= 0 ? hash.slice(0, idx) : hash;
-  return clean.startsWith('#/') ? clean : '#/';
 }
 
 /**
  * 渲染后的收尾：
  * 1. `![图片 #36px #36px](src)` 的 alt 里带着插件的尺寸约定，落到 style 上才生效；
- * 2. 内联指令锚点改走 data 属性并留在当前路由下，。
+ * 2. 整段只有一个或多个内联指令链接时，排成一行等宽大按钮。
  */
 function layoutInline(html: string): string {
   const holder = document.createElement('div');
   holder.innerHTML = html;
-  const routeHash = currentRouteHash();
 
   holder.querySelectorAll('img').forEach((img) => {
     const alt = img.getAttribute('alt') ?? '';
@@ -601,29 +594,52 @@ function layoutInline(html: string): string {
 
   holder.querySelectorAll<HTMLAnchorElement>('a[href]').forEach((a) => {
     const href = a.getAttribute('href') ?? '';
-    if (href.startsWith(INLINE_CMD_PREFIX)) {
-      let payload = href.slice(INLINE_CMD_PREFIX.length);
-      try {
-        payload = decodeURIComponent(payload);
-      } catch {
-        // 非法编码保持原文
+    if (href.startsWith(INLINE_CMD_PREFIX)) return;
+    if (/^https?:/i.test(href)) a.setAttribute('rel', 'noopener noreferrer');
+  });
+
+  holder.querySelectorAll('p').forEach((p) => {
+    const anchors = Array.from(
+      p.querySelectorAll<HTMLAnchorElement>(`a[href^="${INLINE_CMD_PREFIX}"]`),
+    );
+    if (!anchors.length) return;
+    // 段落里除了这些链接没有别的文字，才算纯按钮行；混着正文就保持内联小标签
+    const bare = (p.textContent ?? '').replace(/\s+/g, '');
+    const labels = anchors.map((a) => (a.textContent ?? '').replace(/\s+/g, '')).join('');
+    if (!labels || bare !== labels) return;
+
+    // 按原 markdown 的换行分组
+    const groups: HTMLAnchorElement[][] = [];
+    let current: HTMLAnchorElement[] = [];
+    for (const node of Array.from(p.childNodes)) {
+      if (node.nodeName === 'BR') {
+        if (current.length) groups.push(current);
+        current = [];
+      } else if (node.nodeName === 'A') {
+        current.push(node as HTMLAnchorElement);
       }
-      const rawUrl = payload.startsWith('mqqapi://')
-        ? payload
-        : `mqqapi://aio/inlinecmd?command=${encodeURIComponent(payload)}`;
-      const query = rawUrl.includes('?') ? rawUrl.slice(rawUrl.indexOf('?') + 1) : '';
-      const command = new URLSearchParams(query).get('command') ?? '';
-      if (!command) {
-        a.replaceWith(document.createTextNode(a.textContent ?? ''));
-        return;
-      }
-      // 命令与原始链接放 data 属性；锚点留在当前路由下并带上可读命令
-      a.setAttribute('data-inlinecmd', command);
-      a.setAttribute('data-inlinecmd-url', rawUrl);
-      a.setAttribute('href', `${routeHash}#inlinecmd:${command}`);
+    }
+    if (current.length) groups.push(current);
+
+    if (groups.length <= 1) {
+      p.classList.add('seg-btn-row');
+      anchors.forEach((a) => {
+        a.classList.add('seg-btn', 'seg-btn--primary');
+      });
       return;
     }
-    if (/^https?:/i.test(href)) a.setAttribute('rel', 'noopener noreferrer');
+
+    const frag = document.createDocumentFragment();
+    for (const group of groups) {
+      const row = document.createElement('div');
+      row.className = 'seg-btn-row';
+      group.forEach((a) => {
+        a.classList.add('seg-btn', 'seg-btn--primary');
+        row.appendChild(a);
+      });
+      frag.appendChild(row);
+    }
+    p.replaceWith(frag);
   });
 
   return holder.innerHTML;
@@ -722,40 +738,47 @@ export interface MetaTextPart {
   copyId?: string;
 }
 
-const META_COPY_OPEN = '\uE000';
-const META_COPY_SEP = '\uE001';
-const META_COPY_CLOSE = '\uE002';
+type MetaParamValue = string | number | MetaTextPart;
 
-/** 用私有区字符给昵称打上原始 ID 标记，渲染前再拆成可点击片段。 */
-function markMetaId(id: string, text: string): string {
-  if (!id) return text;
-  return `${META_COPY_OPEN}${id}${META_COPY_SEP}${text}${META_COPY_CLOSE}`;
+function pushPlainPart(parts: MetaTextPart[], text: string) {
+  if (!text) return;
+  const last = parts[parts.length - 1];
+  if (last && !last.copyId) last.text += text;
+  else parts.push({ text });
 }
 
-/** 把带 ID 标记的文案拆成普通文本与可复制昵称片段。 */
-export function splitMetaEventParts(marked: string): MetaTextPart[] {
+/** 按 `{key}` 占位符直接把 i18n 模板拆成结构化片段，避免私有区分隔符碰撞。 */
+function renderMetaTemplate(
+  t: (key: string, params?: Record<string, string | number>) => string,
+  key: string,
+  params: Record<string, MetaParamValue>,
+): MetaTextPart[] {
+  const template = t(key);
   const parts: MetaTextPart[] = [];
-  let rest = marked;
-  while (rest) {
-    const open = rest.indexOf(META_COPY_OPEN);
-    if (open < 0) {
-      parts.push({ text: rest });
-      break;
+  const pattern = /\{(\w+)\}/g;
+  let lastIndex = 0;
+  let match = pattern.exec(template);
+  while (match !== null) {
+    if (match.index > lastIndex) {
+      pushPlainPart(parts, template.slice(lastIndex, match.index));
     }
-    if (open > 0) parts.push({ text: rest.slice(0, open) });
-    const close = rest.indexOf(META_COPY_CLOSE, open + 1);
-    if (close < 0) {
-      parts.push({ text: rest.slice(open) });
-      break;
-    }
-    const inner = rest.slice(open + 1, close);
-    const sep = inner.indexOf(META_COPY_SEP);
-    if (sep < 0) {
-      parts.push({ text: inner });
+    const paramName = match[1];
+    if (paramName in params) {
+      const value = params[paramName];
+      if (typeof value === 'object') {
+        if (value.copyId) parts.push({ text: value.text, copyId: value.copyId });
+        else pushPlainPart(parts, value.text);
+      } else {
+        pushPlainPart(parts, String(value));
+      }
     } else {
-      parts.push({ text: inner.slice(sep + 1), copyId: inner.slice(0, sep) });
+      pushPlainPart(parts, match[0]);
     }
-    rest = rest.slice(close + 1);
+    lastIndex = match.index + match[0].length;
+    match = pattern.exec(template);
+  }
+  if (lastIndex < template.length) {
+    pushPlainPart(parts, template.slice(lastIndex));
   }
   return parts;
 }
@@ -764,35 +787,46 @@ export function splitMetaEventParts(marked: string): MetaTextPart[] {
 function metaActor(
   msg: ChatMsg,
   t: (key: string, params?: Record<string, string | number>) => string,
+  resolveName?: (uid: string) => string | undefined,
 ): {
   data: Record<string, unknown>;
   name: string;
   actorId: string;
   copyId: string;
   botSelfId: string;
-  nameParam: string;
+  namePart: MetaTextPart;
 } {
   const meta = msg.meta_event;
   const sender = msg.sender ?? {};
+  const data = meta?.data ?? {};
   const uid = msg.user_id ?? '';
+  const rawActorId = data.user_id;
+  const actorId =
+    typeof rawActorId === 'string' || typeof rawActorId === 'number' ? String(rawActorId) : uid;
   const botSelfId = meta?.bot_self_id ?? '';
-  const isSelfActor = Boolean(uid && botSelfId && uid === botSelfId);
-  const metaName = meta?.user_name && meta.user_name !== uid ? meta.user_name : '';
+  const isSelfActor = Boolean(actorId && botSelfId && actorId === botSelfId);
+  const metaName = meta?.user_name && meta.user_name !== actorId ? meta.user_name : '';
+  const msgName = msg.user_name && msg.user_name !== actorId ? msg.user_name : '';
   const name = isSelfActor
     ? t('sessionManagement.metaYou')
     : sender.card ||
       sender.nickname ||
       metaName ||
+      msgName ||
+      (actorId ? resolveName?.(actorId) : undefined) ||
       msg.user_name ||
       meta?.user_name ||
-      uid ||
+      actorId ||
       t('sessionManagement.unknown');
-  const data = meta?.data ?? {};
-  const rawActorId = data.user_id;
-  const actorId =
-    typeof rawActorId === 'string' || typeof rawActorId === 'number' ? String(rawActorId) : uid;
   const copyId = actorId || (isSelfActor ? botSelfId : '');
-  return { data, name, actorId, copyId, botSelfId, nameParam: markMetaId(copyId, name) };
+  return {
+    data,
+    name,
+    actorId,
+    copyId,
+    botSelfId,
+    namePart: copyId ? { text: name, copyId } : { text: name },
+  };
 }
 
 function isKickedMeta(data: Record<string, unknown>): boolean {
@@ -801,16 +835,16 @@ function isKickedMeta(data: Record<string, unknown>): boolean {
   return rawKick === true || rawKick === 'true' || subType === 'kick' || subType === 'kick_me';
 }
 
-/** meta 事件按当前界面语言拼成带可复制昵称标记的文案。 */
-function buildMarkedMetaText(
+/** meta 事件按当前界面语言拆成片段，昵称片段带 `copyId` 供点击复制。 */
+export function formatMetaEventParts(
   msg: ChatMsg,
   t: (key: string, params?: Record<string, string | number>) => string,
   resolveName?: (uid: string) => string | undefined,
   times = 1,
-): string {
+): MetaTextPart[] {
   const meta = msg.meta_event;
-  if (!meta) return msg.content || messageToText(msg);
-  const { data, actorId, botSelfId, nameParam } = metaActor(msg, t);
+  if (!meta) return [{ text: msg.content || messageToText(msg) }];
+  const { data, actorId, botSelfId, namePart } = metaActor(msg, t, resolveName);
   const rawTarget = data.target_id;
   const targetId =
     typeof rawTarget === 'string' || typeof rawTarget === 'number' ? String(rawTarget) : '';
@@ -824,83 +858,102 @@ function buildMarkedMetaText(
       ? t('sessionManagement.metaYou')
       : dbOperatorName || resolveName?.(operatorId) || operatorId
     : '';
-  const operatorParam = markMetaId(operatorId, operatorName);
+  const operatorPart: MetaTextPart = operatorId
+    ? { text: operatorName, copyId: operatorId }
+    : { text: operatorName };
   switch (meta.event) {
     case 'user_join_group':
-      return t('sessionManagement.metaJoinGroup', { name: nameParam });
+      return renderMetaTemplate(t, 'sessionManagement.metaJoinGroup', { name: namePart });
     case 'user_exit_group': {
-      if (!isKickedMeta(data)) return t('sessionManagement.metaExitGroup', { name: nameParam });
+      if (!isKickedMeta(data)) {
+        return renderMetaTemplate(t, 'sessionManagement.metaExitGroup', { name: namePart });
+      }
       return operatorName
-        ? t('sessionManagement.metaExitKicked', { name: nameParam, operator: operatorParam })
-        : t('sessionManagement.metaExitKickedNoOperator', { name: nameParam });
+        ? renderMetaTemplate(t, 'sessionManagement.metaExitKicked', {
+            name: namePart,
+            operator: operatorPart,
+          })
+        : renderMetaTemplate(t, 'sessionManagement.metaExitKickedNoOperator', { name: namePart });
     }
     case 'group_ban': {
       const hasDuration = data.duration !== undefined && data.duration !== null;
       if (hasDuration && banDurationSeconds(data.duration) <= 0) {
         return operatorName
-          ? t('sessionManagement.metaUnbanBy', { name: nameParam, operator: operatorParam })
-          : t('sessionManagement.metaUnban', { name: nameParam });
+          ? renderMetaTemplate(t, 'sessionManagement.metaUnbanBy', {
+              name: namePart,
+              operator: operatorPart,
+            })
+          : renderMetaTemplate(t, 'sessionManagement.metaUnban', { name: namePart });
       }
       const duration = formatBanDuration(data.duration, t);
       if (operatorName) {
         return duration
-          ? t('sessionManagement.metaBanBy', {
-              name: nameParam,
-              operator: operatorParam,
+          ? renderMetaTemplate(t, 'sessionManagement.metaBanBy', {
+              name: namePart,
+              operator: operatorPart,
               duration,
             })
-          : t('sessionManagement.metaBanByNoDuration', {
-              name: nameParam,
-              operator: operatorParam,
+          : renderMetaTemplate(t, 'sessionManagement.metaBanByNoDuration', {
+              name: namePart,
+              operator: operatorPart,
             });
       }
       return duration
-        ? t('sessionManagement.metaBan', { name: nameParam, duration })
-        : t('sessionManagement.metaBanNoDuration', { name: nameParam });
+        ? renderMetaTemplate(t, 'sessionManagement.metaBan', { name: namePart, duration })
+        : renderMetaTemplate(t, 'sessionManagement.metaBanNoDuration', { name: namePart });
     }
     case 'group_recall': {
       if (!operatorId || operatorId === actorId) {
-        return t('sessionManagement.metaRecallSelf', { name: nameParam });
+        return renderMetaTemplate(t, 'sessionManagement.metaRecallSelf', { name: namePart });
       }
-      return t('sessionManagement.metaRecallBy', { name: nameParam, operator: operatorParam });
+      return renderMetaTemplate(t, 'sessionManagement.metaRecallBy', {
+        name: namePart,
+        operator: operatorPart,
+      });
     }
     case 'poke': {
       const rawIsYou = data.is_you;
       const isYou = rawIsYou === true || rawIsYou === 'true';
       if (isYou || (targetId && botSelfId && targetId === botSelfId)) {
-        const target = markMetaId(targetId || botSelfId, t('sessionManagement.metaYou'));
+        const copyTargetId = targetId || botSelfId;
+        const targetPart: MetaTextPart = copyTargetId
+          ? { text: t('sessionManagement.metaYou'), copyId: copyTargetId }
+          : { text: t('sessionManagement.metaYou') };
         return times > 1
-          ? t('sessionManagement.metaPokeYouTimes', { name: nameParam, target, count: times })
-          : t('sessionManagement.metaPokeYou', { name: nameParam, target });
+          ? renderMetaTemplate(t, 'sessionManagement.metaPokeYouTimes', {
+              name: namePart,
+              target: targetPart,
+              count: times,
+            })
+          : renderMetaTemplate(t, 'sessionManagement.metaPokeYou', {
+              name: namePart,
+              target: targetPart,
+            });
       }
       const target = targetId ? dbTargetName || resolveName?.(targetId) || targetId : '';
       if (target) {
-        const targetParam = markMetaId(targetId, target);
+        const targetPart: MetaTextPart = { text: target, copyId: targetId };
         return times > 1
-          ? t('sessionManagement.metaPokeTargetTimes', {
-              name: nameParam,
-              target: targetParam,
+          ? renderMetaTemplate(t, 'sessionManagement.metaPokeTargetTimes', {
+              name: namePart,
+              target: targetPart,
               count: times,
             })
-          : t('sessionManagement.metaPokeTarget', { name: nameParam, target: targetParam });
+          : renderMetaTemplate(t, 'sessionManagement.metaPokeTarget', {
+              name: namePart,
+              target: targetPart,
+            });
       }
       return times > 1
-        ? t('sessionManagement.metaPokeTimes', { name: nameParam, count: times })
-        : t('sessionManagement.metaPoke', { name: nameParam });
+        ? renderMetaTemplate(t, 'sessionManagement.metaPokeTimes', {
+            name: namePart,
+            count: times,
+          })
+        : renderMetaTemplate(t, 'sessionManagement.metaPoke', { name: namePart });
     }
     default:
-      return t('sessionManagement.metaEventOther', { event: meta.event });
+      return renderMetaTemplate(t, 'sessionManagement.metaEventOther', { event: meta.event });
   }
-}
-
-/** meta 事件按当前界面语言拆成片段，昵称片段带 `copyId` 供点击复制。 */
-export function formatMetaEventParts(
-  msg: ChatMsg,
-  t: (key: string, params?: Record<string, string | number>) => string,
-  resolveName?: (uid: string) => string | undefined,
-  times = 1,
-): MetaTextPart[] {
-  return splitMetaEventParts(buildMarkedMetaText(msg, t, resolveName, times));
 }
 
 /** meta 事件按当前界面语言拼成一行系统提示文案（纯文本，不含可点击标记）。 */
@@ -919,10 +972,11 @@ export function formatMetaEventText(
 export function formatMetaGroupText(
   msgs: ChatMsg[],
   t: (key: string, params?: Record<string, string | number>) => string,
+  resolveName?: (uid: string) => string | undefined,
 ): string {
   const first = msgs[0];
   if (!first) return '';
-  const { name } = metaActor(first, t);
+  const { name } = metaActor(first, t, resolveName);
   const count = msgs.length;
   const allKicked = msgs.every((item) => isKickedMeta(item.meta_event?.data ?? {}));
   return allKicked
