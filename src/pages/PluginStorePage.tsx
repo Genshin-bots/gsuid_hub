@@ -1137,7 +1137,9 @@ export default function PluginStorePage() {
     }
   };
 
-  const countText = (value: number) => (isLoading ? '—' : String(value));
+  // counts 是全量统计，与页签无关：切换加载期间沿用已有数字，仅首次无数据时占位
+  const hasCounts = storePayload !== null;
+  const countText = (value: number) => (hasCounts ? String(value) : '—');
   const tabOptions = [
     {
       value: 'all',
@@ -1154,11 +1156,11 @@ export default function PluginStorePage() {
         <span
           className={cn(
             'tab-segment-count',
-            !isLoading && storeStats.updates > 0 && 'tab-segment-count-alert',
+            hasCounts && storeStats.updates > 0 && 'tab-segment-count-alert',
           )}
           title={`${t('pluginStore.updates')} / ${t('pluginStore.installed')}`}
         >
-          {isLoading ? '—' : `${storeStats.updates}/${storeStats.installed}`}
+          {hasCounts ? `${storeStats.updates}/${storeStats.installed}` : '—'}
         </span>
       ),
     },
