@@ -1955,6 +1955,13 @@ export default function SessionManagementPage() {
                       src={activeSession.avatar}
                       name={activeSession.note || activeSession.title}
                       type={activeSession.type}
+                      targetId={
+                        activeSession.virtual
+                          ? undefined
+                          : activeSession.type === 'group'
+                            ? activeSession.group_id
+                            : activeSession.user_id
+                      }
                       className="h-8 w-8"
                     />
                   </button>

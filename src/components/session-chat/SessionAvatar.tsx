@@ -11,17 +11,24 @@ import { useState } from 'react';
 import { Users, User } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { assetUrl } from '@/lib/sessionChat';
+import { qqAvatarFallback } from '@/lib/qqAvatar';
 
 interface SessionAvatarProps {
   src?: string;
   name?: string;
   type?: 'group' | 'private';
+  /** 群号 / QQ 号：后端无头像时用 QQ 公开头像源兜底 */
+  targetId?: string | null;
   className?: string;
 }
 
-export function SessionAvatar({ src, name, type, className }: SessionAvatarProps) {
-  const [failedSrc, setFailedSrc] = useState<string | null>(null);
-  const url = src && failedSrc !== src ? assetUrl(src) : '';
+export function SessionAvatar({ src, name, type, targetId, className }: SessionAvatarProps) {
+  const [failed, setFailed] = useState<string[]>([]);
+  const candidates = [
+    src ? assetUrl(src) : '',
+    type ? qqAvatarFallback(type === 'group' ? 'group' : 'user', targetId) : '',
+  ];
+  const url = candidates.find((c) => c && !failed.includes(c)) ?? '';
   const initial = (name ?? '').trim().slice(0, 1);
 
   return (
@@ -37,7 +44,8 @@ export function SessionAvatar({ src, name, type, className }: SessionAvatarProps
           alt={name ?? ''}
           className="h-full w-full object-cover"
           loading="lazy"
-          onError={() => setFailedSrc(src ?? null)}
+          referrerPolicy="no-referrer"
+          onError={() => setFailed((prev) => [...prev, url])}
         />
       ) : initial ? (
         <span>{initial}</span>

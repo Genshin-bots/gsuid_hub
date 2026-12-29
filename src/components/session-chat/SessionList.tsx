@@ -348,6 +348,13 @@ export function SessionList({
                         src={item.avatar}
                         name={item.note || item.title}
                         type={item.type}
+                        targetId={
+                          item.virtual
+                            ? undefined
+                            : item.type === 'group'
+                              ? item.group_id
+                              : item.user_id
+                        }
                       />
                     </button>
                   </TooltipTrigger>
