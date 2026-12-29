@@ -5,7 +5,6 @@ import {
   CheckCircle2,
   Loader2,
   Lock,
-  Package,
   RefreshCw,
   ShieldAlert,
   Sparkles,
@@ -35,6 +34,7 @@ import {
 } from '@/components/ui/dialog';
 import { LabelWithHelp } from '@/components/ui/label-with-help';
 import { ScrollArea } from '@/components/ui/scroll-area';
+import { PluginIcon } from '@/components/ui/plugin-icon';
 import { isHttpUrl } from '@/lib/pluginSource';
 import {
   canSubmitInstallPlan,
@@ -46,10 +46,12 @@ import {
   selectAllRecommendations,
   summarizeRequiredChanges,
 } from './installPlanUtils';
+import { useStoreCover } from './storeCovers';
 
 export const META_BADGE_CLASS =
   'text-[11px] px-1.5 py-0 font-normal border-purple-500/35 bg-purple-500/10 text-purple-600 dark:text-purple-300';
 
+/** 依赖 / 推荐项图标：后端封面 → 商店索引封面 → 本地 ICON（再缺则首字母头像）。 */
 export function DepPluginIcon({
   cover,
   name,
@@ -59,14 +61,12 @@ export function DepPluginIcon({
   name: string;
   size?: 'sm' | 'md';
 }) {
-  const [failed, setFailed] = useState(false);
-  const validCover = cover && isHttpUrl(cover) && !failed ? cover : '';
+  const [failedCovers, setFailedCovers] = useState<string[]>([]);
+  const isUsable = (url?: string) => !!url && isHttpUrl(url) && !failedCovers.includes(url);
+  // 后端商店索引降级时 cover 为空串，需要自行补齐
+  const storeCover = useStoreCover(name, !isUsable(cover));
+  const validCover = [cover, storeCover].find(isUsable);
   const sizeClass = size === 'md' ? 'h-9 w-9' : 'h-8 w-8';
-  const iconClass = size === 'md' ? 'h-4 w-4' : 'h-3.5 w-3.5';
-
-  useEffect(() => {
-    setFailed(false);
-  }, [cover]);
 
   if (validCover) {
     return (
@@ -77,17 +77,17 @@ export function DepPluginIcon({
           src={validCover}
           alt={name}
           className="h-full w-full object-cover"
-          onError={() => setFailed(true)}
+          onError={() => setFailedCovers((prev) => [...prev, validCover])}
         />
       </div>
     );
   }
   return (
-    <div
-      className={`${sizeClass} rounded-full flex items-center justify-center bg-gradient-to-br from-primary/10 to-accent/10 border border-border/70 shrink-0`}
-    >
-      <Package className={`${iconClass} text-muted-foreground/70`} />
-    </div>
+    <PluginIcon
+      pluginName={name}
+      variant="avatar"
+      className={`${sizeClass} border border-border/70`}
+    />
   );
 }
 

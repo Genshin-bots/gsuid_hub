@@ -49,7 +49,7 @@ const {
 - 新组件优先用 `rounded-lg` / `rounded-md` 等语义 token，**禁止**再硬编码与主题无关的大圆角。
 - ⚠️ `.glass-card` / `.glass-card-flat` **类自身**声明了 `border-radius: var(--radius)`，且规则在 utilities 之后——要在表面类上用**更小**的自定义圆角必须加 important：`!rounded-[3px]`（例：RepeatGroupField）。
 
-`ui_scale` 通过 `html { font-size: N% }` 缩放，一切 rem 尺寸（含 `--layout-gutter`）同步缩放——**新代码尺寸一律用 rem/Tailwind 刻度，不要写 px 字号**，否则不吃缩放。
+`ui_scale` 通过 `html { font-size: N×0.9% }` 缩放（基准系数在 `src/lib/uiScale.ts`，设置值 100 = 实际 90%），一切 rem 尺寸（含 `--layout-gutter`）同步缩放——**新代码尺寸一律用 rem/Tailwind 刻度，不要写 px 字号**，否则不吃缩放。
 
 ## 3.2 CSS 变量系统（HSL）
 

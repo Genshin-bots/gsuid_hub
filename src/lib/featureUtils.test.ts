@@ -848,7 +848,53 @@ describe('plugin store view', () => {
       fun: 0,
       tool: 0,
       adapter: 0,
+      meta: 0,
     });
+  });
+
+  it('treats meta plugins as exclusive of all/tool but present in meta/installed', () => {
+    const withMeta = [
+      all[0],
+      {
+        id: 'meta1',
+        description: '元插件',
+        tags: [],
+        installed: true,
+        hasUpdate: false,
+        kind: 'meta',
+        isTool: true,
+      },
+    ];
+    const tabOf = (tab: string) =>
+      resolvePluginStoreView({ plugins: withMeta }, { tab, search: '' }, 1, 10, deprecatedText);
+    expect(tabOf('all').items.map((p) => p.id)).toEqual(['a']);
+    expect(tabOf('tool').items).toEqual([]);
+    expect(tabOf('meta').items.map((p) => p.id)).toEqual(['meta1']);
+    expect(tabOf('installed').items.map((p) => p.id)).toEqual(['a', 'meta1']);
+    const counts = tabOf('all').counts;
+    expect(counts.all).toBe(1);
+    expect(counts.tool).toBe(0);
+    expect(counts.meta).toBe(1);
+    expect(counts.installed).toBe(2);
+  });
+
+  it('returns an empty list for the meta tab when the backend predates meta counts', () => {
+    const payload = {
+      plugins: all,
+      count: 3,
+      // 旧后端的 counts 没有 meta 键，也认不出 tab=meta → 返回的是全量
+      counts: { all: 3, installed: 1, updates: 0, fun: 0, tool: 0, adapter: 0 },
+    };
+    const view = resolvePluginStoreView(
+      payload,
+      { tab: 'meta', search: '' },
+      1,
+      10,
+      deprecatedText,
+    );
+    expect(view.items).toEqual([]);
+    expect(view.total).toBe(0);
+    expect(view.counts.meta).toBe(0);
   });
 
   it('filters the adapter tab and counts adapters on the old backend path', () => {

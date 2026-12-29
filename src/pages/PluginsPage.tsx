@@ -3,6 +3,8 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useAuth } from '@/contexts/AuthContext';
+import { PluginUninstallDialog } from '@/components/plugins/PluginUninstallDialog';
+import { uninstallPluginWithFeedback } from '@/components/plugins/uninstallPlugin';
 import { PluginRecommendationsPanel } from '@/components/plugins/PluginRecommendationsPanel';
 import { cn } from '@/lib/utils';
 import { Card, CardContent } from '@/components/ui/card';
@@ -60,6 +62,7 @@ import {
   Package,
   RefreshCw,
   RotateCw,
+  Trash2,
   Sliders,
   Cog,
   Database,
@@ -462,6 +465,11 @@ export default function PluginsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [pluginList, setPluginList] = useState<PluginListItem[]>([]);
   const [plugins, setPlugins] = useState<Plugin[]>([]);
+  // 可卸载的用户插件 ID；null 表示旧后端没有该接口
+  const [localPluginIds, setLocalPluginIds] = useState<Set<string> | null>(null);
+  // 卸载目标在打开弹窗时锁定，避免确认期间切换选中插件后误删
+  const [uninstallTarget, setUninstallTarget] = useState<{ id: string; name: string } | null>(null);
+  const [isUninstalling, setIsUninstalling] = useState(false);
   const [pluginUsageNames, setPluginUsageNames] = useState<string[]>([]);
   const [pluginSection, setPluginSection] = useState<'params' | 'plugin' | 'sv'>('params');
   const [editingSvIndex, setEditingSvIndex] = useState<number | null>(null);
@@ -768,6 +776,14 @@ export default function PluginsPage() {
   useEffect(() => {
     fetchPluginList();
   }, []);
+
+  useEffect(() => {
+    if (!isAdmin) return;
+    pluginsApi
+      .getLocalPlugins()
+      .then((items) => setLocalPluginIds(new Set(items.map((item) => item.id.toLowerCase()))))
+      .catch((error) => console.warn('Failed to fetch local plugins:', error));
+  }, [isAdmin]);
 
   useEffect(() => {
     if (!selectedPluginId) return;
@@ -1078,6 +1094,27 @@ export default function PluginsPage() {
     }
   };
 
+  const canUninstall =
+    isAdmin &&
+    !!selectedPlugin &&
+    (localPluginIds
+      ? localPluginIds.has(selectedPlugin.id.toLowerCase())
+      : selectedPlugin.id.toLowerCase() !== 'core_command');
+
+  const handleUninstallConfirm = async (force: boolean) => {
+    if (!uninstallTarget) return;
+    setIsUninstalling(true);
+    const ok = await uninstallPluginWithFeedback(uninstallTarget.name, force, t);
+    setIsUninstalling(false);
+    if (!ok) return;
+    // 不重新拉列表：后端重启前仍会把已卸载插件当作已加载返回
+    const remaining = pluginList.filter((p) => p.id !== uninstallTarget.id);
+    setPluginList(remaining);
+    setPlugins((prev) => prev.filter((p) => p.id !== uninstallTarget.id));
+    setSelectedPluginId(resolveInitialPluginId(remaining, ''));
+    setUninstallTarget(null);
+  };
+
   // 管理员手动重扫本地插件元信息（就地合并磁盘元信息，不清空当前未保存的表单编辑态）
   const handleRefreshLocal = async () => {
     setIsRefreshingLocal(true);
@@ -1202,6 +1239,24 @@ export default function PluginsPage() {
                   </TooltipContent>
                 </Tooltip>
               </TooltipProvider>
+            )}
+            {canUninstall && selectedPlugin && (
+              <Button
+                variant="outline"
+                onClick={() =>
+                  setUninstallTarget({ id: selectedPlugin.id, name: selectedPlugin.name })
+                }
+                disabled={isUninstalling || isReloadingPlugin}
+                aria-label={t('pluginStore.uninstall')}
+                title={t('pluginStore.uninstall')}
+                className={cn(
+                  tabToolbarControlClass,
+                  'shrink-0 justify-center gap-2 whitespace-nowrap px-3.5 text-destructive hover:text-destructive [&_svg]:!text-current',
+                )}
+              >
+                <Trash2 className="h-4 w-4" />
+                <span className="hidden sm:inline">{t('pluginStore.uninstall')}</span>
+              </Button>
             )}
           </div>
         </div>
@@ -2285,6 +2340,17 @@ export default function PluginsPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <PluginUninstallDialog
+        open={uninstallTarget !== null}
+        pluginId={uninstallTarget?.name ?? null}
+        pluginName={uninstallTarget?.name ?? ''}
+        loading={isUninstalling}
+        onOpenChange={(open) => {
+          if (!open && !isUninstalling) setUninstallTarget(null);
+        }}
+        onConfirm={handleUninstallConfirm}
+      />
 
       <AlertDialog open={pageDialogOpen} onOpenChange={setPageDialogOpen}>
         <AlertDialogContent>

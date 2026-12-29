@@ -1448,6 +1448,8 @@ export interface PluginStoreCounts {
   tool: number;
   /** 旧后端不返回该字段，前端读取时按 0 兜底 */
   adapter?: number;
+  /** 旧后端不返回该字段，前端读取时按 0 兜底 */
+  meta?: number;
 }
 
 // 插件商城列表响应类型
@@ -1489,6 +1491,9 @@ export interface PluginPrefsDto {
 export const pluginsApi = {
   // 获取插件列表（轻量级接口�?
   getPluginList: () => api.get<PluginListItem[]>(`/api/plugins/list?_t=${Date.now()}`),
+
+  /** 磁盘上的用户插件（不含框架内置插件），用于判断能否卸载。 */
+  getLocalPlugins: () => api.get<{ id: string; name: string }[]>('/api/plugins/local'),
 
   /** 管理员手动重扫本地插件磁盘快照。 */
   refreshPlugins: () =>

@@ -11,6 +11,7 @@ import { tabToolbarControlClass } from '@/components/ui/TabButtonGroup';
 import GitMirrorDialog, { getMirrorBadge } from '@/components/GitMirrorDialog';
 import {
   getSourceBadgeInfo,
+  isHttpUrl,
   resolveCommitIssueBaseUrl,
   SOURCE_BADGE_CLASSES,
 } from '@/lib/pluginSource';
@@ -37,6 +38,8 @@ import {
   RefreshCw,
   RotateCcw,
   Download,
+  DownloadCloud,
+  Trash2,
   GitCommit,
   User,
   Calendar,
@@ -72,12 +75,15 @@ import {
 } from '@/components/ui/table';
 import { headerActionRowClass, PinnedPage } from '@/components/layout/PinnedPage';
 import { PluginIcon } from '@/components/ui/plugin-icon';
+import { PluginUninstallDialog } from '@/components/plugins/PluginUninstallDialog';
+import { uninstallPluginWithFeedback } from '@/components/plugins/uninstallPlugin';
+import { useAuth } from '@/contexts/AuthContext';
+import { GIT_STATUS_CACHE_KEY } from '@/lib/pluginCache';
 import { cn } from '@/lib/utils';
 
 const PAGE_SIZE = 20;
 
 // 缓存相关常量
-const GIT_STATUS_CACHE_KEY = 'gitUpdate_status_cache';
 const GIT_COMMITS_CACHE_PREFIX = 'gitUpdate_commits_';
 const GIT_CACHE_TTL = 24 * 60 * 60 * 1000; // 24小时
 
@@ -309,6 +315,8 @@ export default function GitUpdatePage() {
   const { style } = useTheme();
   const _isGlass = style !== 'solid';
   const isMobile = useIsMobile();
+  const { user } = useAuth();
+  const isAdmin = user?.role === 'admin';
 
   // State
   const [plugins, setPlugins] = useState<GitPluginStatus[]>([]);
@@ -327,6 +335,10 @@ export default function GitUpdatePage() {
   // 重载当前插件状态
   const [isReloadingPlugin, setIsReloadingPlugin] = useState(false);
   const [reloadDialogOpen, setReloadDialogOpen] = useState(false);
+
+  // 卸载目标在打开弹窗时锁定，避免确认期间切换选中插件后误删
+  const [uninstallTarget, setUninstallTarget] = useState<string | null>(null);
+  const [isUninstalling, setIsUninstalling] = useState(false);
 
   // 更新全部插件相关状态
   const [updateAllDialogOpen, setUpdateAllDialogOpen] = useState(false);
@@ -638,6 +650,14 @@ export default function GitUpdatePage() {
     currentMirrorInfo?.remote_url || currentPlugin?.remote_url,
   );
 
+  // remote 可能是 ssh 地址、反代地址或内嵌凭据，优先用后端归一化的上游地址
+  const repoUrl = [
+    currentMirrorInfo?.upstream_url,
+    currentPlugin?.upstream_url,
+    issueBaseUrl,
+    currentMirrorInfo?.remote_url || currentPlugin?.remote_url,
+  ].find((url) => isHttpUrl(url) && !url?.includes('@'));
+
   // Format plugin display name
   const getPluginDisplayName = (name: string) => {
     return name.toLowerCase() === 'gsuid_core' ? t('gitUpdate.core') : name;
@@ -762,6 +782,23 @@ export default function GitUpdatePage() {
       setIsReloadingPlugin(false);
     }
   };
+
+  const handleUninstallConfirm = async (force: boolean) => {
+    if (!uninstallTarget) return;
+    setIsUninstalling(true);
+    const ok = await uninstallPluginWithFeedback(uninstallTarget, force, t);
+    setIsUninstalling(false);
+    if (!ok) return;
+    clearCommitsCache(uninstallTarget);
+    const remaining = plugins.filter((p) => p.name !== uninstallTarget);
+    const next = remaining.find((p) => p.name.toLowerCase() === 'gsuid_core') ?? remaining[0];
+    setPlugins(remaining);
+    if (!next) setCommitsData(null);
+    setSelectedPlugin(next?.name ?? '');
+    setUninstallTarget(null);
+  };
+
+  const canUninstall = isAdmin && !!selectedPlugin && selectedPlugin.toLowerCase() !== 'gsuid_core';
 
   const showHeaderReload =
     !!selectedPlugin &&
@@ -972,6 +1009,30 @@ export default function GitUpdatePage() {
                         </Badge>
                       );
                     })()}
+                  </div>
+                )}
+                {(repoUrl || canUninstall) && (
+                  <div className="flex flex-wrap items-center gap-2 min-w-0">
+                    {repoUrl && (
+                      <Button size="sm" variant="outline" className="h-8 gap-1 text-xs" asChild>
+                        <a href={repoUrl} target="_blank" rel="noopener noreferrer">
+                          <DownloadCloud className="w-3 h-3" />
+                          {t('pluginStore.details')}
+                        </a>
+                      </Button>
+                    )}
+                    {canUninstall && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-8 gap-1 text-xs text-destructive hover:text-destructive [&_svg]:!text-current"
+                        onClick={() => setUninstallTarget(selectedPlugin)}
+                        disabled={isUninstalling || isForceUpdating || isCheckingOut}
+                      >
+                        <Trash2 className="w-3 h-3" />
+                        {t('pluginStore.uninstall')}
+                      </Button>
+                    )}
                   </div>
                 )}
               </div>
@@ -1369,6 +1430,17 @@ export default function GitUpdatePage() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      <PluginUninstallDialog
+        open={uninstallTarget !== null}
+        pluginId={uninstallTarget}
+        pluginName={uninstallTarget ?? ''}
+        loading={isUninstalling}
+        onOpenChange={(open) => {
+          if (!open && !isUninstalling) setUninstallTarget(null);
+        }}
+        onConfirm={handleUninstallConfirm}
+      />
 
       <GitMirrorDialog
         open={gitMirrorOpen}

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { BundleInstallResult, InstallPlanDepItem, PluginInstallPlan } from '@/lib/api';
 import {
+  buildPluginCoverMap,
   canSubmitInstallPlan,
   collectThirdPartyReposForSelection,
   computeFailedRecommendationIds,
@@ -209,6 +210,24 @@ describe('installPlanUtils', () => {
       installedMissingRecommendedCount: 2,
       previewRequiredIds: [],
       previewRecommendedIds: [],
+    });
+  });
+});
+
+describe('buildPluginCoverMap', () => {
+  it('ID 不区分大小写、支持 provides，且真实 ID 优先', () => {
+    expect(
+      buildPluginCoverMap([
+        { id: 'Core_Demo', cover: 'core.png' },
+        { id: 'MetaDemo', provides: 'demo_api', cover: 'meta.png' },
+        { id: 'OtherDemo', provides: 'core_demo', cover: 'other.png' },
+        { id: 'NoCover', cover: '' },
+      ]),
+    ).toEqual({
+      core_demo: 'core.png',
+      metademo: 'meta.png',
+      demo_api: 'meta.png',
+      otherdemo: 'other.png',
     });
   });
 });

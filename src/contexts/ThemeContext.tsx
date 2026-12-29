@@ -9,6 +9,7 @@ import {
   useRef,
 } from 'react';
 import { themeApi, type ThemeConfig, getAuthToken } from '@/lib/api';
+import { applyUiScale } from '@/lib/uiScale';
 
 /** 与 LanguageContext 共用：浏览器侧语言偏好（登录前也可持久） */
 const LANGUAGE_STORAGE_KEY = 'gsuid_hub_language';
@@ -672,7 +673,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   // 圆角 / 字号 / 侧栏布局：可在后端配置返回前用 session 初值先落地，减少首屏闪回
   useEffect(() => {
     document.documentElement.style.setProperty('--radius', `${borderRadius}px`);
-    document.documentElement.style.fontSize = uiScale === 100 ? '' : `${uiScale}%`;
+    applyUiScale(uiScale);
     document.documentElement.style.setProperty('--shadow-strength', String(shadowIntensity / 100));
     document.documentElement.setAttribute('data-sidebar-layout', sidebarLayout);
   }, [borderRadius, uiScale, shadowIntensity, sidebarLayout]);
@@ -723,8 +724,8 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       document.documentElement.style.setProperty('--radius', `${borderRadius}px`);
 
       sessionStorage.setItem('theme_ui_scale', String(uiScale));
-      // 100% = 浏览器默认；通过 html font-size 缩放全部 rem 字号与间距
-      document.documentElement.style.fontSize = uiScale === 100 ? '' : `${uiScale}%`;
+      // 通过 html font-size 缩放全部 rem 字号与间距
+      applyUiScale(uiScale);
 
       sessionStorage.setItem('theme_shadow_intensity', String(shadowIntensity));
       document.documentElement.style.setProperty(

@@ -33,6 +33,7 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { useTheme } from '@/contexts/ThemeContext';
+import { applyUiScale } from '@/lib/uiScale';
 import { LiquidSegmentThumb } from '@/components/ui/LiquidSegmentThumb';
 import { LabelWithHelp } from '@/components/ui/label-with-help';
 import { useLanguage } from '@/contexts/LanguageContext';
@@ -1338,9 +1339,7 @@ export default function ThemesPage() {
                   min={80}
                   max={120}
                   step={5}
-                  onLiveChange={(v) => {
-                    document.documentElement.style.fontSize = v === 100 ? '' : `${v}%`;
-                  }}
+                  onLiveChange={applyUiScale}
                   onCommit={(v) => setUiScale(v, true)}
                   presets={[
                     { v: 80, l: 'themes.scaleCompact' },

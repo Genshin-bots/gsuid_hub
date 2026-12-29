@@ -18,7 +18,6 @@ import {
   FileText,
   ExternalLink,
   Grid3x3,
-  Check,
   Sparkles,
   Wrench,
   Link2,
@@ -30,9 +29,14 @@ import {
   Copy,
   AlertTriangle,
   ArrowUpDown,
+  StarHalf,
+  CalendarArrowDown,
+  CalendarArrowUp,
+  Layers,
   ChevronDown,
   MoreHorizontal,
 } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useAuth } from '@/contexts/AuthContext';
@@ -53,10 +57,15 @@ import {
   getApiErrorMessage,
 } from '@/lib/api';
 import { isEndpointNotFoundError } from '@/lib/pluginSource';
+import { SidebarHoverIcon, hoverIconGroupClass } from '@/components/layout/SidebarHoverIcon';
+import type { SidebarIconMotion } from '@/components/layout/SidebarHoverIcon';
 import { PluginInstallPlanDialog } from '@/components/plugins/PluginInstallPlanDialog';
 import { PluginRecommendationsPanel } from '@/components/plugins/PluginRecommendationsPanel';
 import { PluginUninstallDialog } from '@/components/plugins/PluginUninstallDialog';
-import { summarizeStoreCardDeps } from '@/components/plugins/installPlanUtils';
+import { loadStoreCovers } from '@/components/plugins/storeCovers';
+import { uninstallPluginWithFeedback } from '@/components/plugins/uninstallPlugin';
+import { clearPluginCache, GIT_MIRROR_CACHE_KEY, PLUGIN_CACHE_KEY } from '@/lib/pluginCache';
+import { buildPluginCoverMap, summarizeStoreCardDeps } from '@/components/plugins/installPlanUtils';
 import {
   isPluginAiContent,
   formatStarCount,
@@ -94,9 +103,11 @@ import {
 } from '@/lib/pluginSource';
 import {
   TabButtonGroup,
+  type TabButtonOption,
   tabToolbarControlClass,
   tabToolbarGroupWrapShrinkClass,
 } from '@/components/ui/TabButtonGroup';
+import { useIsMobile } from '@/hooks/use-mobile';
 import { cn, copyTextToClipboard, formatBytes } from '@/lib/utils';
 import {
   Dialog,
@@ -126,8 +137,6 @@ import { MarkdownAlert } from '@/components/ui/markdown-alert';
 import { parseGithubAlertType, readmeSanitizeSchema, remarkGithubAlerts } from '@/lib/githubAlerts';
 
 // 缓存相关常量
-const PLUGIN_CACHE_KEY = 'pluginStore_cache_v2';
-const GIT_MIRROR_CACHE_KEY = 'pluginStore_gitMirror_cache';
 const CACHE_TTL = 24 * 60 * 60 * 1000; // 24小时
 
 /** 插件商店每页条数（服务端分页） */
@@ -167,20 +176,6 @@ function setCachedData<T>(key: string, data: T): void {
     localStorage.setItem(key, JSON.stringify(entry));
   } catch {
     // localStorage 满或其他错误，静默忽略
-  }
-}
-
-/** 清掉所有插件商店分页缓存。缓存键带页签/页码后缀，逐个 remove 覆盖不到。 */
-function clearPluginCache(): void {
-  try {
-    const keys: string[] = [];
-    for (let i = 0; i < localStorage.length; i += 1) {
-      const key = localStorage.key(i);
-      if (key?.startsWith(PLUGIN_CACHE_KEY)) keys.push(key);
-    }
-    for (const key of keys) localStorage.removeItem(key);
-  } catch {
-    // localStorage 不可用时静默忽略
   }
 }
 
@@ -288,11 +283,86 @@ function PluginAliasTags({ tags }: { tags: string[] }) {
   );
 }
 
+/** 依赖徽标内的小图标：优先商店封面（未安装时本地没有 ICON），缺失或加载失败回退 PluginIcon。 */
+function DependencyIcon({ pluginId, cover }: { pluginId: string; cover?: string }) {
+  const [failedCover, setFailedCover] = useState<string | null>(null);
+  if (!cover || failedCover === cover) {
+    return <PluginIcon pluginName={pluginId} className="h-4 w-4 rounded-full" />;
+  }
+  return (
+    <img
+      src={cover}
+      alt=""
+      className="h-4 w-4 shrink-0 rounded-full object-cover"
+      draggable={false}
+      onError={() => setFailedCover(cover)}
+    />
+  );
+}
+
+/** 徽标前的叠放小图标，最多 3 个，完整清单看悬停提示。 */
+function DependencyIconStack({ ids, covers }: { ids: string[]; covers: Record<string, string> }) {
+  return (
+    <span className="flex shrink-0 -space-x-1">
+      {ids.slice(0, 3).map((id) => (
+        <DependencyIcon key={id} pluginId={id} cover={covers[id.toLowerCase()]} />
+      ))}
+    </span>
+  );
+}
+
+/** 悬停提示里的依赖清单：每个插件名前带图标。 */
+function DependencyList({
+  label,
+  ids,
+  covers,
+}: {
+  label: string;
+  ids: string[];
+  covers: Record<string, string>;
+}) {
+  return (
+    <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+      <span>{label}</span>
+      {ids.map((id) => (
+        <span key={id} className="inline-flex min-w-0 items-center gap-1">
+          <DependencyIcon pluginId={id} cover={covers[id.toLowerCase()]} />
+          <span className="min-w-0 break-all">{id}</span>
+        </span>
+      ))}
+    </span>
+  );
+}
+
 function storeTabCount(text: string, alert = false) {
   return (
     <span className={cn('tab-segment-count', alert && 'tab-segment-count-alert')}>{text}</span>
   );
 }
+
+/** 排序下拉项配置：值 / 文案 key / 图标 / hover 动效（父级 group hover 时播放一次）。 */
+const SORT_OPTIONS: {
+  value: PluginStoreSort;
+  labelKey: string;
+  icon: LucideIcon;
+  motion: SidebarIconMotion;
+}[] = [
+  { value: 'default', labelKey: 'pluginStore.sortDefault', icon: ArrowUpDown, motion: 'bounce' },
+  { value: 'stars_desc', labelKey: 'pluginStore.sortStarsDesc', icon: Star, motion: 'spin' },
+  { value: 'stars_asc', labelKey: 'pluginStore.sortStarsAsc', icon: StarHalf, motion: 'wiggle' },
+  {
+    value: 'listed_desc',
+    labelKey: 'pluginStore.sortListedDesc',
+    icon: CalendarArrowDown,
+    motion: 'bounce',
+  },
+  {
+    value: 'listed_asc',
+    labelKey: 'pluginStore.sortListedAsc',
+    icon: CalendarArrowUp,
+    motion: 'bounce',
+  },
+];
 
 export default function PluginStorePage() {
   const { t } = useLanguage();
@@ -301,13 +371,23 @@ export default function PluginStorePage() {
   const [searchQuery, setSearchQuery] = useState('');
   // 已提交的搜索词：每次按键都打一次接口会打爆后端，防抖后再提交
   const [appliedSearch, setAppliedSearch] = useState('');
+  const isMobile = useIsMobile();
   const [activeTab, setActiveTab] = useState('all');
+  // 分类拆分按钮当前展示的分类；切回「全部」后保留，点主区可直接回到它
+  const [storeCategory, setStoreCategory] = useState('tool');
   const [sortBy, setSortBy] = useState<PluginStoreSort>('default');
   const [pluginOrderSeed] = useState(createPluginOrderSeed);
   // 服务端返回的原始分页结果（页 + 计数），视图由 resolvePluginStoreView 推导
   const [storePayload, setStorePayload] = useState<PluginStoreListResponse | null>(null);
   // 当前 payload 是否为搜索态的全量列表（需前端分页）
   const [storePayloadIsFull, setStorePayloadIsFull] = useState(false);
+  // 依赖常是元插件或在别的分页，当前页 payload 查不到封面时用这份全量索引
+  const [storeCovers, setStoreCovers] = useState<Record<string, string>>({});
+  const storeCoversRequestedRef = useRef(false);
+  const pluginCovers = useMemo(
+    () => ({ ...storeCovers, ...buildPluginCoverMap(storePayload?.plugins ?? []) }),
+    [storeCovers, storePayload],
+  );
   const [page, setPage] = useState(1);
   const [isLoading, setIsLoading] = useState(true);
   // `${pluginId}:${action}`：同卡多按钮（安装/更新/卸载）各自转圈、互不误转
@@ -540,6 +620,21 @@ export default function PluginStorePage() {
     fetchPlugins();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeTab, page, appliedSearch, sortBy]);
+
+  useEffect(() => {
+    if (storeCoversRequestedRef.current) return;
+    const hasMissingCover = storePayload?.plugins.some((plugin) => {
+      const { previewRequiredIds, previewRecommendedIds } = summarizeStoreCardDeps(plugin);
+      return [...previewRequiredIds, ...previewRecommendedIds].some(
+        (id) => !pluginCovers[id.toLowerCase()],
+      );
+    });
+    if (!hasMissingCover) return;
+    storeCoversRequestedRef.current = true;
+    loadStoreCovers()
+      .then(setStoreCovers)
+      .catch((error) => console.warn('Failed to fetch dependency covers:', error));
+  }, [storePayload, pluginCovers]);
 
   useEffect(() => {
     fetchGitMirrorInfo();
@@ -825,26 +920,10 @@ export default function PluginStorePage() {
     try {
       setUninstallSubmitting(true);
       setActionLoading(`${pluginId}:uninstall`);
-      const res = await pluginStoreApi.uninstallPlugin(pluginId, force);
-      const rawMsg = typeof res?.msg === 'string' ? res.msg : '';
-      // 兼容旧版后端：文件被锁定时返回 ⚠️ 且不含 ✅ 但 status=0，严禁当作卸载成功。
-      const isLegacyLockFailure =
-        res.status === 0 &&
-        rawMsg.length > 0 &&
-        !rawMsg.includes('✅') &&
-        (rawMsg.includes('❌') || rawMsg.includes('锁定'));
-      if (res.status !== 0 || isLegacyLockFailure) {
-        toast.error(getApiErrorMessage(res, t('pluginStore.uninstallError')));
-        return;
-      }
-      if (rawMsg.includes('⚠️')) {
-        toast.warning(rawMsg);
-      } else {
-        toast.success(t('pluginStore.uninstallSuccess'));
-      }
+      if (!(await uninstallPluginWithFeedback(pluginId, force, t))) return;
       setUninstallTarget(null);
       const removedTarget = visiblePlugins.find((p) => p.id === pluginId);
-      const shouldRemoveRow = removedTarget?.in_store === false || activeTab === 'installed';
+      const shouldRemoveRow = removedTarget?.in_store === false;
       setStorePayload((prev) => {
         if (!prev) return prev;
         const nextPlugins = shouldRemoveRow
@@ -875,10 +954,6 @@ export default function PluginStorePage() {
         delete next[key];
         return next;
       });
-      clearPluginCache();
-      localStorage.removeItem(GIT_MIRROR_CACHE_KEY);
-    } catch (error) {
-      toast.error(getApiErrorMessage(error, t('pluginStore.uninstallError')));
     } finally {
       setUninstallSubmitting(false);
       setActionLoading(null);
@@ -1140,29 +1215,18 @@ export default function PluginStorePage() {
   // counts 是全量统计，与页签无关：切换加载期间沿用已有数字，仅首次无数据时占位
   const hasCounts = storePayload !== null;
   const countText = (value: number) => (hasCounts ? String(value) : '—');
-  const tabOptions = [
+  const allOption = {
+    value: 'all',
+    label: t('pluginStore.allPlugins'),
+    icon: <Grid3x3 className="w-4 h-4" />,
+    badge: storeTabCount(countText(storeStats.all)),
+  };
+  const categoryOptions = [
     {
-      value: 'all',
-      label: t('pluginStore.allPlugins'),
-      icon: <Grid3x3 className="w-4 h-4" />,
-      badge: storeTabCount(countText(storeStats.all)),
-    },
-    {
-      value: 'installed',
-      label: t('pluginStore.installed'),
-      icon: <Check className="w-4 h-4" />,
-      // 可更新数/已安装数（如 1/10）；有可更新时上琥珀警示色
-      badge: (
-        <span
-          className={cn(
-            'tab-segment-count',
-            hasCounts && storeStats.updates > 0 && 'tab-segment-count-alert',
-          )}
-          title={`${t('pluginStore.updates')} / ${t('pluginStore.installed')}`}
-        >
-          {hasCounts ? `${storeStats.updates}/${storeStats.installed}` : '—'}
-        </span>
-      ),
+      value: 'tool',
+      label: t('pluginStore.toolPlugins'),
+      icon: <Wrench className="w-4 h-4" />,
+      badge: storeTabCount(countText(storeStats.tool)),
     },
     {
       value: 'fun',
@@ -1171,18 +1235,44 @@ export default function PluginStorePage() {
       badge: storeTabCount(countText(storeStats.fun)),
     },
     {
-      value: 'tool',
-      label: t('pluginStore.toolPlugins'),
-      icon: <Wrench className="w-4 h-4" />,
-      badge: storeTabCount(countText(storeStats.tool)),
-    },
-    {
       value: 'adapter',
       label: t('pluginStore.adapterPlugins'),
       icon: <Cable className="w-4 h-4" />,
       badge: storeTabCount(countText(storeStats.adapter)),
     },
+    {
+      value: 'meta',
+      label: t('pluginStore.metaPlugins'),
+      icon: <Layers className="w-4 h-4" />,
+      badge: storeTabCount(countText(storeStats.meta)),
+    },
   ];
+  const currentCategory =
+    categoryOptions.find((opt) => opt.value === storeCategory) ?? categoryOptions[0];
+  const selectStoreTab = (tab: string) => {
+    if (tab !== 'all') setStoreCategory(tab);
+    setActiveTab(tab);
+    setPage(1);
+  };
+  // 窄屏收成单个下拉，直接平铺全部分类；拆分按钮形态会让当前分类在菜单里重复一行
+  const tabOptions: TabButtonOption[] = isMobile
+    ? [allOption, ...categoryOptions]
+    : [
+        allOption,
+        {
+          ...currentCategory,
+          dropdown: {
+            value: activeTab,
+            onValueChange: selectStoreTab,
+            allValue: currentCategory.value,
+            align: 'start',
+            contentClassName: 'min-w-40',
+            items: categoryOptions.map(({ value, label, icon }) => ({ value, label, icon })),
+          },
+        },
+      ];
+
+  const currentSortOption = SORT_OPTIONS.find((opt) => opt.value === sortBy) ?? SORT_OPTIONS[0];
 
   return (
     <PinnedPage
@@ -1204,10 +1294,7 @@ export default function PluginStorePage() {
             <TabButtonGroup
               options={tabOptions}
               value={activeTab}
-              onValueChange={(v) => {
-                setActiveTab(v);
-                setPage(1);
-              }}
+              onValueChange={selectStoreTab}
               className="w-full sm:w-auto flex-nowrap"
               collapseOnMobile
             />
@@ -1231,18 +1318,30 @@ export default function PluginStorePage() {
             <SelectTrigger
               className={cn(
                 tabToolbarControlClass,
+                hoverIconGroupClass,
                 'w-full min-w-0 gap-1.5 px-3 sm:w-auto sm:shrink-0 [&>span]:min-w-0 [&>span]:truncate',
               )}
             >
-              <ArrowUpDown className="h-4 w-4 shrink-0 text-muted-foreground" />
-              <SelectValue />
+              <SidebarHoverIcon
+                icon={currentSortOption.icon}
+                motion={currentSortOption.motion}
+                className="h-4 w-4 shrink-0 text-muted-foreground"
+              />
+              <SelectValue>{t(currentSortOption.labelKey)}</SelectValue>
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="default">{t('pluginStore.sortDefault')}</SelectItem>
-              <SelectItem value="stars_desc">{t('pluginStore.sortStarsDesc')}</SelectItem>
-              <SelectItem value="stars_asc">{t('pluginStore.sortStarsAsc')}</SelectItem>
-              <SelectItem value="listed_desc">{t('pluginStore.sortListedDesc')}</SelectItem>
-              <SelectItem value="listed_asc">{t('pluginStore.sortListedAsc')}</SelectItem>
+              {SORT_OPTIONS.map((opt) => (
+                <SelectItem key={opt.value} value={opt.value} className={hoverIconGroupClass}>
+                  <span className="flex items-center gap-2">
+                    <SidebarHoverIcon
+                      icon={opt.icon}
+                      motion={opt.motion}
+                      className="h-4 w-4 text-muted-foreground"
+                    />
+                    {t(opt.labelKey)}
+                  </span>
+                </SelectItem>
+              ))}
             </SelectContent>
           </Select>
           <DropdownMenu>
@@ -1349,14 +1448,14 @@ export default function PluginStorePage() {
             <p className="mb-2">
               {searchQuery
                 ? t('pluginStore.noMatchedPlugins')
-                : activeTab === 'installed'
-                  ? t('pluginStore.noInstalledPlugins')
-                  : activeTab === 'fun'
-                    ? t('pluginStore.noFunPlugins')
-                    : activeTab === 'tool'
-                      ? t('pluginStore.noToolPlugins')
-                      : activeTab === 'adapter'
-                        ? t('pluginStore.noAdapterPlugins')
+                : activeTab === 'fun'
+                  ? t('pluginStore.noFunPlugins')
+                  : activeTab === 'tool'
+                    ? t('pluginStore.noToolPlugins')
+                    : activeTab === 'adapter'
+                      ? t('pluginStore.noAdapterPlugins')
+                      : activeTab === 'meta'
+                        ? t('pluginStore.noMetaPlugins')
                         : t('pluginStore.noPlugins')}
             </p>
             {searchQuery && <p className="text-sm">{t('pluginStore.adjustSearchKeywords')}</p>}
@@ -1616,7 +1715,7 @@ export default function PluginStorePage() {
                               variant="outline"
                               className="theme-chip theme-chip-tint px-1.5 py-0 text-[11px] leading-[18px] font-normal text-indigo-500 border-indigo-500"
                             >
-                              Meta
+                              {t('pluginStore.meta')}
                             </Badge>
                           ) : (
                             <>
@@ -1728,21 +1827,25 @@ export default function PluginStorePage() {
                         <TooltipTrigger asChild>
                           <Badge
                             variant="outline"
-                            className="theme-chip theme-chip-tint shrink-0 max-w-[140px] truncate text-xs font-normal text-sky-600 border-sky-500/60 dark:text-sky-300"
+                            className="theme-chip theme-chip-tint shrink-0 max-w-[160px] gap-1 text-xs font-normal text-sky-600 border-sky-500/60 dark:text-sky-300"
                           >
-                            {cardDeps.previewRequiredIds.length === 1
-                              ? t('pluginStore.requiresSingleBadge', {
-                                  name: cardDeps.previewRequiredIds[0],
-                                })
-                              : t('pluginStore.requiresCountBadge', {
-                                  count: cardDeps.previewRequiredIds.length,
-                                })}
+                            <DependencyIconStack
+                              ids={cardDeps.previewRequiredIds}
+                              covers={pluginCovers}
+                            />
+                            <span className="min-w-0 truncate">
+                              {cardDeps.previewRequiredIds.length === 1
+                                ? cardDeps.previewRequiredIds[0]
+                                : `×${cardDeps.previewRequiredIds.length}`}
+                            </span>
                           </Badge>
                         </TooltipTrigger>
                         <TooltipContent className="max-w-xs break-words">
-                          {t('pluginStore.storeDepsRequiredLine', {
-                            list: cardDeps.previewRequiredIds.join('、'),
-                          })}
+                          <DependencyList
+                            label={t('pluginStore.storeDepsRequiredLine', { list: '' })}
+                            ids={cardDeps.previewRequiredIds}
+                            covers={pluginCovers}
+                          />
                         </TooltipContent>
                       </Tooltip>
                     )}
@@ -1761,17 +1864,23 @@ export default function PluginStorePage() {
                         <TooltipTrigger asChild>
                           <Badge
                             variant="outline"
-                            className="theme-chip theme-chip-tint shrink-0 text-xs font-normal text-amber-600 border-amber-500/60 dark:text-amber-300"
+                            className="theme-chip theme-chip-tint shrink-0 gap-1 text-xs font-normal text-amber-600 border-amber-500/60 dark:text-amber-300"
                           >
+                            <DependencyIconStack
+                              ids={cardDeps.previewRecommendedIds}
+                              covers={pluginCovers}
+                            />
                             {t('pluginStore.recommendedCountBadge', {
                               count: cardDeps.previewRecommendedIds.length,
                             })}
                           </Badge>
                         </TooltipTrigger>
                         <TooltipContent className="max-w-xs break-words">
-                          {t('pluginStore.storeDepsRecommendedLine', {
-                            list: cardDeps.previewRecommendedIds.join('、'),
-                          })}
+                          <DependencyList
+                            label={t('pluginStore.storeDepsRecommendedLine', { list: '' })}
+                            ids={cardDeps.previewRecommendedIds}
+                            covers={pluginCovers}
+                          />
                         </TooltipContent>
                       </Tooltip>
                     )}

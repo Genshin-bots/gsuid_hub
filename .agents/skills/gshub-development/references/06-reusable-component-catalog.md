@@ -260,7 +260,7 @@ profiles.filter((p) => {
 | `/ai-tools` `/ai-meme` `/ai-budget` `/ai-approvals` | 主 Tab / 筛选 | 否 |
 | `/ai-statistics` `/ai-memory` `/ai-runtime` | 多 Tab（`/ai-runtime` 的运维页签内还有一层二级 TabButtonGroup） | 否 |
 | `/ai-kanban` `/batch-push` `/backup` `/database` `/git-update` 等 | 插件选择 / 类型筛选 | 否（`/git-update` 插件 Tab 用 `PluginIcon` 作 **主 icon**） |
-| `/plugin-store` | 全部/已装/更新/娱乐/工具 | `collapseOnMobile` |
+| `/plugin-store` | 全部 / **分类（下拉选工具/娱乐/适配器/元插件）** | ✅ 分类项；窄屏 `collapseOnMobile` 平铺全部分类 |
 | `/plugins` | 本地插件选择 / 配置分组 | 卡片头分区用 `singleRowOnMobile`（顶部分类组仍用 `collapseOnMobile`） |
 | `/themes` `/framework-config` 等 | 二级切换 | 否 |
 

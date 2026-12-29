@@ -58,6 +58,7 @@ import { TabButtonGroup } from '@/components/ui/TabButtonGroup';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { TruncatedText } from '@/components/ui/truncated-text';
 import { useThemeMisc } from '@/contexts/ThemeContext';
+import { getUiScaleFactor } from '@/lib/uiScale';
 import { resolveKindTitle } from '@/lib/aiTaskKinds';
 import type { AITaskGraphHubNode, AITaskGraphPos, AllConfigItem } from '@/lib/api';
 import { getProviderBadgeClass, getProviderLabel } from '@/lib/providerBrand';
@@ -274,7 +275,7 @@ export function TaskRoutingGraphSection({
   const [marquee, setMarquee] = useState<ActiveMarquee | null>(null);
 
   const { borderRadius, uiScale } = useThemeMisc();
-  const uiScaleFactor = uiScale / 100;
+  const uiScaleFactor = getUiScaleFactor(uiScale);
   const isCompactToolbar = viewportSize.width < 960 * uiScaleFactor;
   const [addHubPopoverOpen, setAddHubPopoverOpen] = useState(false);
   const [selectedHubId, setSelectedHubId] = useState<string | null>(null);

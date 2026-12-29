@@ -1072,6 +1072,7 @@ export interface PluginStoreItem {
   hasUpdate: boolean;
   type?: string;
   content?: string;
+  kind?: string;
   isFun?: boolean;
   isTool?: boolean;
   isAdapter?: boolean;
@@ -1085,6 +1086,7 @@ export interface PluginStoreCounts {
   fun: number;
   tool: number;
   adapter: number;
+  meta: number;
 }
 
 /** 插件商店的三类 ID 分组（从接口响应解析出的已提交分组列表）。 */
@@ -1168,6 +1170,7 @@ const EMPTY_PLUGIN_STORE_COUNTS: PluginStoreCounts = {
   fun: 0,
   tool: 0,
   adapter: 0,
+  meta: 0,
 };
 
 /** 关键词是否命中插件：名称 / 描述 / 标签 / 别名 / 作者，全部模糊子串匹配（忽略大小写）。 */
@@ -1190,17 +1193,22 @@ function filterPluginStoreItems<T extends PluginStoreItem>(
   keyword: string,
   deprecatedText: string,
 ): T[] {
+  const isMeta = (p: PluginStoreItem) => p.kind === 'meta';
   let filtered = items;
   if (tab === 'installed') {
     filtered = filtered.filter((p) => p.installed);
   } else if (tab === 'updates') {
     filtered = filtered.filter((p) => p.hasUpdate);
+  } else if (tab === 'meta') {
+    filtered = filtered.filter((p) => isMeta(p));
   } else if (tab === 'fun') {
-    filtered = filtered.filter((p) => p.isFun);
+    filtered = filtered.filter((p) => p.isFun && !isMeta(p));
   } else if (tab === 'tool') {
-    filtered = filtered.filter((p) => p.isTool);
+    filtered = filtered.filter((p) => p.isTool && !isMeta(p));
   } else if (tab === 'adapter') {
-    filtered = filtered.filter((p) => p.isAdapter);
+    filtered = filtered.filter((p) => p.isAdapter && !isMeta(p));
+  } else if (tab === 'all') {
+    filtered = filtered.filter((p) => !isMeta(p));
   }
   if (keyword) {
     filtered = filtered.filter((p) => matchesPluginStoreSearch(p, keyword));
@@ -1210,13 +1218,26 @@ function filterPluginStoreItems<T extends PluginStoreItem>(
 }
 
 function computePluginStoreCounts<T extends PluginStoreItem>(all: T[]): PluginStoreCounts {
+  const isMeta = (p: PluginStoreItem) => p.kind === 'meta';
+  const regular = all.filter((p) => !isMeta(p));
   return {
-    all: all.length,
+    all: regular.length,
     installed: all.filter((p) => p.installed).length,
     updates: all.filter((p) => p.hasUpdate).length,
-    fun: all.filter((p) => p.isFun).length,
-    tool: all.filter((p) => p.isTool).length,
-    adapter: all.filter((p) => p.isAdapter).length,
+    fun: regular.filter((p) => p.isFun).length,
+    tool: regular.filter((p) => p.isTool).length,
+    adapter: regular.filter((p) => p.isAdapter).length,
+    meta: all.filter((p) => isMeta(p)).length,
+  };
+}
+
+/** 归一服务端 counts：adapter / meta 由后端新增，旧响应里可能缺省或为 undefined，必须归一成数字。 */
+function normalizePluginStoreCounts(counts: Partial<PluginStoreCounts>): PluginStoreCounts {
+  return {
+    ...EMPTY_PLUGIN_STORE_COUNTS,
+    ...counts,
+    adapter: counts.adapter ?? 0,
+    meta: counts.meta ?? 0,
   };
 }
 
@@ -1250,21 +1271,18 @@ export function resolvePluginStoreView<T extends PluginStoreItem>(
   }
 
   if (payload.counts) {
-    // 旧后端不认识 adapter 页签（counts 无 adapter 键），此时不能把整页原样当适配器列表
-    const adapterUnsupported = filter.tab === 'adapter' && payload.counts.adapter == null;
+    // 旧后端不认识 adapter / meta 页签（counts 无对应键），此时不能把整页原样当该分类列表
+    const tabUnsupported =
+      (filter.tab === 'adapter' && payload.counts.adapter == null) ||
+      (filter.tab === 'meta' && payload.counts.meta == null);
     const allItems = Array.isArray(payload.plugins) ? payload.plugins : [];
-    const items = adapterUnsupported ? [] : allItems;
-    const total = adapterUnsupported ? 0 : (payload.count ?? items.length);
+    const items = tabUnsupported ? [] : allItems;
+    const total = tabUnsupported ? 0 : (payload.count ?? items.length);
     return {
       items,
       total,
       totalPages: Math.max(1, Math.ceil(total / pageSize)),
-      // adapter 由后端新增，旧响应里可能缺省或为 undefined，必须归一成数字
-      counts: {
-        ...EMPTY_PLUGIN_STORE_COUNTS,
-        ...payload.counts,
-        adapter: payload.counts.adapter ?? 0,
-      },
+      counts: normalizePluginStoreCounts(payload.counts),
     };
   }
 
@@ -1324,12 +1342,7 @@ export function resolvePluginStoreSearchView<T extends PluginStoreItem>(
     total: filtered.length,
     totalPages: Math.max(1, Math.ceil(filtered.length / pageSize)),
     counts: payload.counts
-      ? // adapter 由后端新增，旧响应里可能缺省或为 undefined，必须归一成数字
-        {
-          ...EMPTY_PLUGIN_STORE_COUNTS,
-          ...payload.counts,
-          adapter: payload.counts.adapter ?? 0,
-        }
+      ? normalizePluginStoreCounts(payload.counts)
       : computePluginStoreCounts(all),
   };
 }

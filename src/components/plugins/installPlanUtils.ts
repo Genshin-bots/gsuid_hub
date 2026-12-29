@@ -50,6 +50,20 @@ export function summarizeStoreCardDeps(
   };
 }
 
+/** 建立「小写插件 ID / provides 名 → 商店封面」索引；真实 ID 优先于 provides。 */
+export function buildPluginCoverMap(
+  plugins: Pick<StorePlugin, 'id' | 'provides' | 'cover'>[],
+): Record<string, string> {
+  const byId: Record<string, string> = {};
+  const byProvides: Record<string, string> = {};
+  for (const { id, provides, cover } of plugins) {
+    if (!cover) continue;
+    if (id) byId[id.toLowerCase()] = cover;
+    if (provides) byProvides[provides.toLowerCase()] = cover;
+  }
+  return { ...byProvides, ...byId };
+}
+
 /** 判断单个推荐插件当前是否可参与勾选安装或升级。 */
 export function isSelectableRecommendation(dep: InstallPlanDepItem): boolean {
   return dep.status === 'not_installed' || dep.status === 'outdated';
