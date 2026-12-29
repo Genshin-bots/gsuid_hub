@@ -88,9 +88,18 @@ export const generateDailyCommandUsage = (_botId: string = 'all', _date: string)
     '/image',
     '/voice',
   ];
-  return commands.map((cmd) => ({
+  const plugins = [
+    'core_command',
+    'GenshinUID',
+    'SayuStock',
+    'ZZZeroUID',
+    'StarRailUID',
+    'WutheringWavesUID',
+  ];
+  return commands.map((cmd, index) => ({
     command: cmd,
     count: Math.floor(Math.random() * 500) + 50,
+    plugin: plugins[index % plugins.length],
   }));
 };
 

@@ -44,6 +44,7 @@
   "expandChart": "Expand full detail",
   "collapseChart": "Collapse to overview",
   "itemCount": "{count} items",
+  "itemCountTop": "Top {shown} of {total}",
   "scopeToday": "Today",
   "scopeYesterday": "Yesterday",
   "preset7d": "7 Days",

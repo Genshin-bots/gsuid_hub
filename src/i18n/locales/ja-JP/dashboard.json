@@ -44,6 +44,7 @@
   "expandChart": "詳細を展開",
   "collapseChart": "概要に戻す",
   "itemCount": "全 {count} 件",
+  "itemCountTop": "上位 {shown} / 全 {total} 件",
   "scopeToday": "今日",
   "scopeYesterday": "昨日",
   "preset7d": "7日間",

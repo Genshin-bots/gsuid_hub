@@ -44,6 +44,7 @@
   "expandChart": "展开完整明细",
   "collapseChart": "收起回到概览",
   "itemCount": "共 {count} 条",
+  "itemCountTop": "前 {shown} / 共 {total} 条",
   "scopeToday": "今日",
   "scopeYesterday": "昨日",
   "preset7d": "7天",

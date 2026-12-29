@@ -322,6 +322,7 @@ export interface UserGroupData {
 export interface DailyCommandData {
   command: string;
   count: number;
+  plugin?: string;
 }
 
 export interface CoreConfig {

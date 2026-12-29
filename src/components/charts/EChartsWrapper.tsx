@@ -64,6 +64,7 @@ export default function EChartsWrapper({
   lazyUpdate = true,
 }: EChartsWrapperProps) {
   const chartRef = useRef<ReactECharts>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
   const { mode } = useTheme();
   const themeColors = useMemo(() => getThemeColors(mode), [mode]);
 
@@ -128,20 +129,34 @@ export default function EChartsWrapper({
     return deepMerge(baseOption, option) as EChartsOption;
   }, [option, themeColors]);
 
-  // 主题变化时刷新图表
+  // echarts-for-react 会丢掉初始化后的首次 resize，尺寸同步统一由这里接管。
   useEffect(() => {
-    const instance = chartRef.current?.getEchartsInstance();
-    if (instance) {
-      instance.resize();
-    }
-  }, [mode]);
+    const container = containerRef.current;
+    if (!container) return;
+
+    const syncSize = () => {
+      const instance = chartRef.current?.getEchartsInstance();
+      if (!instance) return;
+      const width = container.clientWidth;
+      const height = container.clientHeight;
+      if (width === 0 || height === 0) return;
+      if (instance.getWidth() !== width || instance.getHeight() !== height) {
+        instance.resize({ width: 'auto', height: 'auto' });
+      }
+    };
+
+    syncSize();
+    const observer = new ResizeObserver(syncSize);
+    observer.observe(container);
+    return () => observer.disconnect();
+  }, []);
 
   const getHeight = useCallback(() => {
     return typeof height === 'number' ? `${height}px` : height;
   }, [height]);
 
   return (
-    <div className={className} style={{ width: '100%', height: getHeight() }}>
+    <div ref={containerRef} className={className} style={{ width: '100%', height: getHeight() }}>
       <ReactECharts
         ref={chartRef}
         option={mergedOption}
@@ -150,6 +165,7 @@ export default function EChartsWrapper({
         lazyUpdate={lazyUpdate}
         onEvents={onEvents}
         opts={{ renderer: 'canvas' }}
+        autoResize={false}
       />
     </div>
   );

@@ -1,4 +1,4 @@
-import { useMemo, useState, useCallback, useEffect } from 'react';
+import { useMemo, useState, useCallback, useEffect, type ReactNode } from 'react';
 import {
   Users,
   UsersRound,
@@ -55,6 +55,9 @@ import {
 } from '@/components/charts';
 import type { EChartsOption } from 'echarts';
 import { pageGapClass, pageStackClass, PinnedPage } from '@/components/layout/PinnedPage';
+import { PluginIcon } from '@/components/ui/plugin-icon';
+import { TargetAvatar } from '@/components/ui/target-avatar';
+import { useIsMobile } from '@/hooks/use-mobile';
 import {
   DataBlock,
   MetricHero,
@@ -216,26 +219,40 @@ const MONTHLY_AUDIENCE_SERIES = [
 const REFRESH_INTERVAL_MS = 60_000;
 
 /**
- * 图表高度带。行高 DAY_ROW_HEIGHT 同时定住「一根条占多高」，
- * 所以卡片高度跟着行数走时，条粗细天然稳定，不需要再按行数单独调宽。
- * 下限 DAY_CHART_MIN 只保证 0~1 行时轴和标签还放得下，别再往上兜 ——
- * 之前压到 130 就是为了让 2 行的图「有存在感」，结果两条细条浮在 40px 空白里。
+ * 按日图高度 = 可见行数 × DAY_ROW_HEIGHT + grid 上下留白。
+ * DAY_CHART_MIN 只托住空图和单行图，不再额外垫高。
  */
 const SPARK_HEIGHT = 124;
 const DAY_ROW_HEIGHT = 26;
 const DAY_CHART_MIN = 104;
-/** 上限是「一屏」的硬约束：群组一多就封顶，不把页面顶出一条折线。 */
-const DAY_CHART_MAX = 300;
+const DAY_COMPACT_ROWS = 10;
+const DAY_GRID_TOP = 12;
+const DAY_GRID_RIGHT = 14;
+const DAY_COMMAND_GRID_BOTTOM = 28;
+const DAY_STACK_GRID_BOTTOM = 52;
+const DAY_LABEL_WIDTH_COMPACT = 112;
+const DAY_LABEL_WIDTH_EXPANDED = 180;
+const DAY_LABEL_WIDTH_EXPANDED_MOBILE = 128;
+const DAY_LABEL_GAP = 8;
 /** 近 60 天总量条形图占满整行后的高度：宽是高的十几倍，压太扁就成了装饰线条。 */
 const RECENT_TREND_HEIGHT = 132;
 
 type DayBlockKey = 'command' | 'group' | 'personal';
 
-/** 展开态按这张卡自己的行数算高：2 行就别留一大片空白，几十行也铺得开。
- *  行高沿用 DAY_ROW_HEIGHT，展开前后的条粗细才对得上。
- *  2000px 封顶是防极端数据把页面顶成几千像素 —— 单日的命令条目不至于这么多。 */
-function expandedDayHeight(rows: number): number {
-  return Math.min(Math.max(rows * DAY_ROW_HEIGHT + 96, 200), 2000);
+function dayChartHeight(rows: number, gridBottom: number): number {
+  return Math.max(rows * DAY_ROW_HEIGHT + DAY_GRID_TOP + gridBottom, DAY_CHART_MIN);
+}
+
+function dayLabelWidth(expanded: boolean, isMobile: boolean): number {
+  if (!expanded) return DAY_LABEL_WIDTH_COMPACT;
+  return isMobile ? DAY_LABEL_WIDTH_EXPANDED_MOBILE : DAY_LABEL_WIDTH_EXPANDED;
+}
+
+interface DayChartLabel {
+  key: string;
+  text: string;
+  title: string;
+  icon: ReactNode;
 }
 
 interface DayBlockProps {
@@ -247,13 +264,15 @@ interface DayBlockProps {
   option: EChartsOption;
   rows: number;
   compactHeight: number;
+  labels: DayChartLabel[];
+  labelWidth: number;
+  gridBottom: number;
   onEvents?: React.ComponentProps<typeof EChartsWrapper>['onEvents'];
 }
 
 /**
- * 按日图。收起态是十二栅格里的四分之一宽一格；展开后占满整行、高度放开，
- * 把这张接口当天返回的全部条目铺出来 —— 概览和明细在同一张卡上切换，不用另开页面。
- * 标题右侧常驻「共 N 条」和展开按钮，入口不至于藏在图里看不见。
+ * 按日图。收起态只画前十行，展开后占满整行并按全部条目撑高。
+ * 标题右侧常驻数量与展开按钮，入口不至于藏在图里看不见。
  */
 function DayBlock({
   blockKey,
@@ -264,10 +283,14 @@ function DayBlock({
   option,
   rows,
   compactHeight,
+  labels,
+  labelWidth,
+  gridBottom,
   onEvents,
 }: DayBlockProps) {
   const { t } = useLanguage();
   const expanded = expandedKey === blockKey;
+  const truncated = rows > labels.length;
   /* 展开的那张吃满 12 列，没展开的退成 6+6 排下一行。
      但光凑总数不够 —— 栅格是按文档顺序自动放置的，12 列的项塞不进当前行剩下的
      6 列时会整行下移，把那半行留成空洞。三张顺序是命令 / 群组 / 个人，
@@ -286,7 +309,9 @@ function DayBlock({
       extra={
         <div className="flex items-center gap-1.5">
           <span className="text-xs tabular-nums text-muted-foreground">
-            {t('dashboard.itemCount', { count: rows })}
+            {truncated
+              ? t('dashboard.itemCountTop', { shown: labels.length, total: rows })
+              : t('dashboard.itemCount', { count: rows })}
           </span>
           <Tooltip>
             <TooltipTrigger asChild>
@@ -307,15 +332,33 @@ function DayBlock({
         </div>
       }
     >
-      {/* key 跟着展开态走：echarts-for-react 只在 window resize 时 resize，
-          容器被 grid 改成 12 列、图表变高之后它仍按旧尺寸渲染，会被裁掉一块。
-          换 key 强制重建实例，它会拿新容器的尺寸重新初始化。 */}
-      <EChartsWrapper
-        key={expanded ? 'expanded' : 'compact'}
-        option={option}
-        height={expanded ? expandedDayHeight(rows) : compactHeight}
-        onEvents={onEvents}
-      />
+      <div className="relative">
+        <div
+          className="absolute left-0 z-10 flex flex-col"
+          style={{
+            top: DAY_GRID_TOP,
+            bottom: gridBottom,
+            width: Math.max(labelWidth - DAY_LABEL_GAP, 0),
+          }}
+        >
+          {labels.map((label) => (
+            <div key={label.key} className="flex min-h-0 flex-1 items-center gap-1.5">
+              {label.icon}
+              <span
+                className="min-w-0 truncate text-[11px] tabular-nums text-muted-foreground"
+                title={label.title}
+              >
+                {label.text}
+              </span>
+            </div>
+          ))}
+        </div>
+        <EChartsWrapper
+          option={option}
+          height={expanded ? dayChartHeight(labels.length, gridBottom) : compactHeight}
+          onEvents={onEvents}
+        />
+      </div>
     </DataBlock>
   );
 }
@@ -349,6 +392,12 @@ const rangeIconButtonClass = 'h-full w-[38px] p-0 justify-center rounded-md';
 
 export default function Dashboard() {
   const { t } = useLanguage();
+  const isMobile = useIsMobile();
+  /* 同一时刻只展开一张：三张同时展开会把页面拉成三四屏，概览本身就没意义了。 */
+  const [expandedDay, setExpandedDay] = useState<DayBlockKey | null>(null);
+  const toggleDay = useCallback((key: DayBlockKey) => {
+    setExpandedDay((cur) => (cur === key ? null : key));
+  }, []);
   /** 全页图表共用一套主题色阶：切主题时所有图一起换色。 */
   const ramp = useSeriesRamp();
   // State for bot list from API
@@ -643,14 +692,18 @@ export default function Dashboard() {
       }
     }
 
-    const cmdMap = new Map<string, number>();
+    const cmdMap = new Map<string, { count: number; plugin: string }>();
     for (const row of allCmdRows) {
       if (row?.command) {
-        cmdMap.set(row.command, (cmdMap.get(row.command) ?? 0) + (row.count ?? 0));
+        const existing = cmdMap.get(row.command);
+        cmdMap.set(row.command, {
+          count: (existing?.count ?? 0) + (row.count ?? 0),
+          plugin: existing?.plugin || row.plugin || '',
+        });
       }
     }
     const aggregatedCmds: DailyCommandData[] = Array.from(cmdMap.entries())
-      .map(([command, count]) => ({ command, count }))
+      .map(([command, value]) => ({ command, count: value.count, plugin: value.plugin }))
       .sort((a, b) => b.count - a.count);
 
     const mergedGroups = mergeTriggerRows(allGroupRows, 'group');
@@ -1074,18 +1127,31 @@ export default function Dashboard() {
     [dailyCommandUsage],
   );
 
+  const visibleRankedUsage = useMemo(
+    () => (expandedDay === 'command' ? rankedUsage : rankedUsage.slice(0, DAY_COMPACT_ROWS)),
+    [expandedDay, rankedUsage],
+  );
+
   /* Y 轴用简化名（与插件配置页同一套规则），原始关键字留给 tooltip。
      后端返回的是注册时的原始关键字，正则命令会是一整串 `^(?:...)`。 */
   const rankedLabels = useMemo(
-    () => rankedUsage.map((d) => displayCommandName(d.command)),
-    [rankedUsage],
+    () => visibleRankedUsage.map((d) => displayCommandName(d.command)),
+    [visibleRankedUsage],
   );
+
+  const commandLabelWidth = dayLabelWidth(expandedDay === 'command', isMobile);
 
   const commandUsageOption = useMemo<EChartsOption>(
     () => ({
       animationDuration: 700,
       animationEasing: 'cubicOut' as const,
-      grid: { left: 2, right: 14, bottom: 12, top: 12, containLabel: true },
+      grid: {
+        left: commandLabelWidth,
+        right: DAY_GRID_RIGHT,
+        bottom: DAY_COMMAND_GRID_BOTTOM,
+        top: DAY_GRID_TOP,
+        containLabel: false,
+      },
       xAxis: {
         type: 'value',
         axisLine: { show: false },
@@ -1100,7 +1166,7 @@ export default function Dashboard() {
         inverse: true,
         axisLine: { show: false },
         axisTick: { show: false },
-        axisLabel: { fontSize: 11, width: 76, overflow: 'truncate' },
+        axisLabel: { show: false },
       },
       tooltip: {
         trigger: 'axis',
@@ -1111,7 +1177,7 @@ export default function Dashboard() {
           const p = Array.isArray(params) ? params[0] : params;
           if (!p) return '';
           const label = escapeHtmlText(String(p.axisValue ?? ''));
-          const raw = rankedUsage[p.dataIndex]?.command ?? '';
+          const raw = visibleRankedUsage[p.dataIndex]?.command ?? '';
           const displayRaw = raw.length > 80 ? `${raw.slice(0, 77)}...` : raw;
           const rawLine =
             raw && raw !== p.axisValue
@@ -1136,16 +1202,15 @@ export default function Dashboard() {
         {
           name: t('dashboard.callCount'),
           type: 'bar',
-          /* 单序列排名图：命令名已经在 Y 轴上了，再按命令名上色就是纯装饰，
-             十几条不同颜色的横条看着像彩虹。统一吃主题主色。 */
-          data: rankedUsage.map((d) => d.count),
+          /* 单序列排名图：命令名已在左侧标签列，再按命令上色只是装饰。统一吃主题主色。 */
+          data: visibleRankedUsage.map((d) => d.count),
           itemStyle: { color: barFill(ramp[0]), borderRadius: BAR_RADIUS_RIGHT },
           barMaxWidth: BAR_THICKNESS,
           emphasis: { focus: 'series' },
         },
       ],
     }),
-    [rankedUsage, rankedLabels, ramp, t],
+    [visibleRankedUsage, rankedLabels, ramp, t, commandLabelWidth],
   );
 
   // 两张堆叠图的图例：分段已归一成「前 4 + 其他」，最多 5 项，单行放得下，不需要翻页。
@@ -1204,7 +1269,7 @@ export default function Dashboard() {
    * 于是 #1 落在最上面、颜色索引也稳定，图例最多 5 项不用翻页。
    */
   const buildStackOption = useCallback(
-    (data: TopSeries, visibility: Record<string, boolean>): EChartsOption => {
+    (data: TopSeries, visibility: Record<string, boolean>, labelWidth: number): EChartsOption => {
       const cells = stackedCells(data.rows.map((r) => r.values));
       const colors = stackColors(data.names, ramp, data.hasOther);
       // 没被用户显式关掉的分段一律显示：切日期/定时刷新后不会把手动隐藏的分段弹回来
@@ -1215,7 +1280,13 @@ export default function Dashboard() {
       return {
         animationDuration: 700,
         animationEasing: 'cubicOut' as const,
-        grid: { left: 2, right: 14, bottom: 40, top: 12, containLabel: true },
+        grid: {
+          left: labelWidth,
+          right: DAY_GRID_RIGHT,
+          bottom: DAY_STACK_GRID_BOTTOM,
+          top: DAY_GRID_TOP,
+          containLabel: false,
+        },
         xAxis: {
           type: 'value',
           axisLine: { show: false },
@@ -1230,7 +1301,7 @@ export default function Dashboard() {
           inverse: true,
           axisLine: { show: false },
           axisTick: { show: false },
-          axisLabel: { fontSize: 10, width: 80, overflow: 'truncate' },
+          axisLabel: { show: false },
         },
         tooltip: {
           trigger: 'axis',
@@ -1260,9 +1331,19 @@ export default function Dashboard() {
     [dailyGroupTriggers, commandTypeList],
   );
 
+  const visibleGroupSeries = useMemo<TopSeries>(
+    () => ({
+      ...groupSeries,
+      rows:
+        expandedDay === 'group' ? groupSeries.rows : groupSeries.rows.slice(0, DAY_COMPACT_ROWS),
+    }),
+    [expandedDay, groupSeries],
+  );
+  const groupLabelWidth = dayLabelWidth(expandedDay === 'group', isMobile);
+
   const groupTriggerOption = useMemo(
-    () => buildStackOption(groupSeries, groupTriggerVisibility),
-    [buildStackOption, groupSeries, groupTriggerVisibility],
+    () => buildStackOption(visibleGroupSeries, groupTriggerVisibility, groupLabelWidth),
+    [buildStackOption, visibleGroupSeries, groupTriggerVisibility, groupLabelWidth],
   );
 
   // 个人命令触发量 - 堆叠水平柱状图
@@ -1271,29 +1352,65 @@ export default function Dashboard() {
     [dailyPersonalTriggers, commandTypeList],
   );
 
+  const visiblePersonalSeries = useMemo<TopSeries>(
+    () => ({
+      ...personalSeries,
+      rows:
+        expandedDay === 'personal'
+          ? personalSeries.rows
+          : personalSeries.rows.slice(0, DAY_COMPACT_ROWS),
+    }),
+    [expandedDay, personalSeries],
+  );
+  const personalLabelWidth = dayLabelWidth(expandedDay === 'personal', isMobile);
+
   const personalTriggerOption = useMemo(
-    () => buildStackOption(personalSeries, personalTriggerVisibility),
-    [buildStackOption, personalSeries, personalTriggerVisibility],
+    () => buildStackOption(visiblePersonalSeries, personalTriggerVisibility, personalLabelWidth),
+    [buildStackOption, visiblePersonalSeries, personalTriggerVisibility, personalLabelWidth],
   );
 
-  // 三张按日图并排在同一行：取三者所需高度的最大值，行底才齐平。
-  // 行数少就整体缩矮 —— 这是唯一能同时消掉空白又不把条撑粗的办法。
-  const dayChartHeight = useMemo(() => {
+  // 收起态只取前十行；三张仍按最大高度对齐，行底才齐平。
+  const compactDayHeight = useMemo(() => {
     const needed = Math.max(
-      dailyCommandUsage.length * DAY_ROW_HEIGHT + 56,
-      dailyGroupTriggers.length * DAY_ROW_HEIGHT + 88,
-      dailyPersonalTriggers.length * DAY_ROW_HEIGHT + 88,
+      dayChartHeight(Math.min(rankedUsage.length, DAY_COMPACT_ROWS), DAY_COMMAND_GRID_BOTTOM),
+      dayChartHeight(Math.min(groupSeries.rows.length, DAY_COMPACT_ROWS), DAY_STACK_GRID_BOTTOM),
+      dayChartHeight(Math.min(personalSeries.rows.length, DAY_COMPACT_ROWS), DAY_STACK_GRID_BOTTOM),
     );
-    return Math.min(Math.max(needed, DAY_CHART_MIN), DAY_CHART_MAX);
-  }, [dailyCommandUsage.length, dailyGroupTriggers.length, dailyPersonalTriggers.length]);
+    return Math.max(needed, DAY_CHART_MIN);
+  }, [rankedUsage.length, groupSeries.rows.length, personalSeries.rows.length]);
 
-  /* 按日图的明细视图。同一时刻只展开一张：三张同时展开会把页面拉成三四屏，
-     概览本身就没意义了；一次看一张，要横向比较靠上面那些月度小倍数。
-     null 表示都没展开。 */
-  const [expandedDay, setExpandedDay] = useState<DayBlockKey | null>(null);
-  const toggleDay = useCallback((key: DayBlockKey) => {
-    setExpandedDay((cur) => (cur === key ? null : key));
-  }, []);
+  const commandDayLabels = useMemo<DayChartLabel[]>(
+    () =>
+      visibleRankedUsage.map((row) => ({
+        key: `command:${row.command}`,
+        text: displayCommandName(row.command),
+        title: row.command,
+        icon: <PluginIcon pluginName={row.plugin ?? ''} className="h-4 w-4" />,
+      })),
+    [visibleRankedUsage],
+  );
+
+  const groupDayLabels = useMemo<DayChartLabel[]>(
+    () =>
+      visibleGroupSeries.rows.map((row) => ({
+        key: `group:${row.id}`,
+        text: row.id,
+        title: row.id,
+        icon: <TargetAvatar key={`group-avatar:${row.id}`} kind="group" id={row.id} />,
+      })),
+    [visibleGroupSeries.rows],
+  );
+
+  const personalDayLabels = useMemo<DayChartLabel[]>(
+    () =>
+      visiblePersonalSeries.rows.map((row) => ({
+        key: `user:${row.id}`,
+        text: row.id,
+        title: row.id,
+        icon: <TargetAvatar key={`user-avatar:${row.id}`} kind="user" id={row.id} />,
+      })),
+    [visiblePersonalSeries.rows],
+  );
 
   // Legend 切换事件处理
   const handleLegendSelectChanged = useCallback(
@@ -1590,7 +1707,10 @@ export default function Dashboard() {
             icon={ChartColumn}
             option={commandUsageOption}
             rows={dailyCommandUsage.length}
-            compactHeight={dayChartHeight}
+            compactHeight={compactDayHeight}
+            labels={commandDayLabels}
+            labelWidth={commandLabelWidth}
+            gridBottom={DAY_COMMAND_GRID_BOTTOM}
           />
 
           <DayBlock
@@ -1601,7 +1721,10 @@ export default function Dashboard() {
             icon={UsersRound}
             option={groupTriggerOption}
             rows={dailyGroupTriggers.length}
-            compactHeight={dayChartHeight}
+            compactHeight={compactDayHeight}
+            labels={groupDayLabels}
+            labelWidth={groupLabelWidth}
+            gridBottom={DAY_STACK_GRID_BOTTOM}
             onEvents={{ legendselectchanged: groupTriggerLegendHandler }}
           />
 
@@ -1613,7 +1736,10 @@ export default function Dashboard() {
             icon={UserRound}
             option={personalTriggerOption}
             rows={dailyPersonalTriggers.length}
-            compactHeight={dayChartHeight}
+            compactHeight={compactDayHeight}
+            labels={personalDayLabels}
+            labelWidth={personalLabelWidth}
+            gridBottom={DAY_STACK_GRID_BOTTOM}
             onEvents={{ legendselectchanged: personalTriggerLegendHandler }}
           />
         </div>
