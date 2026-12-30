@@ -17,7 +17,7 @@ import {
   Sparkles,
   X,
 } from 'lucide-react';
-import { PinnedPage } from '@/components/layout/PinnedPage';
+import { headerActionRowClass, PinnedPage } from '@/components/layout/PinnedPage';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { GlassAlert } from '@/components/ui/glass-alert';
@@ -32,9 +32,11 @@ import {
 } from '@/components/ui/TabButtonGroup';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useAuth } from '@/contexts/AuthContext';
+import { useConfigDirty } from '@/contexts/ConfigDirtyContext';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { cn } from '@/lib/utils';
 import { searchFrameworkFields } from './FrameworkConfig/classifyGroups';
+import { useImageHosts } from './FrameworkConfig/hooks/useImageHosts';
 import { DatabaseSection } from './FrameworkConfig/sections/DatabaseSection';
 import { GlobalSearchResults } from './FrameworkConfig/sections/GlobalSearchResults';
 import { IdentitySection } from './FrameworkConfig/sections/IdentitySection';
@@ -62,6 +64,7 @@ function isValidDomainId(val: string | null): val is DomainId {
 export default function FrameworkConfigPage() {
   const { t } = useLanguage();
   const { user } = useAuth();
+  const { setDirty } = useConfigDirty();
   const isAdmin = user?.role === 'admin';
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -72,6 +75,7 @@ export default function FrameworkConfigPage() {
     loadError,
     failedGroupNames,
     coreOptionsMeta,
+    botPlatforms,
     originalConfigs,
     groupsList,
     groupsByDomain,
@@ -83,7 +87,50 @@ export default function FrameworkConfigPage() {
     resetAll,
     refresh,
     saveChanged,
-  } = useCoreFrameworkConfigs(isAdmin);
+  } = useCoreFrameworkConfigs(isAdmin, { manageGlobalDirty: false });
+
+  const imageHosts = useImageHosts(isAdmin);
+  const useUnifiedImageHost = isAdmin && !imageHosts.unsupportedLegacyBackend;
+  const imageHostDirtyCount = useUnifiedImageHost ? imageHosts.totalDirtyCount : 0;
+  const combinedTotalChanged = dirtySummary.totalChangedFields + imageHostDirtyCount;
+  const combinedIsDirty = combinedTotalChanged > 0;
+  const combinedIsSaving = isSaving || (useUnifiedImageHost && imageHosts.isSaving);
+  const combinedIsRefreshing = isRefreshing || (useUnifiedImageHost && imageHosts.isRefreshing);
+
+  // 页面层单点统筹脏状态，避免与子 hook 互相覆盖导致离开拦截失效
+  React.useEffect(() => {
+    setDirty(combinedIsDirty);
+  }, [combinedIsDirty, setDirty]);
+
+  React.useEffect(() => {
+    return () => {
+      setDirty(false);
+    };
+  }, [setDirty]);
+
+  const handleSaveAll = React.useCallback(async () => {
+    if (dirtySummary.isDirty) {
+      await saveChanged();
+    }
+    if (useUnifiedImageHost && imageHosts.totalDirtyCount > 0) {
+      await imageHosts.saveAllDirty();
+    }
+  }, [dirtySummary.isDirty, imageHosts, saveChanged, useUnifiedImageHost]);
+
+  const handleResetAll = React.useCallback(() => {
+    resetAll();
+    if (useUnifiedImageHost) {
+      imageHosts.resetAll();
+    }
+  }, [imageHosts, resetAll, useUnifiedImageHost]);
+
+  const handleRefreshAll = React.useCallback(async () => {
+    if (useUnifiedImageHost) {
+      await Promise.all([refresh(), imageHosts.refresh()]);
+    } else {
+      await refresh();
+    }
+  }, [imageHosts, refresh, useUnifiedImageHost]);
 
   const [searchQuery, setSearchQuery] = React.useState('');
   const [onlyChanged, setOnlyChanged] = React.useState(false);
@@ -134,19 +181,25 @@ export default function FrameworkConfigPage() {
 
   const isFiltering = Boolean(searchQuery.trim()) || onlyChanged;
 
+  const searchableGroups = React.useMemo(
+    () => (useUnifiedImageHost ? groupsList.filter((g) => g.role !== 'imageUpload') : groupsList),
+    [groupsList, useUnifiedImageHost],
+  );
+
   const searchHits = React.useMemo(
     () =>
       isFiltering
-        ? searchFrameworkFields(groupsList, originalConfigs, searchQuery, onlyChanged)
+        ? searchFrameworkFields(searchableGroups, originalConfigs, searchQuery, onlyChanged)
         : [],
-    [groupsList, isFiltering, onlyChanged, originalConfigs, searchQuery],
+    [isFiltering, onlyChanged, originalConfigs, searchQuery, searchableGroups],
   );
 
   const domainTabOptions: TabButtonOption[] = React.useMemo(() => {
     const fallbackDomains = DOMAIN_ORDER.filter((d) => d !== 'core' || isAdmin);
     const visibleDomains = populatedDomains.length > 0 ? populatedDomains : fallbackDomains;
     return visibleDomains.map((domain) => {
-      const changed = dirtySummary.domainChangedCounts[domain];
+      const changed =
+        dirtySummary.domainChangedCounts[domain] + (domain === 'media' ? imageHostDirtyCount : 0);
       return {
         value: domain,
         label: getDomainLabel(domain),
@@ -159,17 +212,25 @@ export default function FrameworkConfigPage() {
           ) : undefined,
       };
     });
-  }, [dirtySummary.domainChangedCounts, getDomainLabel, isAdmin, populatedDomains]);
+  }, [
+    dirtySummary.domainChangedCounts,
+    getDomainLabel,
+    imageHostDirtyCount,
+    isAdmin,
+    populatedDomains,
+  ]);
 
-  const pageHeader = (
-    <div>
-      <h1 className="flex items-center gap-2 text-3xl font-bold tracking-tight">
+  const pageTitleBlock = (
+    <div className="min-w-0">
+      <h1 className="flex items-center gap-3 text-3xl font-bold tracking-tight">
         <Sliders className="h-8 w-8 shrink-0 text-primary" />
         <span className="min-w-0 truncate">{t('frameworkConfig.title')}</span>
       </h1>
       <p className="mt-1 text-muted-foreground">{t('frameworkConfig.description')}</p>
     </div>
   );
+
+  const pageHeader = pageTitleBlock;
 
   if (isLoading) {
     return (
@@ -244,6 +305,7 @@ export default function FrameworkConfigPage() {
     originalConfigs,
     changedFieldsByGroup: dirtySummary.changedFieldsByGroup,
     coreOptionsMeta,
+    botPlatforms,
     onUpdateField: updateField,
     onBatchUpdateFields: batchUpdateFields,
     onResetField: resetField,
@@ -259,7 +321,9 @@ export default function FrameworkConfigPage() {
       case 'database':
         return <DatabaseSection {...sharedSectionProps} />;
       case 'media':
-        return <MediaSection {...sharedSectionProps} />;
+        return (
+          <MediaSection {...sharedSectionProps} imageHosts={isAdmin ? imageHosts : undefined} />
+        );
       case 'interaction':
         return <InteractionSection {...sharedSectionProps} />;
       case 'identity':
@@ -269,21 +333,79 @@ export default function FrameworkConfigPage() {
 
   return (
     <PinnedPage
-      header={pageHeader}
+      header={
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+          {pageTitleBlock}
+          {/* 页面级全局动作放 Header 右侧与副标题底边齐平，避免把 6 个 Tab + 搜索 + 4 按钮挤折成错位两行 */}
+          <div className={cn(headerActionRowClass, 'shrink-0')}>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon"
+                  onClick={() => void handleRefreshAll()}
+                  disabled={combinedIsRefreshing || combinedIsSaving}
+                  className={cn(tabToolbarIconButtonClass, 'header-action-fixed shrink-0')}
+                  aria-label={t('common.refresh')}
+                >
+                  <RefreshCw className={cn('h-4 w-4', combinedIsRefreshing && 'animate-spin')} />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent side="bottom">{t('common.refresh')}</TooltipContent>
+            </Tooltip>
+
+            <Button
+              type="button"
+              variant="outline"
+              onClick={handleResetAll}
+              disabled={!combinedIsDirty || combinedIsSaving}
+              className={cn(tabToolbarControlClass, 'gap-1.5 whitespace-nowrap px-3')}
+            >
+              <RotateCcw className="h-4 w-4 shrink-0" />
+              <span>{t('frameworkConfig.progressive.resetAll')}</span>
+            </Button>
+
+            <Button
+              type="button"
+              onClick={() => void handleSaveAll()}
+              disabled={!combinedIsDirty || combinedIsSaving}
+              className={cn(
+                tabToolbarControlClass,
+                'button-solid gap-2 whitespace-nowrap px-4 sm:min-w-[8.5rem]',
+              )}
+            >
+              {combinedIsSaving ? (
+                <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
+              ) : (
+                <Save className="h-4 w-4 shrink-0" />
+              )}
+              <span>
+                {combinedIsDirty
+                  ? t('frameworkConfig.progressive.saveWithCount', {
+                      count: combinedTotalChanged,
+                    })
+                  : t('common.save')}
+              </span>
+            </Button>
+          </div>
+        </div>
+      }
       toolbar={
-        /* 顶栏统一 h-10：左分区 Tab，右全局搜索 + 过滤已改 + 刷新 / 重置 / 保存 */
-        <div className="flex min-w-0 flex-col gap-2.5 xl:flex-row xl:items-center xl:justify-between">
+        /* 顶栏统一 h-10：左 Tab 右搜索+仅看改动，桌面单行齐平；窄屏折行后搜索框铺满整行不留空白 */
+        <div className="flex min-w-0 flex-wrap items-center justify-between gap-2.5">
           <div className={cn(tabToolbarGroupWrapClass, 'max-w-full')}>
             <TabButtonGroup
               options={domainTabOptions}
               value={isFiltering ? '' : activeDomain}
               onValueChange={handleDomainChange}
+              buttonClassName="md:px-2.5 gap-1.5"
               className="shrink-0"
             />
           </div>
 
-          <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center sm:justify-end">
-            <div className="relative min-w-0 flex-1 sm:w-56 md:w-64 xl:w-56 xl:min-w-[9rem] xl:flex-initial xl:shrink 2xl:w-64">
+          <div className="flex min-w-0 flex-1 items-center justify-end gap-2 sm:min-w-[260px]">
+            <div className="relative min-w-0 flex-1 xl:max-w-[260px]">
               <Search className="pointer-events-none absolute left-3 top-1/2 z-10 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 type="text"
@@ -304,79 +426,31 @@ export default function FrameworkConfigPage() {
               )}
             </div>
 
-            <div className="flex shrink-0 items-center gap-2">
-              {(dirtySummary.isDirty || onlyChanged) && (
+            <Tooltip>
+              <TooltipTrigger asChild>
                 <Button
                   type="button"
                   variant={onlyChanged ? 'default' : 'outline'}
                   onClick={() => setOnlyChanged((prev) => !prev)}
+                  disabled={!dirtySummary.isDirty && !onlyChanged}
+                  aria-pressed={onlyChanged}
+                  aria-label={t('frameworkConfig.search.onlyModified')}
                   className={cn(
                     tabToolbarControlClass,
-                    'gap-1.5 whitespace-nowrap px-3 text-xs sm:text-sm',
+                    'shrink-0 gap-1.5 whitespace-nowrap px-3 text-xs sm:text-sm',
                     onlyChanged && 'button-solid',
                   )}
                 >
                   <Filter className="h-3.5 w-3.5 shrink-0" />
-                  <span>{t('frameworkConfig.search.onlyModified')}</span>
+                  <span className="hidden sm:inline">
+                    {t('frameworkConfig.search.onlyModified')}
+                  </span>
                 </Button>
-              )}
-
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="icon"
-                    onClick={() => void refresh()}
-                    disabled={isRefreshing || isSaving}
-                    className={cn(tabToolbarIconButtonClass, 'shrink-0')}
-                    aria-label={t('common.refresh')}
-                  >
-                    <RefreshCw className={cn('h-4 w-4', isRefreshing && 'animate-spin')} />
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent side="bottom">{t('common.refresh')}</TooltipContent>
-              </Tooltip>
-
-              {dirtySummary.isDirty && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={resetAll}
-                  disabled={isSaving}
-                  className={cn(
-                    tabToolbarControlClass,
-                    'flex-1 gap-1.5 whitespace-nowrap px-3 sm:flex-none',
-                  )}
-                >
-                  <RotateCcw className="h-4 w-4 shrink-0" />
-                  <span>{t('frameworkConfig.progressive.resetAll')}</span>
-                </Button>
-              )}
-
-              <Button
-                type="button"
-                onClick={() => void saveChanged()}
-                disabled={!dirtySummary.isDirty || isSaving}
-                className={cn(
-                  tabToolbarControlClass,
-                  'button-solid flex-1 gap-2 whitespace-nowrap px-4 sm:flex-none',
-                )}
-              >
-                {isSaving ? (
-                  <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
-                ) : (
-                  <Save className="h-4 w-4 shrink-0" />
-                )}
-                <span>
-                  {dirtySummary.isDirty
-                    ? t('frameworkConfig.progressive.saveWithCount', {
-                        count: dirtySummary.totalChangedFields,
-                      })
-                    : t('common.save')}
-                </span>
-              </Button>
-            </div>
+              </TooltipTrigger>
+              <TooltipContent side="bottom">
+                {t('frameworkConfig.search.onlyModified')}
+              </TooltipContent>
+            </Tooltip>
           </div>
         </div>
       }

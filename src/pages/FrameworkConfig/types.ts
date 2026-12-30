@@ -1,5 +1,10 @@
 import type { ConfigValue } from '@/components/config';
-import type { CoreConfigOptionMeta, FrameworkConfigListItem, PluginConfigItem } from '@/lib/api';
+import type {
+  BotPlatformInfo,
+  CoreConfigOptionMeta,
+  FrameworkConfigListItem,
+  PluginConfigItem,
+} from '@/lib/api';
 
 export type DomainId = 'core' | 'runtime' | 'database' | 'media' | 'interaction' | 'identity';
 
@@ -58,6 +63,7 @@ export interface FrameworkSectionSharedProps {
   originalConfigs: Record<string, RawFrameworkGroup>;
   changedFieldsByGroup: Record<string, string[]>;
   coreOptionsMeta?: Record<string, CoreConfigOptionMeta>;
+  botPlatforms?: Record<string, BotPlatformInfo>;
   onUpdateField: (groupId: string, fieldKey: string, value: ConfigValue | unknown) => void;
   onBatchUpdateFields: (groupId: string, patch: Record<string, unknown>) => void;
   onResetField: (groupId: string, fieldKey: string) => void;

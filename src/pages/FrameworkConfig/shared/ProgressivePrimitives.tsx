@@ -11,6 +11,7 @@ import { useLanguage } from '@/contexts/LanguageContext';
 import { cn } from '@/lib/utils';
 import { isFieldModified, isNonEditableField } from '../classifyGroups';
 import type { RawFrameworkGroup } from '../types';
+import { SmoothCollapse } from './Motion';
 
 /**
  * 统一的三列输入控件网格（仅放等高 w-full 表单控件，绝不混入裸开关）：
@@ -101,6 +102,7 @@ export interface ProgressiveSectionCardProps {
     onCheckedChange: (checked: boolean) => void;
     disabled?: boolean;
     collapsedHint?: string;
+    collapsedNotice?: React.ReactNode;
   };
   headerExtra?: React.ReactNode;
   children: React.ReactNode;
@@ -175,22 +177,27 @@ export function ProgressiveSectionCard({
         </div>
       </div>
 
-      {masterSwitch && !masterSwitch.checked && masterSwitch.collapsedHint && (
-        <TruncatedText
-          text={masterSwitch.collapsedHint}
-          className="mt-1.5 text-xs text-muted-foreground"
-        />
+      {masterSwitch && (masterSwitch.collapsedHint || masterSwitch.collapsedNotice) && (
+        <SmoothCollapse open={!masterSwitch.checked} innerClassName="space-y-2.5 pt-1.5">
+          {masterSwitch.collapsedHint && (
+            <TruncatedText
+              text={masterSwitch.collapsedHint}
+              className="text-xs text-muted-foreground"
+            />
+          )}
+          {masterSwitch.collapsedNotice}
+        </SmoothCollapse>
       )}
 
-      {isBodyVisible && (
-        <div
-          className={cn(
-            'mt-4 space-y-3 md:space-y-4',
-            masterSwitch && 'border-t border-border/40 pt-4 animate-in fade-in duration-150',
-          )}
+      {masterSwitch ? (
+        <SmoothCollapse
+          open={isBodyVisible}
+          innerClassName="mt-4 space-y-3 border-t border-border/40 pt-4 md:space-y-4"
         >
           {children}
-        </div>
+        </SmoothCollapse>
+      ) : (
+        <div className="mt-4 space-y-3 md:space-y-4">{children}</div>
       )}
     </Card>
   );
@@ -253,7 +260,7 @@ export interface SwitchTileProps {
   onReset?: () => void;
   badge?: React.ReactNode;
   tone?: 'default' | 'warning';
-  /** 开启态时在开关行下方缩进浮现的关联配置（带左侧主色竖线指引） */
+  /** 开启态时在开关行下方就地展开的关联配置（与所在列左右齐平） */
   children?: React.ReactNode;
   className?: string;
 }
@@ -261,7 +268,7 @@ export interface SwitchTileProps {
 /**
  * 状态驱动的渐进式开关项：
  * - 顶行左对齐标签、右对齐 Switch（与所在列左右边缘严格齐平）
- * - 开启后在下方带左侧导引线就地展开关联子项（如「开启自定义背景」→ 显示「自定义背景」上传器）
+ * - 开启后在下方就地展开关联子项，保持与父级网格列轨左右对齐
  */
 export function SwitchTile({
   icon,
@@ -326,10 +333,10 @@ export function SwitchTile({
         </div>
       </div>
 
-      {checked && children && (
-        <div className="mt-2.5 border-l-2 border-primary/25 pl-3.5 animate-in fade-in duration-150">
+      {children && (
+        <SmoothCollapse open={checked} unmountOnExit innerClassName="pt-2.5">
           {children}
-        </div>
+        </SmoothCollapse>
       )}
     </div>
   );

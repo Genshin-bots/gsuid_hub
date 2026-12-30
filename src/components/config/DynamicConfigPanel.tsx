@@ -323,7 +323,7 @@ export function DynamicConfigPanel({
           fieldKey={fieldKey}
           field={{
             type: fieldType as any,
-            label: fieldKey,
+            label: safeTitle,
             value,
             options,
             placeholder: '',

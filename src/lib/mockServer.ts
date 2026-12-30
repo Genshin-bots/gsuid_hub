@@ -2178,7 +2178,394 @@ const routes: Route[] = [
     re: /^\/api\/github\/star\/[^/]+\/[^/]+$/,
     h: () => ({ starred: false }),
   },
+
+  // /framework-config?tab=media (Image / Media Host Management & Registered Platforms)
+  {
+    m: 'GET',
+    re: /^\/api\/framework-config\/platforms$/,
+    h: () => [
+      {
+        bot_id: 'onebot',
+        display_name: 'OneBot',
+        plugin_name: 'GsCore',
+        plugin_icon_url: null,
+        description: '可选 link 或 base64',
+        default_send_mode: 'base64',
+        send_modes: ['link', 'base64', 'link_local', 'link_remote'],
+        supports_markdown: false,
+        supports_buttons: false,
+        supports_template: false,
+        builtin: true,
+      },
+      {
+        bot_id: 'qqgroup',
+        display_name: 'QQ Group',
+        plugin_name: 'GsCore',
+        plugin_icon_url: null,
+        description: '可选 link 或 base64',
+        default_send_mode: 'link',
+        send_modes: ['link', 'base64', 'link_local', 'link_remote'],
+        supports_markdown: true,
+        supports_buttons: true,
+        supports_template: true,
+        builtin: true,
+      },
+    ],
+  },
+  { m: 'GET', re: /^\/api\/image-hosts\/overview$/, h: () => structuredClone(DEMO_IMAGE_HOSTS) },
+  {
+    m: 'PUT',
+    re: /^\/api\/image-hosts\/policy$/,
+    h: ({ body }) => {
+      const patch = (body ?? {}) as Record<string, unknown>;
+      if (typeof patch.enable_pic_srv === 'boolean') {
+        DEMO_IMAGE_HOSTS.enable_pic_srv = patch.enable_pic_srv;
+      }
+      if (patch.routing && typeof patch.routing === 'object') {
+        Object.assign(DEMO_IMAGE_HOSTS.routing, patch.routing);
+      }
+      if (patch.circuit_breaker && typeof patch.circuit_breaker === 'object') {
+        Object.assign(DEMO_IMAGE_HOSTS.circuit_breaker, patch.circuit_breaker);
+      }
+      if (patch.cleanup && typeof patch.cleanup === 'object') {
+        Object.assign(DEMO_IMAGE_HOSTS.cleanup, patch.cleanup);
+      }
+      if (patch.instances && typeof patch.instances === 'object') {
+        const map = patch.instances as Record<
+          string,
+          { enabled: boolean; priority: number; weight: number; auto_delete?: boolean }
+        >;
+        for (const inst of DEMO_IMAGE_HOSTS.instances) {
+          if (inst.instance_id in map) {
+            inst.policy = { ...inst.policy, ...map[inst.instance_id] };
+          }
+        }
+      }
+      DEMO_IMAGE_HOSTS.policy_version += 1;
+      return structuredClone(DEMO_IMAGE_HOSTS);
+    },
+  },
+  {
+    m: 'POST',
+    re: /^\/api\/image-hosts\/instances$/,
+    h: ({ body }) => {
+      const req = (body ?? {}) as {
+        driver_key?: string;
+        label?: string;
+        config?: Record<string, unknown>;
+        policy?: { enabled: boolean; priority: number; weight: number; auto_delete?: boolean };
+      };
+      const drv =
+        DEMO_IMAGE_HOSTS.drivers.find((d) => d.driver_key === req.driver_key) ??
+        DEMO_IMAGE_HOSTS.drivers[0];
+      const pid = `p_${Math.random().toString(16).slice(2, 10)}`;
+      const cfg = structuredClone(drv.config_schema);
+      for (const [k, v] of Object.entries(req.config ?? {})) {
+        if (k in cfg) cfg[k].value = v;
+      }
+      const created = {
+        instance_id: `${drv.driver_key}#${pid}`,
+        driver_key: drv.driver_key,
+        plugin_name: drv.plugin_name,
+        driver_name: drv.name,
+        driver_display_name: drv.display_name,
+        builtin: drv.builtin,
+        plugin_icon_url: drv.plugin_icon_url,
+        icon: drv.icon,
+        profile_id: pid,
+        label: req.label?.trim() || `${drv.display_name} #2`,
+        is_default: false,
+        source_kind: 'custom_profile' as const,
+        supports_multi_profile: drv.supports_multi_profile,
+        configured: true,
+        config_issue: '',
+        capabilities: structuredClone(drv.capabilities),
+        policy: {
+          enabled: req.policy?.enabled ?? true,
+          priority: req.policy?.priority ?? drv.default_priority,
+          weight: req.policy?.weight ?? drv.default_weight,
+          auto_delete: req.policy?.auto_delete ?? true,
+        },
+        runtime: {
+          circuit_state: 'closed' as const,
+          consecutive_failures: 0,
+          total_requests: 0,
+          total_successes: 0,
+          total_failures: 0,
+          success_rate: null,
+          avg_latency_ms: null,
+          cooldown_remaining_sec: 0,
+          last_error: null,
+        },
+        config: cfg,
+      };
+      DEMO_IMAGE_HOSTS.instances.push(created);
+      DEMO_IMAGE_HOSTS.policy_version += 1;
+      return { instance: structuredClone(created), overview: structuredClone(DEMO_IMAGE_HOSTS) };
+    },
+  },
+  {
+    m: 'PUT',
+    re: /^\/api\/image-hosts\/instances\/config$/,
+    h: ({ body }) => {
+      const req = (body ?? {}) as {
+        instance_id?: string;
+        label?: string;
+        config?: Record<string, unknown>;
+      };
+      const inst = DEMO_IMAGE_HOSTS.instances.find((i) => i.instance_id === req.instance_id);
+      if (inst) {
+        if (req.label) inst.label = req.label;
+        for (const [k, v] of Object.entries(req.config ?? {})) {
+          if (k in inst.config) inst.config[k].value = v;
+        }
+        inst.configured = true;
+        inst.config_issue = '';
+        inst.runtime.circuit_state = 'closed';
+        inst.runtime.cooldown_remaining_sec = 0;
+      }
+      DEMO_IMAGE_HOSTS.policy_version += 1;
+      return {
+        instance: inst ? structuredClone(inst) : null,
+        overview: structuredClone(DEMO_IMAGE_HOSTS),
+      };
+    },
+  },
+  {
+    m: 'POST',
+    re: /^\/api\/image-hosts\/instances\/delete$/,
+    h: ({ body }) => {
+      const req = (body ?? {}) as { instance_id?: string };
+      DEMO_IMAGE_HOSTS.instances = DEMO_IMAGE_HOSTS.instances.filter(
+        (i) => i.instance_id !== req.instance_id,
+      );
+      DEMO_IMAGE_HOSTS.orphaned_instances = DEMO_IMAGE_HOSTS.orphaned_instances.filter(
+        (i) => i.instance_id !== req.instance_id,
+      );
+      DEMO_IMAGE_HOSTS.policy_version += 1;
+      return structuredClone(DEMO_IMAGE_HOSTS);
+    },
+  },
+  {
+    m: 'POST',
+    re: /^\/api\/image-hosts\/instances\/test$/,
+    h: ({ body }) => {
+      const req = (body ?? {}) as { instance_id?: string };
+      const inst =
+        DEMO_IMAGE_HOSTS.instances.find((i) => i.instance_id === req.instance_id) ?? null;
+      return {
+        ok: true,
+        latency_ms: 42,
+        url: 'https://cdn.demo.invalid/gscore_health_check.png',
+        deleted: true,
+        error: null,
+        instance: inst ? structuredClone(inst) : null,
+      };
+    },
+  },
+  {
+    m: 'POST',
+    re: /^\/api\/image-hosts\/instances\/circuit\/reset$/,
+    h: ({ body }) => {
+      const req = (body ?? {}) as { instance_id?: string; reset_all?: boolean };
+      for (const inst of DEMO_IMAGE_HOSTS.instances) {
+        if (req.reset_all || inst.instance_id === req.instance_id) {
+          inst.runtime.circuit_state = 'closed';
+          inst.runtime.consecutive_failures = 0;
+          inst.runtime.cooldown_remaining_sec = 0;
+        }
+      }
+      return structuredClone(DEMO_IMAGE_HOSTS);
+    },
+  },
 ];
+
+const DEMO_S3_SCHEMA: Record<
+  string,
+  {
+    type: string;
+    title: string;
+    desc: string;
+    value: unknown;
+    options?: string[];
+    secret?: boolean;
+  }
+> = {
+  provider: {
+    type: 'GsStrConfig',
+    title: '存储厂商预设',
+    desc: 'auto 自动推断或指定厂商',
+    value: 'r2',
+    options: ['auto', 'r2', 'cos', 'oss', 'minio', 's3'],
+  },
+  endpoint: {
+    type: 'GsStrConfig',
+    title: 'Endpoint URL',
+    desc: 'S3 兼容 API 终结点',
+    value: 'https://demo.r2.cloudflarestorage.com',
+  },
+  bucket: { type: 'GsStrConfig', title: 'Bucket', desc: '存储桶名称', value: 'gscore-demo' },
+  region: { type: 'GsStrConfig', title: 'Region', desc: '区域（留空自动）', value: '' },
+  access_key: {
+    type: 'GsStrConfig',
+    title: 'Access Key',
+    desc: 'Access Key ID',
+    value: 'ak****demo',
+    secret: true,
+  },
+  secret_key: {
+    type: 'GsStrConfig',
+    title: 'Secret Key',
+    desc: 'Secret Access Key',
+    value: 'sk****demo',
+    secret: true,
+  },
+};
+
+const DEMO_IMAGE_HOSTS = {
+  enable_pic_srv: true,
+  policy_version: 1,
+  routing: {
+    strategy: 'priority' as const,
+    failover_enabled: true,
+    max_attempts: 3,
+    timeout_sec: 20,
+    final_fallback: 'base64' as const,
+  },
+  circuit_breaker: { enabled: true, failure_threshold: 3, cooldown_sec: 60 },
+  cleanup: { chat_delay_sec: 30, markdown_delay_sec: 86400 },
+  drivers: [
+    {
+      driver_key: 'GsCore/s3',
+      plugin_name: 'GsCore',
+      name: 's3',
+      display_name: 'S3 / R2 / COS / OSS / MinIO',
+      description: '通用 S3 兼容对象存储，支持多账户独立容灾与自动清理',
+      builtin: true,
+      icon: 's3',
+      plugin_icon_url: null,
+      supports_multi_profile: true,
+      default_priority: 10,
+      default_weight: 50,
+      capabilities: {
+        kind: 'remote' as const,
+        supported_media_kinds: ['image', 'video', 'audio', 'file'] as const,
+        supports_delete: true,
+        supports_auto_delete: true,
+        max_file_bytes: null,
+      },
+      config_schema: structuredClone(DEMO_S3_SCHEMA),
+    },
+    {
+      driver_key: 'GsCore/local',
+      plugin_name: 'GsCore',
+      name: 'local',
+      display_name: '内置本地服务 (PicSrv)',
+      description: '由 GsCore 本机临时托管图片、视频与文件',
+      builtin: true,
+      icon: 'local',
+      plugin_icon_url: null,
+      supports_multi_profile: false,
+      default_priority: 100,
+      default_weight: 10,
+      capabilities: {
+        kind: 'local' as const,
+        supported_media_kinds: ['image', 'video', 'audio', 'file'] as const,
+        supports_delete: true,
+        supports_auto_delete: true,
+        max_file_bytes: null,
+      },
+      config_schema: {},
+    },
+  ],
+  instances: [
+    {
+      instance_id: 'GsCore/s3#default',
+      driver_key: 'GsCore/s3',
+      plugin_name: 'GsCore',
+      driver_name: 's3',
+      driver_display_name: 'S3 / R2 / COS / OSS / MinIO',
+      builtin: true,
+      plugin_icon_url: null,
+      icon: 's3',
+      profile_id: 'default',
+      label: '默认 S3 / R2 账户',
+      is_default: true,
+      source_kind: 'plugin_config' as const,
+      supports_multi_profile: true,
+      configured: true,
+      config_issue: '',
+      capabilities: {
+        kind: 'remote' as const,
+        supported_media_kinds: ['image', 'video', 'audio', 'file'] as const,
+        supports_delete: true,
+        supports_auto_delete: true,
+        max_file_bytes: null,
+      },
+      policy: { enabled: true, priority: 10, weight: 50, auto_delete: true },
+      runtime: {
+        circuit_state: 'closed' as const,
+        consecutive_failures: 0,
+        total_requests: 128,
+        total_successes: 127,
+        total_failures: 1,
+        success_rate: 0.9922,
+        avg_latency_ms: 86,
+        cooldown_remaining_sec: 0,
+        last_error: null,
+      },
+      config: structuredClone(DEMO_S3_SCHEMA),
+    },
+    {
+      instance_id: 'GsCore/local#default',
+      driver_key: 'GsCore/local',
+      plugin_name: 'GsCore',
+      driver_name: 'local',
+      driver_display_name: '内置本地服务 (PicSrv)',
+      builtin: true,
+      plugin_icon_url: null,
+      icon: 'local',
+      profile_id: 'default',
+      label: '内置本地托管',
+      is_default: true,
+      source_kind: 'plugin_config' as const,
+      supports_multi_profile: false,
+      configured: true,
+      config_issue: '',
+      capabilities: {
+        kind: 'local' as const,
+        supported_media_kinds: ['image', 'video', 'audio', 'file'] as const,
+        supports_delete: true,
+        supports_auto_delete: true,
+        max_file_bytes: null,
+      },
+      policy: { enabled: false, priority: 100, weight: 10, auto_delete: true },
+      runtime: {
+        circuit_state: 'closed' as const,
+        consecutive_failures: 0,
+        total_requests: 0,
+        total_successes: 0,
+        total_failures: 0,
+        success_rate: null,
+        avg_latency_ms: null,
+        cooldown_remaining_sec: 0,
+        last_error: null,
+      },
+      config: {
+        PicSrv: {
+          type: 'GsStrConfig',
+          title: '本地服务地址',
+          desc: '外部访问 URL',
+          value: 'http://127.0.0.1:8765',
+        },
+      },
+    },
+  ],
+  orphaned_instances: [] as Array<{
+    instance_id: string;
+    policy: { enabled: boolean; priority: number; weight: number; auto_delete?: boolean };
+  }>,
+};
 
 const MEMORY_CONFIG = {
   observer_enabled: true,

@@ -1615,10 +1615,27 @@ export interface FrameworkConfig {
   config: Record<string, PluginConfigItem>;
 }
 
+export interface BotPlatformInfo {
+  bot_id: string;
+  display_name: string;
+  plugin_name: string;
+  plugin_icon_url: string | null;
+  description: string;
+  default_send_mode: 'link' | 'base64' | 'link_local' | 'link_remote';
+  send_modes: Array<'link' | 'base64' | 'link_local' | 'link_remote'>;
+  supports_markdown: boolean;
+  supports_buttons: boolean;
+  supports_template: boolean;
+  builtin: boolean;
+}
+
 export const frameworkConfigApi = {
   // 获取框架配置列表（轻量级接口�?
   getFrameworkConfigList: (prefix: string = 'GsCore') =>
     api.get<FrameworkConfigListItem[]>(`/api/framework-config/list?prefix=${prefix}`),
+
+  // 获取已注册 Bot 平台列表（内置 + 插件注册，只读）
+  getBotPlatforms: () => api.get<BotPlatformInfo[]>('/api/framework-config/platforms'),
 
   // 获取框架配置详情
   getFrameworkConfig: (configName: string) =>
@@ -10003,4 +10020,185 @@ export const cognitionApi = {
   },
 
   rebuildMount: () => postConsolePayload<CognitionRebuildMountData>('/api/cognition/rebuild_mount'),
+};
+
+// ===================
+// Image / Media Host Management APIs
+// ===================
+
+export type MediaHostKind = 'image' | 'video' | 'audio' | 'file';
+
+export type ImageHostRoutingStrategy =
+  | 'priority'
+  | 'round_robin'
+  | 'weighted_round_robin'
+  | 'random'
+  | 'weighted_random';
+
+export type ImageHostFinalFallbackMode = 'base64' | 'local' | 'error';
+
+export type ImageHostCircuitState = 'closed' | 'open' | 'half_open';
+
+export interface ImageHostRoutingPolicy {
+  strategy: ImageHostRoutingStrategy;
+  failover_enabled: boolean;
+  max_attempts: number;
+  timeout_sec: number;
+  final_fallback: ImageHostFinalFallbackMode;
+}
+
+export interface ImageHostCircuitBreakerPolicy {
+  enabled: boolean;
+  failure_threshold: number;
+  cooldown_sec: number;
+}
+
+export interface ImageHostCleanupPolicy {
+  chat_delay_sec: number;
+  markdown_delay_sec: number;
+}
+
+export interface ImageHostInstancePolicy {
+  enabled: boolean;
+  priority: number;
+  weight: number;
+  auto_delete?: boolean;
+}
+
+export interface ImageHostCapabilities {
+  kind: 'remote' | 'local';
+  supported_media_kinds: MediaHostKind[];
+  supports_delete: boolean;
+  supports_auto_delete: boolean;
+  max_file_bytes: number | null;
+}
+
+export interface ImageHostRuntimeMetrics {
+  circuit_state: ImageHostCircuitState;
+  consecutive_failures: number;
+  total_requests: number;
+  total_successes: number;
+  total_failures: number;
+  success_rate: number | null;
+  avg_latency_ms: number | null;
+  cooldown_remaining_sec: number;
+  last_error: string | null;
+}
+
+export interface ImageHostDriverInfo {
+  driver_key: string;
+  plugin_name: string;
+  name: string;
+  display_name: string;
+  description: string;
+  builtin: boolean;
+  icon: string;
+  plugin_icon_url: string | null;
+  supports_multi_profile: boolean;
+  default_priority: number;
+  default_weight: number;
+  capabilities: ImageHostCapabilities;
+  config_schema: Record<string, PluginConfigItem>;
+}
+
+export interface ImageHostInstanceItem {
+  instance_id: string;
+  driver_key: string;
+  plugin_name: string;
+  driver_name: string;
+  driver_display_name: string;
+  builtin: boolean;
+  plugin_icon_url: string | null;
+  icon: string;
+  profile_id: string;
+  label: string;
+  is_default: boolean;
+  source_kind: 'plugin_config' | 'custom_profile';
+  supports_multi_profile: boolean;
+  configured: boolean;
+  config_issue: string;
+  capabilities: ImageHostCapabilities;
+  policy: ImageHostInstancePolicy;
+  runtime: ImageHostRuntimeMetrics;
+  config: Record<string, PluginConfigItem>;
+}
+
+export interface ImageHostOrphanItem {
+  instance_id: string;
+  policy: ImageHostInstancePolicy;
+}
+
+export interface ImageHostOverview {
+  enable_pic_srv: boolean;
+  policy_version: number;
+  routing: ImageHostRoutingPolicy;
+  circuit_breaker: ImageHostCircuitBreakerPolicy;
+  cleanup?: ImageHostCleanupPolicy;
+  drivers: ImageHostDriverInfo[];
+  instances: ImageHostInstanceItem[];
+  orphaned_instances: ImageHostOrphanItem[];
+}
+
+export interface ImageHostSavePolicyPayload {
+  enable_pic_srv?: boolean;
+  routing?: Partial<ImageHostRoutingPolicy>;
+  circuit_breaker?: Partial<ImageHostCircuitBreakerPolicy>;
+  cleanup?: Partial<ImageHostCleanupPolicy>;
+  instances?: Record<string, ImageHostInstancePolicy>;
+}
+
+export interface ImageHostCreateInstancePayload {
+  driver_key: string;
+  label: string;
+  config: Record<string, unknown>;
+  clone_from_instance_id?: string | null;
+  policy?: ImageHostInstancePolicy;
+}
+
+export interface ImageHostUpdateConfigPayload {
+  instance_id: string;
+  label?: string;
+  config: Record<string, unknown>;
+}
+
+export interface ImageHostTestResult {
+  ok: boolean;
+  latency_ms: number;
+  url: string | null;
+  deleted: boolean;
+  error: string | null;
+  instance: ImageHostInstanceItem | null;
+}
+
+export const imageHostApi = {
+  getOverview: () => api.get<ImageHostOverview>('/api/image-hosts/overview'),
+
+  savePolicy: (payload: ImageHostSavePolicyPayload) =>
+    api.put<ImageHostOverview>('/api/image-hosts/policy', payload),
+
+  createInstance: (payload: ImageHostCreateInstancePayload) =>
+    api.post<{ instance: ImageHostInstanceItem | null; overview: ImageHostOverview }>(
+      '/api/image-hosts/instances',
+      payload,
+    ),
+
+  updateInstanceConfig: (payload: ImageHostUpdateConfigPayload) =>
+    api.put<{ instance: ImageHostInstanceItem | null; overview: ImageHostOverview }>(
+      '/api/image-hosts/instances/config',
+      payload,
+    ),
+
+  deleteInstance: (instanceId: string) =>
+    api.post<ImageHostOverview>('/api/image-hosts/instances/delete', {
+      instance_id: instanceId,
+    }),
+
+  testInstance: (instanceId: string, resetCircuitOnSuccess = true) =>
+    api.post<ImageHostTestResult>('/api/image-hosts/instances/test', {
+      instance_id: instanceId,
+      reset_circuit_on_success: resetCircuitOnSuccess,
+    }),
+
+  resetCircuit: (payload: { instance_id?: string; reset_all?: boolean }) =>
+    api.post<ImageHostOverview>('/api/image-hosts/instances/circuit/reset', payload),
 };

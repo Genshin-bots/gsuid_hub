@@ -4,6 +4,7 @@ import type { ConfigValue } from '@/components/config';
 import { useConfigDirty } from '@/contexts/ConfigDirtyContext';
 import { useLanguage } from '@/contexts/LanguageContext';
 import {
+  type BotPlatformInfo,
   configApi,
   type CoreConfigOptionMeta,
   frameworkConfigApi,
@@ -33,7 +34,11 @@ function cloneGroupMap(
   return next;
 }
 
-export function useCoreFrameworkConfigs(includeSystemCore = true) {
+export function useCoreFrameworkConfigs(
+  includeSystemCore = true,
+  options?: { manageGlobalDirty?: boolean },
+) {
+  const manageGlobalDirty = options?.manageGlobalDirty ?? true;
   const { t } = useLanguage();
   const { setDirty } = useConfigDirty();
 
@@ -46,6 +51,7 @@ export function useCoreFrameworkConfigs(includeSystemCore = true) {
   const [configs, setConfigs] = useState<Record<string, RawFrameworkGroup>>({});
   const [originalConfigs, setOriginalConfigs] = useState<Record<string, RawFrameworkGroup>>({});
   const [coreOptionsMeta, setCoreOptionsMeta] = useState<Record<string, CoreConfigOptionMeta>>({});
+  const [botPlatforms, setBotPlatforms] = useState<Record<string, BotPlatformInfo>>({});
 
   const loadSeqRef = useRef(0);
   const tRef = useRef(t);
@@ -75,11 +81,22 @@ export function useCoreFrameworkConfigs(includeSystemCore = true) {
             ])
           : Promise.resolve(null);
 
-        const [coreSettled, listSettled] = await Promise.allSettled([
+        const [coreSettled, listSettled, platformsSettled] = await Promise.allSettled([
           corePromise,
           frameworkConfigApi.getFrameworkConfigList('GsCore'),
+          frameworkConfigApi.getBotPlatforms().catch(() => [] as BotPlatformInfo[]),
         ]);
         if (seq !== loadSeqRef.current) return;
+
+        if (platformsSettled.status === 'fulfilled' && Array.isArray(platformsSettled.value)) {
+          const map: Record<string, BotPlatformInfo> = {};
+          for (const item of platformsSettled.value) {
+            if (item && typeof item.bot_id === 'string' && item.bot_id) {
+              map[item.bot_id] = item;
+            }
+          }
+          setBotPlatforms(map);
+        }
 
         const nextConfigs: Record<string, RawFrameworkGroup> = {};
         const failed: string[] = [];
@@ -167,14 +184,16 @@ export function useCoreFrameworkConfigs(includeSystemCore = true) {
   );
 
   useEffect(() => {
+    if (!manageGlobalDirty) return;
     setDirty(dirtySummary.isDirty);
-  }, [dirtySummary.isDirty, setDirty]);
+  }, [dirtySummary.isDirty, manageGlobalDirty, setDirty]);
 
   useEffect(() => {
+    if (!manageGlobalDirty) return;
     return () => {
       setDirty(false);
     };
-  }, [setDirty]);
+  }, [manageGlobalDirty, setDirty]);
 
   const groupsList = useMemo(() => Object.values(configs), [configs]);
 
@@ -347,6 +366,7 @@ export function useCoreFrameworkConfigs(includeSystemCore = true) {
     configs,
     originalConfigs,
     coreOptionsMeta,
+    botPlatforms,
     groupsList,
     groupsByDomain,
     dirtySummary,

@@ -3,6 +3,7 @@ import { MessageSquare, MousePointerClick } from 'lucide-react';
 import { TagsInput } from '@/components/config';
 import { InputWithDropdown } from '@/components/ui/input-with-dropdown';
 import { NumberInput } from '@/components/ui/number-input';
+import { PluginIcon } from '@/components/ui/plugin-icon';
 import {
   Select,
   SelectContent,
@@ -13,6 +14,7 @@ import {
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { pageStackClass } from '@/components/layout/PinnedPage';
+import type { BotPlatformInfo } from '@/lib/api';
 import { cn } from '@/lib/utils';
 import { isFieldModified } from '../classifyGroups';
 import { PlatformBrandIcon } from '../shared/PlatformBrandIcon';
@@ -85,6 +87,7 @@ interface PlatformToggleGridProps {
   options: string[];
   value: string[];
   onChange: (next: string[]) => void;
+  botPlatforms?: Record<string, BotPlatformInfo>;
   gridClassName?: string;
 }
 
@@ -92,6 +95,7 @@ function PlatformToggleGrid({
   options,
   value,
   onChange,
+  botPlatforms,
   gridClassName = 'grid-cols-2 gap-2 sm:grid-cols-4',
 }: PlatformToggleGridProps) {
   const selectedSet = new Set(value);
@@ -108,6 +112,11 @@ function PlatformToggleGrid({
     <div className={cn('grid', gridClassName)}>
       {options.map((platform) => {
         const active = selectedSet.has(platform);
+        const meta = botPlatforms?.[platform];
+        const isPlugin = Boolean(meta && !meta.builtin);
+        const label = isPlugin && meta?.display_name ? meta.display_name : platform;
+        const tip =
+          isPlugin && meta ? `${meta.display_name} (${platform}) · ${meta.plugin_name}` : platform;
         return (
           <Tooltip key={platform}>
             <TooltipTrigger asChild>
@@ -121,11 +130,19 @@ function PlatformToggleGrid({
                     : 'border-border/60 bg-background/40 text-muted-foreground hover:border-primary/40 hover:text-foreground',
                 )}
               >
-                <PlatformBrandIcon platform={platform} size={15} className="h-3.5 w-3.5 shrink-0" />
-                <span className="min-w-0 truncate">{platform}</span>
+                {isPlugin && meta ? (
+                  <PluginIcon pluginName={meta.plugin_name} className="h-3.5 w-3.5 shrink-0" />
+                ) : (
+                  <PlatformBrandIcon
+                    platform={platform}
+                    size={15}
+                    className="h-3.5 w-3.5 shrink-0"
+                  />
+                )}
+                <span className="min-w-0 truncate">{label}</span>
               </button>
             </TooltipTrigger>
-            <TooltipContent>{platform}</TooltipContent>
+            <TooltipContent>{tip}</TooltipContent>
           </Tooltip>
         );
       })}
@@ -136,6 +153,7 @@ function PlatformToggleGrid({
 export function InteractionSection({
   groups,
   originalConfigs,
+  botPlatforms,
   onUpdateField,
   onResetField,
 }: FrameworkSectionSharedProps) {
@@ -577,6 +595,7 @@ export function InteractionSection({
                     <PlatformToggleGrid
                       options={mdPlatformPool}
                       value={mdPlatforms}
+                      botPlatforms={botPlatforms}
                       onChange={(next) => onUpdateField(buttonMdGroup.id, 'SendMDPlatform', next)}
                     />
                   </FieldShell>
@@ -619,6 +638,7 @@ export function InteractionSection({
                     <PlatformToggleGrid
                       options={btnPlatformPool}
                       value={btnPlatforms}
+                      botPlatforms={botPlatforms}
                       onChange={(next) =>
                         onUpdateField(buttonMdGroup.id, 'SendButtonsPlatform', next)
                       }
@@ -693,6 +713,7 @@ export function InteractionSection({
                         <PlatformToggleGrid
                           options={tplPlatformPool}
                           value={tplPlatforms}
+                          botPlatforms={botPlatforms}
                           onChange={(next) =>
                             onUpdateField(buttonMdGroup.id, 'SendTemplatePlatform', next)
                           }

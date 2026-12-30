@@ -11,10 +11,12 @@ import {
   Webhook,
 } from 'lucide-react';
 import { DynamicConfigPanel, SecretInput } from '@/components/config';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { GlassAlert } from '@/components/ui/glass-alert';
 import { Input } from '@/components/ui/input';
 import { NumberInput } from '@/components/ui/number-input';
+import { PluginIcon } from '@/components/ui/plugin-icon';
 import {
   Select,
   SelectContent,
@@ -39,7 +41,13 @@ import {
   SwitchTile,
   UnexpectedFieldsCard,
 } from '../shared/ProgressivePrimitives';
+import type { ImageHostsController } from '../hooks/useImageHosts';
+import { ImageHostSection } from './ImageHostSection';
 import type { FrameworkSectionSharedProps } from '../types';
+
+export interface MediaSectionProps extends FrameworkSectionSharedProps {
+  imageHosts?: ImageHostsController;
+}
 
 const UPLOAD_EXPECTED_KEYS = [
   'EnablePicSrv',
@@ -71,11 +79,13 @@ export function MediaSection({
   groups,
   originalConfigs,
   changedFieldsByGroup,
+  botPlatforms,
   onUpdateField,
   onBatchUpdateFields,
   onResetField,
   onResetGroup,
-}: FrameworkSectionSharedProps) {
+  imageHosts,
+}: MediaSectionProps) {
   const { t } = useLanguage();
 
   const uploadGroup = groups.find((g) => g.role === 'imageUpload');
@@ -176,316 +186,333 @@ export function MediaSection({
         uploadGroup.config.AutoDelete),
   );
 
+  const useUnifiedImageHost = Boolean(imageHosts && !imageHosts.unsupportedLegacyBackend);
+
   return (
     <div className={pageStackClass}>
-      {hasPicSrvConflict && uploadGroup && (
-        <GlassAlert tone="warning" icon={AlertTriangle}>
-          <div className="flex w-full min-w-0 flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-            <div className="min-w-0">
-              <p className="truncate text-xs font-semibold sm:text-sm">
-                {t('frameworkConfig.media.conflictTitle')}
-              </p>
-              <Tooltip openOnClick={false}>
-                <TooltipTrigger asChild>
-                  <p className="mt-0.5 truncate text-xs opacity-90">
-                    {t('frameworkConfig.media.conflictDesc', {
-                      platforms: remoteDependentPlatforms.slice(0, 4).join(' / '),
-                      count: remoteDependentPlatforms.length,
-                    })}
-                  </p>
-                </TooltipTrigger>
-                <TooltipContent className="max-w-sm break-words">
-                  {remoteDependentPlatforms.join(', ')}
-                </TooltipContent>
-              </Tooltip>
-            </div>
-            <Button
-              type="button"
-              size="sm"
-              onClick={() => onUpdateField(uploadGroup.id, 'EnablePicSrv', true)}
-              className="button-solid h-9 shrink-0 self-start whitespace-nowrap text-xs sm:self-auto"
-            >
-              {t('frameworkConfig.media.enablePicSrvNow')}
-            </Button>
-          </div>
-        </GlassAlert>
-      )}
-
-      {uploadGroup && (
+      {useUnifiedImageHost && imageHosts ? (
+        <ImageHostSection
+          controller={imageHosts}
+          remoteDependentPlatforms={remoteDependentPlatforms}
+        />
+      ) : (
         <>
-          <ProgressiveSectionCard
-            icon={<CloudUpload className="h-5 w-5" />}
-            title={t('frameworkConfig.media.uploadCardTitle')}
-            help={t('frameworkConfig.media.uploadCardHelp')}
-            changedCount={uploadExpectedModifiedCount}
-            onResetSection={() => {
-              UPLOAD_EXPECTED_KEYS.forEach((k) => {
-                if (isFieldModified(uploadGroup, origUpload, k)) {
-                  onResetField(uploadGroup.id, k);
-                }
-              });
-            }}
-            masterSwitch={
-              uploadGroup.config.EnablePicSrv
-                ? {
-                    checked: enablePicSrv,
-                    onCheckedChange: (v) => onUpdateField(uploadGroup.id, 'EnablePicSrv', v),
-                    collapsedHint: t('frameworkConfig.media.picSrvCollapsedHint'),
-                  }
-                : undefined
-            }
-          >
-            <div className={FIELD_GRID_CLASS}>
-              {uploadGroup.config.PicUploader && (
-                <FieldShell
-                  label={
-                    uploadGroup.config.PicUploader.title ||
-                    t('frameworkConfig.media.uploaderSelectLabel')
-                  }
-                  help={uploadGroup.config.PicUploader.desc}
-                  modified={isFieldModified(uploadGroup, origUpload, 'PicUploader')}
-                  onReset={() => onResetField(uploadGroup.id, 'PicUploader')}
+          {hasPicSrvConflict && uploadGroup && (
+            <GlassAlert tone="warning" icon={AlertTriangle}>
+              <div className="flex w-full min-w-0 flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                <div className="min-w-0">
+                  <p className="truncate text-xs font-semibold sm:text-sm">
+                    {t('frameworkConfig.media.conflictTitle')}
+                  </p>
+                  <Tooltip openOnClick={false}>
+                    <TooltipTrigger asChild>
+                      <p className="mt-0.5 truncate text-xs opacity-90">
+                        {t('frameworkConfig.media.conflictDesc', {
+                          platforms: remoteDependentPlatforms.slice(0, 4).join(' / '),
+                          count: remoteDependentPlatforms.length,
+                        })}
+                      </p>
+                    </TooltipTrigger>
+                    <TooltipContent className="max-w-sm break-words">
+                      {remoteDependentPlatforms.join(', ')}
+                    </TooltipContent>
+                  </Tooltip>
+                </div>
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => onUpdateField(uploadGroup.id, 'EnablePicSrv', true)}
+                  className="button-solid h-9 shrink-0 self-start whitespace-nowrap text-xs sm:self-auto"
                 >
-                  <Select
-                    value={picUploader}
-                    onValueChange={(opt) => onUpdateField(uploadGroup.id, 'PicUploader', opt)}
-                  >
-                    <SelectTrigger className="h-10 bg-background/60">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {uploaderOptions.map((opt) => (
-                        <SelectItem key={opt} value={opt}>
-                          <span className="inline-flex items-center gap-2">
-                            {UPLOADER_ICONS[opt] ?? (
-                              <Globe className="h-4 w-4 shrink-0 text-muted-foreground" />
-                            )}
-                            <span>{getUploaderLabel(opt)}</span>
-                          </span>
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </FieldShell>
-              )}
-
-              {picUploader === 'smms' && uploadGroup.config.smms_token && (
-                <FieldShell
-                  label={uploadGroup.config.smms_token.title || 'SM.MS API Token'}
-                  help={uploadGroup.config.smms_token.desc}
-                  modified={isFieldModified(uploadGroup, origUpload, 'smms_token')}
-                  onReset={() => onResetField(uploadGroup.id, 'smms_token')}
-                >
-                  <SecretInput
-                    value={String(uploadGroup.config.smms_token.value ?? '')}
-                    onChange={(v) => onUpdateField(uploadGroup.id, 'smms_token', v)}
-                    placeholder="SM.MS Secret Token"
-                    className="bg-background/60"
-                  />
-                </FieldShell>
-              )}
-
-              {picUploader === 's3' && uploadGroup.config.s3_endpoint && (
-                <FieldShell
-                  label={uploadGroup.config.s3_endpoint.title || 'S3 Endpoint'}
-                  help={uploadGroup.config.s3_endpoint.desc}
-                  modified={isFieldModified(uploadGroup, origUpload, 's3_endpoint')}
-                  onReset={() => onResetField(uploadGroup.id, 's3_endpoint')}
-                >
-                  <Input
-                    value={String(uploadGroup.config.s3_endpoint.value ?? '')}
-                    onChange={(e) => onUpdateField(uploadGroup.id, 's3_endpoint', e.target.value)}
-                    placeholder="https://s3.amazonaws.com"
-                    className="h-10 bg-background/60 font-mono text-sm"
-                  />
-                </FieldShell>
-              )}
-
-              {picUploader === 's3' && uploadGroup.config.s3_bucket && (
-                <FieldShell
-                  label={uploadGroup.config.s3_bucket.title || 'Bucket'}
-                  help={uploadGroup.config.s3_bucket.desc}
-                  modified={isFieldModified(uploadGroup, origUpload, 's3_bucket')}
-                  onReset={() => onResetField(uploadGroup.id, 's3_bucket')}
-                >
-                  <Input
-                    value={String(uploadGroup.config.s3_bucket.value ?? '')}
-                    onChange={(e) => onUpdateField(uploadGroup.id, 's3_bucket', e.target.value)}
-                    placeholder="gscore-images"
-                    className="h-10 bg-background/60 font-mono text-sm"
-                  />
-                </FieldShell>
-              )}
-
-              {picUploader === 's3' && uploadGroup.config.s3_region && (
-                <FieldShell
-                  label={uploadGroup.config.s3_region.title || 'Region'}
-                  help={uploadGroup.config.s3_region.desc}
-                  modified={isFieldModified(uploadGroup, origUpload, 's3_region')}
-                  onReset={() => onResetField(uploadGroup.id, 's3_region')}
-                >
-                  <Input
-                    value={String(uploadGroup.config.s3_region.value ?? '')}
-                    onChange={(e) => onUpdateField(uploadGroup.id, 's3_region', e.target.value)}
-                    placeholder="auto / us-east-1"
-                    className="h-10 bg-background/60 font-mono text-sm"
-                  />
-                </FieldShell>
-              )}
-
-              {picUploader === 's3' && uploadGroup.config.s3_access_key && (
-                <FieldShell
-                  label={uploadGroup.config.s3_access_key.title || 'Access Key'}
-                  help={uploadGroup.config.s3_access_key.desc}
-                  modified={isFieldModified(uploadGroup, origUpload, 's3_access_key')}
-                  onReset={() => onResetField(uploadGroup.id, 's3_access_key')}
-                >
-                  <SecretInput
-                    value={String(uploadGroup.config.s3_access_key.value ?? '')}
-                    onChange={(v) => onUpdateField(uploadGroup.id, 's3_access_key', v)}
-                    className="bg-background/60"
-                  />
-                </FieldShell>
-              )}
-
-              {picUploader === 's3' && uploadGroup.config.s3_secret_key && (
-                <FieldShell
-                  label={uploadGroup.config.s3_secret_key.title || 'Secret Key'}
-                  help={uploadGroup.config.s3_secret_key.desc}
-                  modified={isFieldModified(uploadGroup, origUpload, 's3_secret_key')}
-                  onReset={() => onResetField(uploadGroup.id, 's3_secret_key')}
-                >
-                  <SecretInput
-                    value={String(uploadGroup.config.s3_secret_key.value ?? '')}
-                    onChange={(v) => onUpdateField(uploadGroup.id, 's3_secret_key', v)}
-                    className="bg-background/60"
-                  />
-                </FieldShell>
-              )}
-
-              {picUploader === 'local' && uploadGroup.config.PicSrv && (
-                <FieldShell
-                  label={
-                    uploadGroup.config.PicSrv.title ||
-                    t('frameworkConfig.media.localPicSrvUrlLabel')
-                  }
-                  help={uploadGroup.config.PicSrv.desc}
-                  modified={isFieldModified(uploadGroup, origUpload, 'PicSrv')}
-                  onReset={() => onResetField(uploadGroup.id, 'PicSrv')}
-                >
-                  <Input
-                    value={String(uploadGroup.config.PicSrv.value ?? '')}
-                    onChange={(e) => onUpdateField(uploadGroup.id, 'PicSrv', e.target.value)}
-                    placeholder="http://127.0.0.1:8765"
-                    className="h-10 bg-background/60 font-mono text-sm"
-                  />
-                </FieldShell>
-              )}
-
-              {picUploader === 'custom' && uploadGroup.config.custom_url && (
-                <FieldShell
-                  label={uploadGroup.config.custom_url.title || 'Custom Upload URL'}
-                  help={uploadGroup.config.custom_url.desc}
-                  modified={isFieldModified(uploadGroup, origUpload, 'custom_url')}
-                  onReset={() => onResetField(uploadGroup.id, 'custom_url')}
-                >
-                  <Input
-                    value={String(uploadGroup.config.custom_url.value ?? '')}
-                    onChange={(e) => onUpdateField(uploadGroup.id, 'custom_url', e.target.value)}
-                    placeholder="https://img.example.com/api/upload"
-                    className="h-10 bg-background/60 font-mono text-sm"
-                  />
-                </FieldShell>
-              )}
-
-              {picUploader === 'custom' && uploadGroup.config.custom_header && (
-                <FieldShell
-                  label={uploadGroup.config.custom_header.title || 'Custom Headers (JSON)'}
-                  help={uploadGroup.config.custom_header.desc}
-                  modified={isFieldModified(uploadGroup, origUpload, 'custom_header')}
-                  onReset={() => onResetField(uploadGroup.id, 'custom_header')}
-                >
-                  <SecretInput
-                    value={
-                      typeof uploadGroup.config.custom_header.value === 'object' &&
-                      uploadGroup.config.custom_header.value !== null
-                        ? JSON.stringify(uploadGroup.config.custom_header.value)
-                        : String(uploadGroup.config.custom_header.value ?? '')
-                    }
-                    onChange={(v) => onUpdateField(uploadGroup.id, 'custom_header', v)}
-                    placeholder='{"Authorization": "Bearer ..."}'
-                    className="bg-background/60 font-mono"
-                  />
-                </FieldShell>
-              )}
-            </div>
-
-            {hasUploadSwitches && (
-              <div className={cn(SWITCH_GRID_CLASS, 'border-t border-border/40 pt-3.5')}>
-                {picUploader === 'local' && uploadGroup.config.EnableCleanPicSrv && (
-                  <SwitchTile
-                    label={
-                      uploadGroup.config.EnableCleanPicSrv.title ||
-                      t('frameworkConfig.media.enableCleanLabel')
-                    }
-                    help={uploadGroup.config.EnableCleanPicSrv.desc}
-                    checked={enableCleanPicSrv}
-                    onCheckedChange={(v) => onUpdateField(uploadGroup.id, 'EnableCleanPicSrv', v)}
-                    modified={
-                      isFieldModified(uploadGroup, origUpload, 'EnableCleanPicSrv') ||
-                      isFieldModified(uploadGroup, origUpload, 'ScheduledCleanPicSrv')
-                    }
-                    onReset={() => {
-                      onResetField(uploadGroup.id, 'EnableCleanPicSrv');
-                      onResetField(uploadGroup.id, 'ScheduledCleanPicSrv');
-                    }}
-                  >
-                    {uploadGroup.config.ScheduledCleanPicSrv && (
-                      <FieldShell
-                        label={
-                          uploadGroup.config.ScheduledCleanPicSrv.title ||
-                          t('frameworkConfig.media.cleanSecondsLabel')
-                        }
-                        help={uploadGroup.config.ScheduledCleanPicSrv.desc}
-                      >
-                        <NumberInput
-                          min={10}
-                          step={10}
-                          suffix="s"
-                          value={String(uploadGroup.config.ScheduledCleanPicSrv.value ?? '180')}
-                          onValueChange={(next) =>
-                            onUpdateField(uploadGroup.id, 'ScheduledCleanPicSrv', String(next))
-                          }
-                        />
-                      </FieldShell>
-                    )}
-                  </SwitchTile>
-                )}
-
-                {uploadGroup.config.AutoDelete && (
-                  <SwitchTile
-                    label={
-                      uploadGroup.config.AutoDelete.title ||
-                      t('frameworkConfig.media.autoDeleteLabel')
-                    }
-                    help={uploadGroup.config.AutoDelete.desc}
-                    checked={autoDelete}
-                    onCheckedChange={(v) => onUpdateField(uploadGroup.id, 'AutoDelete', v)}
-                    modified={isFieldModified(uploadGroup, origUpload, 'AutoDelete')}
-                    onReset={() => onResetField(uploadGroup.id, 'AutoDelete')}
-                  />
-                )}
+                  {t('frameworkConfig.media.enablePicSrvNow')}
+                </Button>
               </div>
-            )}
-          </ProgressiveSectionCard>
+            </GlassAlert>
+          )}
 
-          <UnexpectedFieldsCard
-            group={uploadGroup}
-            originalGroup={origUpload}
-            expectedKeys={UPLOAD_EXPECTED_KEYS}
-            onUpdateField={onUpdateField}
-            onResetField={onResetField}
-          />
+          {uploadGroup && (
+            <>
+              <ProgressiveSectionCard
+                icon={<CloudUpload className="h-5 w-5" />}
+                title={t('frameworkConfig.media.uploadCardTitle')}
+                help={t('frameworkConfig.media.uploadCardHelp')}
+                changedCount={uploadExpectedModifiedCount}
+                onResetSection={() => {
+                  UPLOAD_EXPECTED_KEYS.forEach((k) => {
+                    if (isFieldModified(uploadGroup, origUpload, k)) {
+                      onResetField(uploadGroup.id, k);
+                    }
+                  });
+                }}
+                masterSwitch={
+                  uploadGroup.config.EnablePicSrv
+                    ? {
+                        checked: enablePicSrv,
+                        onCheckedChange: (v) => onUpdateField(uploadGroup.id, 'EnablePicSrv', v),
+                        collapsedHint: t('frameworkConfig.media.picSrvCollapsedHint'),
+                      }
+                    : undefined
+                }
+              >
+                <div className={FIELD_GRID_CLASS}>
+                  {uploadGroup.config.PicUploader && (
+                    <FieldShell
+                      label={
+                        uploadGroup.config.PicUploader.title ||
+                        t('frameworkConfig.media.uploaderSelectLabel')
+                      }
+                      help={uploadGroup.config.PicUploader.desc}
+                      modified={isFieldModified(uploadGroup, origUpload, 'PicUploader')}
+                      onReset={() => onResetField(uploadGroup.id, 'PicUploader')}
+                    >
+                      <Select
+                        value={picUploader}
+                        onValueChange={(opt) => onUpdateField(uploadGroup.id, 'PicUploader', opt)}
+                      >
+                        <SelectTrigger className="h-10 bg-background/60">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {uploaderOptions.map((opt) => (
+                            <SelectItem key={opt} value={opt}>
+                              <span className="inline-flex items-center gap-2">
+                                {UPLOADER_ICONS[opt] ?? (
+                                  <Globe className="h-4 w-4 shrink-0 text-muted-foreground" />
+                                )}
+                                <span>{getUploaderLabel(opt)}</span>
+                              </span>
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </FieldShell>
+                  )}
+
+                  {picUploader === 'smms' && uploadGroup.config.smms_token && (
+                    <FieldShell
+                      label={uploadGroup.config.smms_token.title || 'SM.MS API Token'}
+                      help={uploadGroup.config.smms_token.desc}
+                      modified={isFieldModified(uploadGroup, origUpload, 'smms_token')}
+                      onReset={() => onResetField(uploadGroup.id, 'smms_token')}
+                    >
+                      <SecretInput
+                        value={String(uploadGroup.config.smms_token.value ?? '')}
+                        onChange={(v) => onUpdateField(uploadGroup.id, 'smms_token', v)}
+                        placeholder="SM.MS Secret Token"
+                        className="bg-background/60"
+                      />
+                    </FieldShell>
+                  )}
+
+                  {picUploader === 's3' && uploadGroup.config.s3_endpoint && (
+                    <FieldShell
+                      label={uploadGroup.config.s3_endpoint.title || 'S3 Endpoint'}
+                      help={uploadGroup.config.s3_endpoint.desc}
+                      modified={isFieldModified(uploadGroup, origUpload, 's3_endpoint')}
+                      onReset={() => onResetField(uploadGroup.id, 's3_endpoint')}
+                    >
+                      <Input
+                        value={String(uploadGroup.config.s3_endpoint.value ?? '')}
+                        onChange={(e) =>
+                          onUpdateField(uploadGroup.id, 's3_endpoint', e.target.value)
+                        }
+                        placeholder="https://s3.amazonaws.com"
+                        className="h-10 bg-background/60 font-mono text-sm"
+                      />
+                    </FieldShell>
+                  )}
+
+                  {picUploader === 's3' && uploadGroup.config.s3_bucket && (
+                    <FieldShell
+                      label={uploadGroup.config.s3_bucket.title || 'Bucket'}
+                      help={uploadGroup.config.s3_bucket.desc}
+                      modified={isFieldModified(uploadGroup, origUpload, 's3_bucket')}
+                      onReset={() => onResetField(uploadGroup.id, 's3_bucket')}
+                    >
+                      <Input
+                        value={String(uploadGroup.config.s3_bucket.value ?? '')}
+                        onChange={(e) => onUpdateField(uploadGroup.id, 's3_bucket', e.target.value)}
+                        placeholder="gscore-images"
+                        className="h-10 bg-background/60 font-mono text-sm"
+                      />
+                    </FieldShell>
+                  )}
+
+                  {picUploader === 's3' && uploadGroup.config.s3_region && (
+                    <FieldShell
+                      label={uploadGroup.config.s3_region.title || 'Region'}
+                      help={uploadGroup.config.s3_region.desc}
+                      modified={isFieldModified(uploadGroup, origUpload, 's3_region')}
+                      onReset={() => onResetField(uploadGroup.id, 's3_region')}
+                    >
+                      <Input
+                        value={String(uploadGroup.config.s3_region.value ?? '')}
+                        onChange={(e) => onUpdateField(uploadGroup.id, 's3_region', e.target.value)}
+                        placeholder="auto / us-east-1"
+                        className="h-10 bg-background/60 font-mono text-sm"
+                      />
+                    </FieldShell>
+                  )}
+
+                  {picUploader === 's3' && uploadGroup.config.s3_access_key && (
+                    <FieldShell
+                      label={uploadGroup.config.s3_access_key.title || 'Access Key'}
+                      help={uploadGroup.config.s3_access_key.desc}
+                      modified={isFieldModified(uploadGroup, origUpload, 's3_access_key')}
+                      onReset={() => onResetField(uploadGroup.id, 's3_access_key')}
+                    >
+                      <SecretInput
+                        value={String(uploadGroup.config.s3_access_key.value ?? '')}
+                        onChange={(v) => onUpdateField(uploadGroup.id, 's3_access_key', v)}
+                        className="bg-background/60"
+                      />
+                    </FieldShell>
+                  )}
+
+                  {picUploader === 's3' && uploadGroup.config.s3_secret_key && (
+                    <FieldShell
+                      label={uploadGroup.config.s3_secret_key.title || 'Secret Key'}
+                      help={uploadGroup.config.s3_secret_key.desc}
+                      modified={isFieldModified(uploadGroup, origUpload, 's3_secret_key')}
+                      onReset={() => onResetField(uploadGroup.id, 's3_secret_key')}
+                    >
+                      <SecretInput
+                        value={String(uploadGroup.config.s3_secret_key.value ?? '')}
+                        onChange={(v) => onUpdateField(uploadGroup.id, 's3_secret_key', v)}
+                        className="bg-background/60"
+                      />
+                    </FieldShell>
+                  )}
+
+                  {picUploader === 'local' && uploadGroup.config.PicSrv && (
+                    <FieldShell
+                      label={
+                        uploadGroup.config.PicSrv.title ||
+                        t('frameworkConfig.media.localPicSrvUrlLabel')
+                      }
+                      help={uploadGroup.config.PicSrv.desc}
+                      modified={isFieldModified(uploadGroup, origUpload, 'PicSrv')}
+                      onReset={() => onResetField(uploadGroup.id, 'PicSrv')}
+                    >
+                      <Input
+                        value={String(uploadGroup.config.PicSrv.value ?? '')}
+                        onChange={(e) => onUpdateField(uploadGroup.id, 'PicSrv', e.target.value)}
+                        placeholder="http://127.0.0.1:8765"
+                        className="h-10 bg-background/60 font-mono text-sm"
+                      />
+                    </FieldShell>
+                  )}
+
+                  {picUploader === 'custom' && uploadGroup.config.custom_url && (
+                    <FieldShell
+                      label={uploadGroup.config.custom_url.title || 'Custom Upload URL'}
+                      help={uploadGroup.config.custom_url.desc}
+                      modified={isFieldModified(uploadGroup, origUpload, 'custom_url')}
+                      onReset={() => onResetField(uploadGroup.id, 'custom_url')}
+                    >
+                      <Input
+                        value={String(uploadGroup.config.custom_url.value ?? '')}
+                        onChange={(e) =>
+                          onUpdateField(uploadGroup.id, 'custom_url', e.target.value)
+                        }
+                        placeholder="https://img.example.com/api/upload"
+                        className="h-10 bg-background/60 font-mono text-sm"
+                      />
+                    </FieldShell>
+                  )}
+
+                  {picUploader === 'custom' && uploadGroup.config.custom_header && (
+                    <FieldShell
+                      label={uploadGroup.config.custom_header.title || 'Custom Headers (JSON)'}
+                      help={uploadGroup.config.custom_header.desc}
+                      modified={isFieldModified(uploadGroup, origUpload, 'custom_header')}
+                      onReset={() => onResetField(uploadGroup.id, 'custom_header')}
+                    >
+                      <SecretInput
+                        value={
+                          typeof uploadGroup.config.custom_header.value === 'object' &&
+                          uploadGroup.config.custom_header.value !== null
+                            ? JSON.stringify(uploadGroup.config.custom_header.value)
+                            : String(uploadGroup.config.custom_header.value ?? '')
+                        }
+                        onChange={(v) => onUpdateField(uploadGroup.id, 'custom_header', v)}
+                        placeholder='{"Authorization": "Bearer ..."}'
+                        className="bg-background/60 font-mono"
+                      />
+                    </FieldShell>
+                  )}
+                </div>
+
+                {hasUploadSwitches && (
+                  <div className={cn(SWITCH_GRID_CLASS, 'border-t border-border/40 pt-3.5')}>
+                    {picUploader === 'local' && uploadGroup.config.EnableCleanPicSrv && (
+                      <SwitchTile
+                        label={
+                          uploadGroup.config.EnableCleanPicSrv.title ||
+                          t('frameworkConfig.media.enableCleanLabel')
+                        }
+                        help={uploadGroup.config.EnableCleanPicSrv.desc}
+                        checked={enableCleanPicSrv}
+                        onCheckedChange={(v) =>
+                          onUpdateField(uploadGroup.id, 'EnableCleanPicSrv', v)
+                        }
+                        modified={
+                          isFieldModified(uploadGroup, origUpload, 'EnableCleanPicSrv') ||
+                          isFieldModified(uploadGroup, origUpload, 'ScheduledCleanPicSrv')
+                        }
+                        onReset={() => {
+                          onResetField(uploadGroup.id, 'EnableCleanPicSrv');
+                          onResetField(uploadGroup.id, 'ScheduledCleanPicSrv');
+                        }}
+                      >
+                        {uploadGroup.config.ScheduledCleanPicSrv && (
+                          <FieldShell
+                            label={
+                              uploadGroup.config.ScheduledCleanPicSrv.title ||
+                              t('frameworkConfig.media.cleanSecondsLabel')
+                            }
+                            help={uploadGroup.config.ScheduledCleanPicSrv.desc}
+                          >
+                            <NumberInput
+                              min={10}
+                              step={10}
+                              suffix="s"
+                              value={String(uploadGroup.config.ScheduledCleanPicSrv.value ?? '180')}
+                              onValueChange={(next) =>
+                                onUpdateField(uploadGroup.id, 'ScheduledCleanPicSrv', String(next))
+                              }
+                            />
+                          </FieldShell>
+                        )}
+                      </SwitchTile>
+                    )}
+
+                    {uploadGroup.config.AutoDelete && (
+                      <SwitchTile
+                        label={
+                          uploadGroup.config.AutoDelete.title ||
+                          t('frameworkConfig.media.autoDeleteLabel')
+                        }
+                        help={uploadGroup.config.AutoDelete.desc}
+                        checked={autoDelete}
+                        onCheckedChange={(v) => onUpdateField(uploadGroup.id, 'AutoDelete', v)}
+                        modified={isFieldModified(uploadGroup, origUpload, 'AutoDelete')}
+                        onReset={() => onResetField(uploadGroup.id, 'AutoDelete')}
+                      />
+                    )}
+                  </div>
+                )}
+              </ProgressiveSectionCard>
+
+              <UnexpectedFieldsCard
+                group={uploadGroup}
+                originalGroup={origUpload}
+                expectedKeys={UPLOAD_EXPECTED_KEYS}
+                onUpdateField={onUpdateField}
+                onResetField={onResetField}
+              />
+            </>
+          )}
         </>
       )}
 
@@ -525,7 +552,18 @@ export function MediaSection({
                   ? item.options.map((o) => String(o))
                   : [...DEFAULT_SEND_MODES];
               const modified = isFieldModified(sendGroup, origSend, platformKey);
-              const displayTitle = item.title || platformKey;
+              const meta = botPlatforms?.[platformKey];
+              const isPluginPlatform = Boolean(meta && !meta.builtin);
+              const displayTitle =
+                (isPluginPlatform ? meta?.display_name : undefined) || item.title || platformKey;
+              const modeGridCols =
+                modes.length <= 1
+                  ? 'grid-cols-1'
+                  : modes.length === 2
+                    ? 'grid-cols-2'
+                    : modes.length === 3
+                      ? 'grid-cols-3'
+                      : 'grid-cols-4';
 
               return (
                 <div
@@ -534,15 +572,29 @@ export function MediaSection({
                 >
                   <div className="flex min-w-0 items-center justify-between gap-2 sm:justify-start">
                     <div className="flex min-w-0 items-center gap-2">
-                      <PlatformBrandIcon
-                        platform={platformKey}
-                        size={16}
-                        className="h-4 w-4 shrink-0"
-                      />
+                      {isPluginPlatform && meta ? (
+                        <PluginIcon pluginName={meta.plugin_name} className="h-4 w-4 shrink-0" />
+                      ) : (
+                        <PlatformBrandIcon
+                          platform={platformKey}
+                          size={16}
+                          className="h-4 w-4 shrink-0"
+                        />
+                      )}
                       <TruncatedText
                         text={displayTitle}
                         className="text-sm font-medium text-foreground"
                       />
+                      {isPluginPlatform && meta && (
+                        <Badge
+                          variant="secondary"
+                          className="h-5 shrink-0 px-1.5 text-[10px] font-medium"
+                        >
+                          {t('frameworkConfig.media.platformPluginBadge', {
+                            plugin: meta.plugin_name,
+                          })}
+                        </Badge>
+                      )}
                       <code className="hidden shrink-0 font-mono text-[11px] text-muted-foreground xl:inline">
                         {platformKey}
                       </code>
@@ -553,7 +605,12 @@ export function MediaSection({
                     />
                   </div>
 
-                  <div className="grid shrink-0 grid-cols-4 gap-0.5 rounded-lg border border-border/60 p-0.5">
+                  <div
+                    className={cn(
+                      'grid shrink-0 gap-0.5 rounded-lg border border-border/60 p-0.5',
+                      modeGridCols,
+                    )}
+                  >
                     {modes.map((mode) => {
                       const active = currentMode === mode;
                       const label = getModeShortLabel(mode);
