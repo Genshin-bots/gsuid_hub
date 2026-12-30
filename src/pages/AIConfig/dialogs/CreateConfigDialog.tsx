@@ -389,9 +389,11 @@ export function CreateConfigDialog(props: CreateConfigDialogProps) {
   }, [options?.model_name, selectedPreset]);
 
   const apiKeyHintPrefixes = useMemo(() => {
-    if (selectedPreset?.key_prefix_hint) return [selectedPreset.key_prefix_hint];
+    if (selectedPreset) {
+      return selectedPreset.key_prefix_hint ? [selectedPreset.key_prefix_hint] : [];
+    }
     return options?.api_key && options.api_key.length > 0 ? options.api_key : [];
-  }, [selectedPreset?.key_prefix_hint, options?.api_key]);
+  }, [selectedPreset, options?.api_key]);
   const modelEffortOptions =
     options?.model_effort && options.model_effort.length > 0
       ? options.model_effort

@@ -44,6 +44,7 @@ import {
   Spark,
   Opencode,
   Openrouter,
+  Atlascloud,
   NewApi,
 } from '@thesvg/react';
 import { Bot } from 'lucide-react';
@@ -164,6 +165,7 @@ const BRAND_RULES: BrandRule[] = [
   { pattern: /siliconflow|siliconcloud/i, Component: SiliconcloudSiliconflow, variant: 'default' },
   // OpenRouter default 为纯白描边，统一用 mono(currentColor) 兼容浅/深色主题
   { pattern: /openrouter/i, Component: Openrouter, variant: 'mono' },
+  { pattern: /atlas[-_ ]?cloud/i, Component: Atlascloud, variant: 'default' },
   { pattern: /new[-_ ]?api|one[-_ ]?api/i, Component: NewApi, variant: 'default' },
 
   // ====== 国产 / 中文厂商（冷门优先） ======
