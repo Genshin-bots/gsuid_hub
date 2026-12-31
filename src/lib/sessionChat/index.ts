@@ -153,6 +153,8 @@ export interface ChatMsg {
   content: string;
   segments: MsgSeg[];
   sender: MsgSender;
+  /** 发送者是否为机器人（其他 bot 发的消息） */
+  is_bot?: boolean;
   msg_id?: string;
   /** A 轨链接：seq / 引用边 / 证据观测 ID；老记录或未分配时为 null */
   link?: ChatMsgLink | null;

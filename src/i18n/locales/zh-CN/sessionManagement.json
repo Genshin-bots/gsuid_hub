@@ -183,6 +183,7 @@
   "evidenceFor": "替{name}查",
   "evidenceCredShared": "共享凭据",
   "evidenceCredPersonal": "{name}的凭据",
+  "botTag": "BOT",
   "broadcastTag": "群播报",
   "broadcastTagWithSource": "群播报·{label}",
   "metaJoinGroup": "{name} 加入了群聊",

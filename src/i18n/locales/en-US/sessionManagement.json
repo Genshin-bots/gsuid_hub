@@ -183,6 +183,7 @@
   "evidenceFor": "For {name}",
   "evidenceCredShared": "shared credential",
   "evidenceCredPersonal": "{name}'s credential",
+  "botTag": "BOT",
   "broadcastTag": "Broadcast",
   "broadcastTagWithSource": "Broadcast · {label}",
   "metaJoinGroup": "{name} joined the group",
