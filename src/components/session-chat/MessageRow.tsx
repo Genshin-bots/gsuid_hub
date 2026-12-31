@@ -469,7 +469,12 @@ export function MessageRow({
               )}
               {bodySegs.length > 0
                 ? bodySegs.map((seg, idx) => (
-                    <SegmentView key={`b${idx}`} seg={seg} onButtonClick={onButtonClick} />
+                    <SegmentView
+                      key={`b${idx}`}
+                      seg={seg}
+                      onButtonClick={onButtonClick}
+                      renderTextAsMarkdown={isBotMessage}
+                    />
                   ))
                 : quoteSegs.length === 0 && (
                     <span className="text-muted-foreground">

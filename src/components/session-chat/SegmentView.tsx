@@ -28,6 +28,38 @@ interface SegmentViewProps {
   compact?: boolean;
   /** 虚拟会话中点击交互按钮或内联命令时触发（不传则查看按钮原始 JSON） */
   onButtonClick?: (btn: BtnItem) => void;
+  /** 机器人消息的普通文本段按 Markdown 渲染 */
+  renderTextAsMarkdown?: boolean;
+}
+
+/** 图片预览弹窗 */
+function ImagePreviewDialog({
+  src,
+  alt,
+  open,
+  onOpenChange,
+}: {
+  src: string | null;
+  alt: string;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const { t } = useLanguage();
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-4xl p-2">
+        <DialogTitle className="sr-only">{t('sessionManagement.imagePreview')}</DialogTitle>
+        {src && (
+          <img
+            src={src}
+            alt={alt}
+            referrerPolicy="no-referrer"
+            className="mx-auto max-h-[80vh] w-auto"
+          />
+        )}
+      </DialogContent>
+    </Dialog>
+  );
 }
 
 function ImageSeg({ seg, compact }: { seg: MsgSeg; compact?: boolean }) {
@@ -80,17 +112,12 @@ function ImageSeg({ seg, compact }: { seg: MsgSeg; compact?: boolean }) {
           onError={() => setFailed(true)}
         />
       </span>
-      <Dialog open={preview} onOpenChange={setPreview}>
-        <DialogContent className="max-w-4xl p-2">
-          <DialogTitle className="sr-only">{t('sessionManagement.imagePreview')}</DialogTitle>
-          <img
-            src={src}
-            alt={seg.name || t('sessionManagement.nodeImage')}
-            referrerPolicy="no-referrer"
-            className="mx-auto max-h-[80vh] w-auto"
-          />
-        </DialogContent>
-      </Dialog>
+      <ImagePreviewDialog
+        src={src}
+        alt={seg.name || t('sessionManagement.nodeImage')}
+        open={preview}
+        onOpenChange={setPreview}
+      />
     </>
   );
 }
@@ -333,6 +360,7 @@ function MarkdownSeg({
   const { t } = useLanguage();
   const html = useMemo(() => markdownToHtml(seg.content ?? ''), [seg.content]);
   const [raw, setRaw] = useState<{ command: string; href: string } | null>(null);
+  const [previewSrc, setPreviewSrc] = useState<string | null>(null);
 
   if (!html) {
     return (
@@ -349,20 +377,38 @@ function MarkdownSeg({
       <div
         className="seg-md text-sm leading-relaxed"
         onClick={(event) => {
-          const anchor = (event.target as HTMLElement).closest('a');
-          const href = anchor?.getAttribute('href') ?? '';
-          if (!href.startsWith(INLINE_CMD_PREFIX)) return;
-          event.preventDefault();
-          const command = decodeURIComponent(href.slice(INLINE_CMD_PREFIX.length));
-          if (onButtonClick) {
-            onButtonClick({ text: command, data: command, action: 1 });
+          const target = event.target as HTMLElement;
+          const anchor = target.closest('a');
+          if (anchor) {
+            const href = anchor.getAttribute('href') ?? '';
+            if (!href.startsWith(INLINE_CMD_PREFIX)) return;
+            event.preventDefault();
+            const command = decodeURIComponent(href.slice(INLINE_CMD_PREFIX.length));
+            if (onButtonClick) {
+              onButtonClick({ text: command, data: command, action: 1 });
+              return;
+            }
+            setRaw({ command, href });
             return;
           }
-          setRaw({ command, href });
+          const img = target.closest('img');
+          if (img && !img.classList.contains('seg-inline-img')) {
+            const src = img.getAttribute('src') ?? '';
+            if (src) {
+              event.preventDefault();
+              setPreviewSrc(src);
+            }
+          }
         }}
         dangerouslySetInnerHTML={{ __html: html }}
       />
       <RawDataDialog data={raw} onClose={() => setRaw(null)} />
+      <ImagePreviewDialog
+        src={previewSrc}
+        alt={t('sessionManagement.imagePreview')}
+        open={previewSrc !== null}
+        onOpenChange={(open) => !open && setPreviewSrc(null)}
+      />
     </>
   );
 }
@@ -395,10 +441,23 @@ function ArkSeg({ seg }: { seg: MsgSeg }) {
   );
 }
 
-export function SegmentView({ seg, compact, onButtonClick }: SegmentViewProps) {
+export function SegmentView({
+  seg,
+  compact,
+  onButtonClick,
+  renderTextAsMarkdown,
+}: SegmentViewProps) {
   const { t } = useLanguage();
   switch (seg.type) {
     case 'text':
+      if (renderTextAsMarkdown && seg.text) {
+        return (
+          <MarkdownSeg
+            seg={{ type: 'markdown', content: seg.text }}
+            onButtonClick={onButtonClick}
+          />
+        );
+      }
       return <span className="whitespace-pre-wrap break-words">{seg.text}</span>;
 
     case 'at':

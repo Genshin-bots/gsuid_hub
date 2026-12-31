@@ -5938,6 +5938,10 @@ html[data-style="liquid"]
   text-decoration: underline;
   text-underline-offset: 2px;
 }
+/* 引用块自身是灰字，里面的内联指令链接不能跟着继承，仍显示主色 */
+.seg-md blockquote a[href^="#inlinecmd:"]:not(.seg-btn) {
+  color: hsl(var(--primary));
+}
 /* 按钮 */
 /*
  * 一行（协议侧的一个 rows 分组）永远保持一行：不换行，宽度不够就压窄按钮、
@@ -6051,6 +6055,22 @@ html[data-style="liquid"]
   height: auto;
   border-radius: 6px;
   vertical-align: middle;
+}
+/* 正文图片与普通图片段一致：缩略宽 320，点击可放大。
+   固定上限的容器负责约束气泡宽度，图片在容器内自适应 */
+.seg-img-wrap {
+  display: block;
+  width: fit-content;
+  max-width: 320px;
+  margin: 0.25rem 0;
+}
+.seg-md .seg-img-wrap img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border: 1px solid hsl(var(--border) / 0.4);
+  border-radius: 8px;
+  cursor: zoom-in;
 }
 .seg-md hr {
   margin: 0.6em 0;
