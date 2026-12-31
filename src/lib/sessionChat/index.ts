@@ -153,6 +153,8 @@ export interface ChatMsg {
   content: string;
   segments: MsgSeg[];
   sender: MsgSender;
+  /** 发送者是否为机器人（其他 bot 发的消息） */
+  is_bot?: boolean;
   msg_id?: string;
   /** A 轨链接：seq / 引用边 / 证据观测 ID；老记录或未分配时为 null */
   link?: ChatMsgLink | null;
@@ -582,14 +584,22 @@ function layoutInline(html: string): string {
   holder.querySelectorAll('img').forEach((img) => {
     const alt = img.getAttribute('alt') ?? '';
     const size = alt.match(/#(\d+)(?:px)?(?:\s+#(\d+)(?:px)?)?/);
-    if (!size) return;
-    const width = Number(size[1]);
-    const height = Number(size[2] ?? size[1]);
-    if (!width || !height) return;
-    img.style.width = `${width}px`;
-    img.style.height = `${height}px`;
-    img.classList.add('seg-inline-img');
-    img.setAttribute('alt', '');
+    if (size) {
+      const width = Number(size[1]);
+      const height = Number(size[2] ?? size[1]);
+      if (width && height && width <= 160 && height <= 160) {
+        img.style.width = `${width}px`;
+        img.style.height = `${height}px`;
+        img.classList.add('seg-inline-img');
+        img.setAttribute('alt', '');
+        return;
+      }
+      img.setAttribute('alt', alt.replace(size[0], '').trim());
+    }
+    const wrap = document.createElement('span');
+    wrap.className = 'seg-img-wrap';
+    img.parentNode?.insertBefore(wrap, img);
+    wrap.appendChild(img);
   });
 
   holder.querySelectorAll<HTMLAnchorElement>('a[href]').forEach((a) => {

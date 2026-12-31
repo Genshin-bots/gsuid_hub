@@ -285,7 +285,8 @@ export function MessageRow({
 
   const userRows: Array<{ label: string; value: string }> = [];
   const sender = msg.sender ?? {};
-  if (isBotSender)
+  const isBotMessage = msg.is_bot === true;
+  if (isBotSender || isBotMessage)
     userRows.push({
       label: t('sessionManagement.senderSource'),
       value: t('sessionManagement.senderBot'),
@@ -384,6 +385,11 @@ export function MessageRow({
           )}
         >
           <span className="max-w-[160px] truncate">{name}</span>
+          {isBotMessage && (
+            <span className="rounded bg-violet-500/15 px-1 text-[10px] font-medium text-violet-600 dark:text-violet-400 shrink-0">
+              {t('sessionManagement.botTag')}
+            </span>
+          )}
           {invertPerspective && (
             <span
               className={cn(
@@ -463,7 +469,12 @@ export function MessageRow({
               )}
               {bodySegs.length > 0
                 ? bodySegs.map((seg, idx) => (
-                    <SegmentView key={`b${idx}`} seg={seg} onButtonClick={onButtonClick} />
+                    <SegmentView
+                      key={`b${idx}`}
+                      seg={seg}
+                      onButtonClick={onButtonClick}
+                      renderTextAsMarkdown={isBotMessage}
+                    />
                   ))
                 : quoteSegs.length === 0 && (
                     <span className="text-muted-foreground">
